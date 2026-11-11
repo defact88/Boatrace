@@ -348,10 +348,9 @@ def main(argv=None):
 
             for rno in target_r:
                 if fetch_cancelled(args.date, jcd, rno):
+                    print(f"[OK] jcd={jcd:2} {rno:2}R cancelled")
                     if not args.ALL_race:
-                        print(f"[OK] {rno}R is cancelled. skip Before_info insert.")
                         return 0
-                    print(f"[OK] jcd={jcd}  {rno}R is cancelled")
                     continue
 
                 url = URL_TPL.format(rno=rno, jcd=jcd, hd=hd)
@@ -359,7 +358,7 @@ def main(argv=None):
                 with requests.Session(impersonate="firefox") as session:
                     session.headers.update(HEADERS)
                     try:
-                        time.sleep(random.uniform(1.6,3.2))
+                        time.sleep(random.uniform(0.8,1.4))
                         res = session.get(url, timeout=10)
                         res.raise_for_status()
                     except Exception as e:
@@ -377,7 +376,7 @@ def main(argv=None):
                 prog = fetch_program_players(args.date, jcd, rno)
                 if not prog:
                     if not args.ALL_race:
-                        print(f"[WARN] jcd={jcd} {rno}R  Race_programs が未整備です")
+                        print(f"[WARN] jcd={jcd} {rno}R  Race_programs -no data-")
                         return 2
                     continue
 
@@ -395,10 +394,7 @@ def main(argv=None):
 
                 not_ready_frames = [ fr for fr in range(1, 7)
                                       if per_frame.get(fr,{}).get("is_absent", 0) != 1
-                                     and (    per_frame.get(fr,{}).get("exhibition") is None
-                                           #or    per_frame.get(fr,{}).get("course")  is None
-                                           #or per_frame.get(fr,{}).get("slit_ADJ")   is None 
-                                                                                              ) ]
+                                     and ( per_frame.get(fr,{}).get("exhibition") is None ) ]
 
                 if not_ready_frames:
                     upsert_Before_info_partial(args.date, jcd, rno, per_frame, weather)

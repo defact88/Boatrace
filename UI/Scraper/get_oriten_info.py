@@ -270,7 +270,7 @@ def fetch_frames(d_iso:str, venue_id:int, race_no:int) -> dict:
     rows = dal.fetch_all("""
            SELECT rp.frame_no, COALESCE(be.is_absent, 0)
              FROM Race_programs rp
-        LEFT JOIN Before_info   be ON be.entry_id = rp.program_id
+        LEFT JOIN Before_info   be ON be.entry_id = rp.entry_id
             WHERE rp.date= ? AND rp.venue_id= ? AND rp.race_no= ?
          ORDER BY rp.frame_no
            """, (d_iso, venue_id, race_no))

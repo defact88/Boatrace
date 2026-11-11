@@ -43,7 +43,7 @@ def to_halfwidth_digits(s:str):
 
     return s.translate(ZEN_DIGITS)
 # ----------------------------
-def make_program_id(d:date, venue_id:int, race_no:int, frame_no:int):
+def make_entry_id(d:date, venue_id:int, race_no:int, frame_no:int):
 
     yymmdd = d.strftime("%y%m%d")
 
@@ -209,9 +209,9 @@ def parse_block(venue_id:int, block_lines:List[str], file_date:date):
             motor_ave  = float(m2.group("motor_ave"))
             boat_no    = int(m2.group("boat_no"))
             boat_ave   = float(m2.group("boat_ave"))
-            program_id = make_program_id(file_date, venue_id, race_no, frame_no)
+            entry_id = make_entry_id(file_date, venue_id, race_no, frame_no)
 
-            yield ( program_id, venue_id, day_no,    series_title, race_no,
+            yield ( entry_id, venue_id, day_no,    series_title, race_no,
                     race_title, frame_no, player_id, weight_tdy,   motor_no,
                     motor_ave,  boat_no,  boat_ave,  deadline_hhmm           )
 
@@ -222,7 +222,7 @@ def insert_programs(rows, overwrite:bool=False):
         verb = "INSERT OR REPLACE" if overwrite else "INSERT OR IGNORE"
         sql  = f"""
             {verb} INTO Race_programs
-                       ( program_id, date,       venue_id, series_title, day_no,
+                       ( entry_id, date,       venue_id, series_title, day_no,
                          race_no,    race_title, frame_no, player_id,    weight_tdy,
                          motor_no,   motor_ave,  boat_no,  boat_ave,     deadline_vote )
                  VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -231,18 +231,18 @@ def insert_programs(rows, overwrite:bool=False):
         count = 0
 
         for row in rows:
-            ( program_id, venue_id, day_no,    s_title,      race_no,
+            ( entry_id, venue_id, day_no,    s_title,      race_no,
               r_title,    frame_no, player_id, weight_tdy,   motor_no,
               motor_ave,  boat_no,  boat_ave,  deadline_hhmm           ) = row
 
-            yymmdd       = str(program_id)[:6]
+            yymmdd       = str(entry_id)[:6]
             yyyy         = 2000 + int(yymmdd[:2])
             mm           = int(yymmdd[2:4])
             dd           = int(yymmdd[4:6])
             iso_date     = f"{yyyy:04d}-{mm:02d}-{dd:02d}"
             deadline_iso = f"{iso_date} {deadline_hhmm}" if deadline_hhmm else None
 
-            cur = dal.execute( sql, ( program_id, iso_date,  venue_id, s_title,   day_no,
+            cur = dal.execute( sql, ( entry_id, iso_date,  venue_id, s_title,   day_no,
                                       race_no,    r_title,   frame_no, player_id, weight_tdy,
                                       motor_no,   motor_ave, boat_no,  boat_ave,  deadline_iso ) )
 

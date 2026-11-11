@@ -102,7 +102,7 @@ def write_back(counts:dict[int, tuple[int,int]]) -> None:
         """,
         params)
 
-    print(f"{cnt} players update F_L states done.")
+    print(f" [update F_L states] {cnt} players done.")
 
 #=====================================================================
 def update_FLstate():

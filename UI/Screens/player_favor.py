@@ -603,10 +603,12 @@ class PlayerFavorScreen(tk.Frame):
 
                 lbl = cLbl(self.inner2, text=val, **bgfg)
                 lbl._grid(R=r, C=c, Stk=ALL)
-                if (c == 12 and matched["r1"]):
+                if c == 12 and matched["r1"]:
                     lbl.bind("<Button-1>", lambda e, v=vid, r=rno1:self.app.open_race_window(d, v, 270, False, r))
-                if (c == 14 and matched["r2"]):
+                    lbl._config(cursor="hand2")
+                elif c == 14 and matched["r2"]:
                     lbl.bind("<Button-1>", lambda e, v=vid, r=rno2:self.app.open_race_window(d, v, 270, False, r))
+                    lbl._config(cursor="hand2")
                 else:
                     lbl.bind("<Button-1>", lambda e, idx=r, p=pid: self._select_regist_row(idx, p))
                 self._regist_cells[(r, c)] = lbl

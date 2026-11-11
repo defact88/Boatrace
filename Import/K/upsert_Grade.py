@@ -187,7 +187,7 @@ def upsert_cc_lcc(schedule:list, overwrite:bool):
         exe_dates = get_exe_dates(venue_id, due_date, 6)
 
         if not exe_dates:
-            print(f"[CC / LCC] 対象外") ;continue
+            continue
 
         processed_cnt  += 1
 
@@ -256,7 +256,7 @@ def upsert_climax(schedule:list, overwrite:bool):
         exe_dates = get_exe_dates(venue_id, due_date, 6)
 
         if not exe_dates:
-            print(f"[Q_CLIMAX] 対象外") ;continue
+            continue
 
         base_trial_start_day              = 3
         base_final_day                    = 6
@@ -401,7 +401,8 @@ def cnt_grades_inDB(year:int):
     return grades 
 
 #============================ MAIN ===================================
-def upsert_Grade(year:int, date_from:str=None, date_to:str=None, overwrite:bool=False ):
+def upsert_Grade( year:int, date_from:str=None, date_to:str=None,
+                        overwrite:bool=False, quiet_mode:bool=False ):
 
     file_name = f"Grade_{date_from}～{date_to}.log"
     log_file  = LOG_PATH / file_name
@@ -422,12 +423,16 @@ def upsert_Grade(year:int, date_from:str=None, date_to:str=None, overwrite:bool=
                    WHERE date BETWEEN ? AND ?
                   """,
                   (z_from, z_to))
-
-        print(f"[INFO] overwrite: 事前クリア {pre} 件（{z_from}～{z_to}）")
-
-    if lines:                                 print(f"[INFO] 既存アーカイブから読込")
-    else: lines = build_schedule_lines(year); print(f"[INFO] 取得して保存")
-    print(f"[INFO] 読込 {len(lines)} 行")
+        if not quiet_mode:
+            print(f"overwrite 事前クリア {pre} 件")
+      
+    if lines:
+        if not quiet_mode:
+            print(f" 既存アーカイブから読込: {len(lines)} 行")
+    else:
+        lines = build_schedule_lines(year)
+        if not quiet_mode:
+            print(f" HTML 取得: {len(lines)} 行")
 
     bad_days, cc_esc, qc_esc  = 0, 0, 0
     #exe_qc, exe_cc            = 0, 0
@@ -492,10 +497,9 @@ def upsert_Grade(year:int, date_from:str=None, date_to:str=None, overwrite:bool=
     upserted_total = sum(cnt_upserted_gr.values())
     grd_idx        = ['－般', ' G3 ', ' G2 ', ' G1 ', ' PG1', ' SG ']
 
-    print(  "\n=== サマリ ===\n"
-           f"{year}年  対象総数: {all_targets}\n"
-           f"全ｸﾞﾚｰﾄﾞ既存総数: {total_gr_aft}\n"
-           f"    開催日数異常: {bad_days}\n"      )
+    print( f" {year}年  対象総数: {all_targets}\n"
+           f" 全ｸﾞﾚｰﾄﾞ既存総数: {total_gr_aft}\n"
+           f"     開催日数異常: {bad_days}\n"      )
 
     if exe_cc:
         print(  "[ CC/LCC 別処理 ]\n"
@@ -505,15 +509,16 @@ def upsert_Grade(year:int, date_from:str=None, date_to:str=None, overwrite:bool=
                f"対象開催:{exe_qc}  PG1 更新:{upd_qc}\n"
                 "\n===DB内総数 実行前 >> 実行後／今回更新数===" )
 
-    for i in range(6):
-        before   = grades_bfr.get(i, 0)
-        after    = grades_aft.get(i, 0)
-        upserted = cnt_upserted_gr.get(i, 0)
-        grd      = grd_idx[i]
+    if not quiet_mode:
+        for i in range(6):
+            before   = grades_bfr.get(i, 0)
+            after    = grades_aft.get(i, 0)
+            upserted = cnt_upserted_gr.get(i, 0)
+            grd      = grd_idx[i]
 
-        print(f"  {grd}: DB = {before:5} >> {after:5}  更新数 = {upserted}")
+            print(f"  {grd}: DB = {before:5} >> {after:5}  更新数 = {upserted}")
 
-    print(f"Total : DB = {total_gr_bfr:5} >> {total_gr_aft:5}  更新数 = {upserted_total}")
+        print(f"Total : DB = {total_gr_bfr:5} >> {total_gr_aft:5}  更新数 = {upserted_total}\n")
 
 #---------------------------------------------------------------------
 if __name__ == "__main__":

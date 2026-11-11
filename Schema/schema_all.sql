@@ -56,13 +56,13 @@ CREATE INDEX IF NOT EXISTS idx_season_result_search
 /*-------------------------------------------------------------------------------------*/
 CREATE TABLE Venues(
 
-  venue_id        INTEGER PRIMARY KEY,
-  venue_name      TEXT    NOT NULL,
-  upd_motor       INTEGER NOT NULL,
-  upd_boat        INTEGER NOT NULL,
-  home_region     TEXT    NOT NULL,
-  water_type      TEXT,
-  direction       TEXT
+  venue_id    INTEGER PRIMARY KEY,
+  venue_name  TEXT NOT NULL,
+  upd_motor   DATE NOT NULL,
+  upd_boat    DATE NOT NULL,
+  home_region TEXT NOT NULL,
+  water_type  TEXT,
+  direction   TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_venues_venue_id
@@ -73,7 +73,7 @@ CREATE TABLE Races(
 
   race_id      INTEGER PRIMARY KEY,
   date         DATE    NOT NULL,
-  venue_id     INTEGER NOT NULL REFERENCES Venues(venue_id),
+  venue_id     INTEGER NOT NULL,
   series_title TEXT    NOT NULL,
   grade        INTEGER,
   day_no       INTEGER NOT NULL,
@@ -106,12 +106,12 @@ CREATE INDEX IF NOT EXISTS idx_races_venue_date_status
 CREATE TABLE Race_entries(
 
   entry_id    INTEGER PRIMARY KEY,
-  race_id     INTEGER NOT NULL REFERENCES Races(race_id),
+  race_id     INTEGER NOT NULL,
   race_no     INTEGER NOT NULL,
-  venue_id    INTEGER NOT NULL REFERENCES Venues(venue_id),
+  venue_id    INTEGER NOT NULL,
   date        DATE    NOT NULL,
   frame_no    INTEGER NOT NULL,
-  player_id   INTEGER NOT NULL REFERENCES Players(player_id),
+  player_id   INTEGER NOT NULL,
   course      INTEGER,
   win_move    TEXT, 
   finish_rank INTEGER,
@@ -121,12 +121,10 @@ CREATE TABLE Race_entries(
   boat_no     INTEGER NOT NULL,
   slit_ADJ    INTEGER,
   race_time   TEXT,
-  violation   TEXT NOT NULL DEFAULT 0,
 
   CHECK(frame_no    BETWEEN 1 AND 6),
   CHECK(fault_code  IN ('N','F','L','S','K')),
-  CHECK(fault_level IN (0,1,2)),
-  CHECK(violation   IN ('0','T','R','TR'))
+  CHECK(fault_level IN (0,1,2))
 );
 
 CREATE INDEX IF NOT EXISTS idx_entries_race_id
@@ -153,7 +151,7 @@ CREATE INDEX IF NOT EXISTS idx_entries_performance
 /*-------------------------------------------------------------------------------------*/
 CREATE TABLE Race_programs(
 
-  program_id    INTEGER  PRIMARY KEY,
+  entry_id      INTEGER  PRIMARY KEY,
   date          DATE     NOT NULL,
   venue_id      INTEGER  NOT NULL,
   held_type     INTEGER,
@@ -174,11 +172,11 @@ CREATE TABLE Race_programs(
   boat_ave      REAL     NOT NULL,
   is_absent     INTEGER  NOT NULL DEFAULT 0,
 
-  UNIQUE(program_id, player_id)
+  UNIQUE(entry_id, player_id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_programs_program_id
-                        ON Race_programs(program_id);
+CREATE INDEX IF NOT EXISTS idx_programs_entry_id
+                        ON Race_programs(entry_id);
 
 CREATE INDEX IF NOT EXISTS idx_programs_venue_id
                         ON Race_programs(venue_id);
@@ -197,7 +195,7 @@ CREATE TABLE Before_info(
 
   race_id     INTEGER,
   entry_id    INTEGER PRIMARY KEY,
-  venue_id    INTEGER NOT NULL REFERENCES Venues(venue_id),
+  venue_id    INTEGER NOT NULL,
   date        DATE    NOT NULL,
   race_no     INTEGER NOT NULL,
   lap_reduct  INTEGER NOT NULL DEFAULT 0,
@@ -207,7 +205,7 @@ CREATE TABLE Before_info(
   wind_spd    INTEGER,
   wave_hgt    INTEGER,
 
-  player_id   INTEGER NOT NULL REFERENCES Players(player_id),
+  player_id   INTEGER NOT NULL,
   frame_no    INTEGER NOT NULL,
   is_absent   INTEGER NOT NULL DEFAULT 0,
   course      INTEGER,
@@ -264,14 +262,14 @@ CREATE TABLE Payouts(
   venue_id   INTEGER NOT NULL,
   race_no    INTEGER NOT NULL,
 
-  status     TEXT,  // 同着が無ければ 1レースに対して1レコード(status='normal')のみ
+  status     TEXT, -- 同着が無ければ 1レースに対して1レコード(status='normal')のみ
 
-  // status = 'normal'「通常」    対象賭式成立: combo_xx = 該当組式(nnn or nn or n), payout_xx = 該当payout
-  // status = 'normal'「通常」  対象賭式不成立: combo_xx =  0,                       payout_xx = None 
-  // status = 'normal'「特払い」発生時対象賭式: combo_xx =  8,                       payout_xx = 70
-  // status = 'normal'「的中無」      対象賭式: combo_xx =  8,                       payout_xx = None
-  // status = 'tie_x' 「同着」  発生時対象賭式: combo_xx = 該当組式(nnn or nn or n), payout_xx = 該当payout
-  // status = 'tie_x' 「同着」発生時対象外賭式: combo_xx =  9,                       payout_xx = None
+  -- status = 'normal'「通常」    対象賭式成立: combo_xx = 該当組式(nnn or nn or n), payout_xx = 該当payout
+  -- status = 'normal'「通常」  対象賭式不成立: combo_xx =  0,                       payout_xx = None 
+  -- status = 'normal'「特払い」発生時対象賭式: combo_xx =  8,                       payout_xx = 70
+  -- status = 'normal'「的中無」      対象賭式: combo_xx =  8,                       payout_xx = None
+  -- status = 'tie_x' 「同着」  発生時対象賭式: combo_xx = 該当組式(nnn or nn or n), payout_xx = 該当payout
+  -- status = 'tie_x' 「同着」発生時対象外賭式: combo_xx =  9,                       payout_xx = None
 
   combo_3T   INTEGER NOT NULL,
   combo_3F   INTEGER NOT NULL,

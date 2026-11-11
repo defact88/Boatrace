@@ -714,7 +714,7 @@ class SummarizeTodayInfo:
                                  ELSE 1
                              END                                        ) AS ng_count
                   FROM Race_programs rp
-             LEFT JOIN Before_info   be ON be.entry_id = rp.program_id
+             LEFT JOIN Before_info   be ON be.entry_id = rp.entry_id
                  WHERE     rp.date= ?
                    AND rp.venue_id= ?
                    AND  rp.race_no= ?
@@ -781,8 +781,8 @@ class SummarizeTodayInfo:
                                  ELSE 1
                              END                                     )
                   FROM Race_programs rp
-             LEFT JOIN Oriten        o  ON o.entry_id  = rp.program_id
-             LEFT JOIN Before_info   be ON be.entry_id = rp.program_id
+             LEFT JOIN Oriten        o  ON o.entry_id  = rp.entry_id
+             LEFT JOIN Before_info   be ON be.entry_id = rp.entry_id
                  WHERE rp.date= ? AND rp.venue_id= ? AND rp.race_no= ?
                 """,
                 (d.strftime("%Y-%m-%d"), venue_id, race_no)).fetchone()

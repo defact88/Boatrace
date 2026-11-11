@@ -7,7 +7,7 @@ from datetime   import datetime as dt, date, timedelta, timezone
 import argparse, subprocess, sys, json
 
 from update_FLstate import update_FLstate
-import ETL_odds_data, ETL_Before_info, ETL_K_results, import_B_txt, get_player_schedule
+import ETL_odds_data, ETL_Before_info, ETL_K_results, ETL_payouts_data, import_B_txt, get_player_schedule
 from queries import Query
 import Dal as dal
 
@@ -15,6 +15,7 @@ BASE      = Path(r"C:\boatrace")
 LOG_PATH  = Path(r"C:\boatrace\Archive\logs\daily_insert")
 BEF_PATH  = Path(r"C:\boatrace\Import\Updata\ETL_Before_info.py")
 ODDS_PATH = Path(r"C:\boatrace\Import\Updata\ETL_odds_data.py")
+PAY_PATH  = Path(r"C:\boatrace\Import\Updata\ETL_payouts_data.py")
 SCH_PATH  = Path(r"C:\boatrace\Import\Updata\get_player_schedule.py")
 
 # ===========  共通ヘルパー  ===========
@@ -84,9 +85,9 @@ def call_K(d_iso:str, background:bool=False):
         sys.stdout = log_file
         sys.stderr = log_file
 
-    argv = ["--date_from", d_iso, "--date_to", d_iso, "--external", "--overwrite"]
+        argv = ["--date_from", d_iso, "--date_to", d_iso, "--external", "--overwrite"]
 
-    ETL_K_results.main(argv)
+    ETL_K_results.main(d_iso, d_iso, external=True, overwrite=True)
 
 #-----------------------------------------------------------
 def call_B(d_iso:str, overwrite:bool=False, background:bool=False):
@@ -111,14 +112,16 @@ def call_B(d_iso:str, overwrite:bool=False, background:bool=False):
 def run_ETL(date_f:str, date_t:str, background:bool):
 
     if background:
-        for prc, _path in (("B_info", BEF_PATH), ("odds", ODDS_PATH), ("schedule", SCH_PATH)):
+        for prc, _path in ( ("B_info", BEF_PATH), ("odds", ODDS_PATH),
+                            ("payouts", PAY_PATH), ("schedule", SCH_PATH) ):
 
-            argv = ["--regist_player",] if prc == "schedule" else ["--date_from", date_f, "--date_to", date_t,]
             d    = f"{date_f}" if date_f == date_t else f"{date_f} - {date_t}"
             file = f"{prc}_{d}.log"
             log  = LOG_PATH / prc / file
 
             log.parent.mkdir(parents=True, exist_ok=True)
+
+            argv = ["--regist_player",] if prc == "schedule" else ["--date_from", date_f, "--date_to", date_t,]
 
             startupinfo             = subprocess.STARTUPINFO()
             startupinfo.dwFlags    |= subprocess.STARTF_USESHOWWINDOW
@@ -144,8 +147,9 @@ def run_ETL(date_f:str, date_t:str, background:bool):
                     print(str(e))
 
     else:
-        ETL_Before_info.run_ETL(date_f, date_t, None, None)
-        ETL_odds_data.run_ETL(date_f, date_t, None, None)
+        ETL_Before_info.main(date_f, date_t)
+        ETL_odds_data.main(date_f, date_t, quiet_mode=True)
+        ETL_payouts_data.main(date_f, date_t, quiet_mode=True)
         get_player_schedule.get_schedule(registed_players=True)
 
 #-----------------------------------------------------------
@@ -171,7 +175,7 @@ def update_overall(date_iso:str, overwrite:bool=False):
                     """,
                     (date_iso, json1, json2) )
 
-        print(f"[{date_iso}] Daily_Overall created.")
+        print(f" [Daily_Overall] {date_iso} created.")
 
     except Exception as e:
         print(str(e))
@@ -196,23 +200,23 @@ def main():
         raise SystemExit(2)
 
     if args.days:
+        date_f = days_ago(today_iso(), args.days)
         date_t = today_iso()
-        date_f = days_ago(date_t, args.days)
     elif args.date:
-        date_t = args.date
         date_f = args.date
+        date_t = args.date
     elif args.date_from and args.date_to:
-        date_t = args.date_to
         date_f = args.date_from
+        date_t = args.date_to
     else:
-        date_t = today_iso()
         date_f = today_iso()
+        date_t = today_iso()
 
     d = date_f
     while d <= date_t:
 
         if not args.overwrite and ensure_programs(d):
-            print(f"[{d}] B_file is already imported")
+            print(f" [import B_file] already imported \n")
             call_K(yesterday(d), args.background)
         else:
             call_B(d, args.overwrite, args.background)

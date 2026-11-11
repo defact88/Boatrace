@@ -130,14 +130,12 @@ class SeleniumBuyer:
         handles_before = set(self._driver.window_handles)
 
         try:
-            self._wait(2).until(EC.element_to_be_clickable((By.ID,"commonHead"))).click()
-            logger.info("「投票/ログイン」ボタン検知 OK → クリック")
+            self._wait(3).until(EC.element_to_be_clickable((By.ID,"commonHead"))).click()
+            logger.info("「ログイン」ボタン検知 OK → クリック")
         except TimeoutException:
-            logger.warning("「投票/ログイン」ボタンク検知 NG")
-
+            logger.warning("「ログイン」ボタンク検知 NG")
+        time.sleep(0.3)
         try:
-            self._wait(2).until(EC.presence_of_element_located((By.ID,"in_KanyusyaNo")))
-
             logger.info("ログインページ移行 OK → 入力開始")
             for fid, val in [ ("in_KanyusyaNo", self.kanyusha_no),
                               ("in_AnsyoNo",    self.ansyo_no),
@@ -226,16 +224,12 @@ class SeleniumBuyer:
                                                                          dry_run:bool=True ):
 
         result = {"targets":None, "success":[],   "total":None,
-                   "failed":[],   "skipped":[], "dry_run":dry_run }
+                   "failed":[],   "skipped":[],   "balance":None, "dry_run":dry_run }
         bets   = []
 
         for item in selected:
             bet_type, key, label = item[0], item[1], item[2]
             alloc_str            = item[3] if len(item) > 3 else ""
-
-            if not alloc_str or not alloc_str.strip():
-                result["skipped"].append(label)
-                continue
 
             try:
                 lot = int(alloc_str.replace(",", ""))
@@ -246,7 +240,7 @@ class SeleniumBuyer:
             bets.append((bet_type, key, label, lot))
 
         if not bets:
-            logger.warning("購入対象 0 件（金額未入力）")
+            logger.warning("購入対象 0 件 (入力値異常)")
             return result
 
         try:
@@ -291,6 +285,8 @@ class SeleniumBuyer:
             logger.error(f"購入確定エラー: {e}")
             result["failed"] += result["success"]
             result["success"] = []
+
+        result["balance"] = self.get_balance()
 
         return result
 
@@ -345,9 +341,8 @@ class SeleniumBuyer:
             raise BetError("金額フィールド検知異常")
 
         try:
-            self._wait(5).until( lambda d:
-                                     "off" not in ( d.find_element( By.ID, "regAmountBtn"
-                                                   ).get_attribute("class") or "" ) )
+            self._wait(5).until( lambda d:"off" not in ( d.find_element(
+                                      By.ID, "regAmountBtn" ).get_attribute("class") or "" ) )
         except TimeoutException:
             raise BetError("「ベット追加」ボタン検知異常")
         try:
@@ -361,9 +356,8 @@ class SeleniumBuyer:
     def _click_comp_btn(self):
 
         try:
-            self._wait(3).until( lambda d: 
-                                    "off" not in ( d.find_element( By.CSS_SELECTOR, ".btnSubmit"
-                                                                  ).get_attribute("class") or "" ))
+            self._wait(3).until( lambda d:"off" not in ( d.find_element(
+                                 By.CSS_SELECTOR, ".btnSubmit").get_attribute("class") or "" ))
         except TimeoutException:
             raise BetError("「投票入力完了」ボタン検知異常")
 
@@ -404,7 +398,7 @@ class SeleniumBuyer:
         try:
             vote_btn = wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, "#submitBet a")))
             vote_btn.click()
-            logger.info("「投票」ボタンクリック完了")
+            logger.info("「投票」ボタンクリック")
             time.sleep(0.1)
         except TimeoutException:
             raise BetError("「投票」ボタン(#submitBet a)検知異常")
@@ -415,7 +409,7 @@ class SeleniumBuyer:
                          (By.CSS_SELECTOR, "#btnOK a"),
                          (By.CSS_SELECTOR, ".btnOk a"),
                          (By.CSS_SELECTOR, ".popupBtn a"),                      ]
-        time.sleep(0.5)
+        time.sleep(0.3)
         for by, sel in ok_selectors:
             try:
                 ok_el = WebDriverWait(self._driver, 3).until(EC.element_to_be_clickable((by, sel)))
@@ -425,7 +419,7 @@ class SeleniumBuyer:
                 break
             except (TimeoutException, NoSuchElementException):
                 continue
-        time.sleep(0.5)
+        time.sleep(0.3)
         if not ok_clicked:
             try:
                 WebDriverWait(self._driver, 3).until(EC.alert_is_present())
@@ -436,7 +430,7 @@ class SeleniumBuyer:
                 pass
 
         if not ok_clicked:
-            logger.warning("「最終確認」ボタン実行エラー。")
+            logger.warning("「最終確認」ボタン実行エラー")
 
         logger.info(f"購入処理完了")
 
@@ -525,14 +519,14 @@ class SeleniumBuyer:
     def get_balance(self) -> str:
 
         try:
-            time.sleep(2.0)
+            time.sleep(0.5)
             el = self._driver.find_element(By.CSS_SELECTOR, "#currentBetLimitAmount")
             balance_str = el.text.strip()
             if balance_str:
-                logger.info(f"残高取得成功 (#currentBetLimitAmount): {balance_str}")
+                logger.info(f"残高取得成功: {balance_str}")
                 return balance_str
 
-            logger.warning("残高要素のテキストが空です。")
+            logger.warning("残高要素のテキス無し。")
             return "----"
 
         except Exception as e:
@@ -540,82 +534,92 @@ class SeleniumBuyer:
             return "----"
 
     # -----------------------------------------------------------------
-    def execute_charge(self, amount: int) -> str:
+    def execute_charge(self, amount:int, reload:bool) -> str:
 
-        wait = self._wait(3)
+        wait = self._wait(1)
+        if not reload:
+            try:
+                deposit_tab = self._driver.find_element(By.ID, "gnavi01")
+                deposit_tab.click()
+                time.sleep(0.3)
+                logger.info("「入金・精算」タブ クリッ")
+            except Exception as e:
+                raise BetError(f"「入金・精算」タブ クリック失敗: {e}")
+            #===========
+            try:
+                nyukin_link = self._driver.find_element(By.CSS_SELECTOR, "#charge a")
+                nyukin_link.click()
+                time.sleep(0.3)
+                logger.info("「入金」タブ クリック")
+            except Exception as e:
+                raise BetError(f"「入金」タブ クリック失敗: {e}")
+            #===========
+            try:
+                unit_amount  = amount // 1000
+                amount_input = self._driver.find_element(By.CSS_SELECTOR, "#chargeInstructAmt")
+                amount_input.send_keys(str(unit_amount))
+                time.sleep(0.3)
+                actual_val = amount_input.get_attribute("value")
+                logger.info(f"金額入力: 設定値={unit_amount} / 実フォーム値=[{actual_val}]")
+            except Exception as e:
+                raise BetError(f"金額入力失敗: {e}")
+            #===========
+            try:
+                pw_el = self._driver.find_element(By.CSS_SELECTOR, "#chargeBetPassword")
+                pw_el.send_keys(self.bet_pw)
+                time.sleep(0.3)
+                logger.info("パスワード入力完了")
+            except TimeoutException:
+                raise BetError("パスワード入力フォーム検知失敗")
+            #===========
+            try:
+                vote_btn = self._driver.find_element(By.CSS_SELECTOR, "#executeCharge a")
+                vote_btn.click()
+                logger.info("「入金する」ボタン クリック")
+                time.sleep(0.3)
+            except Exception as e:
+                raise BetError(f"「入金する」ボタン クリック失敗: {e2}")
+            #===========
+            try:
+                ok_btn = self._driver.find_element(By.CSS_SELECTOR, "#ok")
+                ok_btn.click()
+                logger.info("確認ダイアログ「OK」ボタン クリック")
+                time.sleep(0.3)
+            except Exception as e:
+                logger.warning(f"確認ダイアログ「OK」ボタン 検知失敗: {e}")
+            #===========
+            try:
+                close_btn = self._driver.find_element(By.CSS_SELECTOR, "#closeChargecomp a")
+                close_btn.click()
+                logger.info("入金結果画面「閉じる」ボタン クリック")
+                time.sleep(0.3)
+            except TimeoutException:
+                logger.warning("入金結果画面「閉じる」ボタン 検知失敗")
+
+        #===========
         try:
             deposit_tab = self._driver.find_element(By.ID, "gnavi01")
             deposit_tab.click()
-            time.sleep(0.8)
-            logger.info("「入金・精算」タブ展開完了")
+            time.sleep(0.3)
+            logger.info("「入金・精算」タブ クリック")
         except Exception as e:
-            raise BetError(f"「入金・精算」タブのクリックに失敗しました: {e}")
-
+            raise BetError(f"「入金・精算」タブ クリック失敗: {e}")
+        #===========
         try:
-            nyukin_link = self._driver.find_element( By.XPATH,
-                                 "//a[normalize-space()='入金' or contains(text(), '入金')]" )
+            nyukin_link = self._driver.find_element(By.CSS_SELECTOR, "#charge a")
             nyukin_link.click()
-            time.sleep(1.0)
-            logger.info("「入金」ページへ遷移完了")
-        except Exception as e:
-            raise BetError(f"「入金」リンクのクリックに失敗しました: {e}")
-
-        try:
-            unit_amount = amount // 1000
-            amount_input = self._driver.find_element(By.CSS_SELECTOR, "#amount")
-            amount_input.clear()
-            time.sleep(0.2)
-            amount_input.send_keys(str(unit_amount))
             time.sleep(0.3)
-
-            actual_val = amount_input.get_attribute("value")
-            logger.info(f"入金金額入力: 設定値={unit_amount} / 実際のフォーム値=[{actual_val}]")
+            logger.info("「入金」タブ クリック")
         except Exception as e:
-            raise BetError(f"金額入力に失敗しました: {e}")
-        #---------------------------------------------------  NG
+            raise BetError(f"「入金」タブ クリック失敗: {e}")
+        #===========
         try:
-            pw_el = wait.until(
-                EC.element_to_be_clickable((By.CSS_SELECTOR, "#pass, input[type='password'], input#chargeBetPassword"))
-            )
-            pw_el.clear()
-            time.sleep(0.3)
-            pw_el.send_keys(self.bet_pw)
-            time.sleep(0.5)
-            logger.info("入金用パスワード入力完了")
-        except TimeoutException:
-            raise BetError("入金用パスワードフィールドが見つかりません。")
-        #---------------------------------------------------  NG
-        try:
-            vote_btn = self._driver.find_element(By.CSS_SELECTOR, "#executeCharge a")
+            vote_btn = self._driver.find_element(By.CSS_SELECTOR, "#closeCharge a")
             vote_btn.click()
-            logger.info("「入金する」ボタンクリック完了")
-            time.sleep(0.5)
-        except Exception as e:
-            try:
-                self._driver.execute_script("arguments[0].click();", vote_btn)
-                logger.info("「入金する」ボタン（JSクリック）完了")
-                time.sleep(0.5)
-            except Exception as e2:
-                raise BetError(f"「入金する」ボタンのクリックに失敗しました: {e2}")
-
-        try:
+            logger.info("「キャンセル」ボタン クリック完了")
             time.sleep(0.3)
-            ok_btn = self._driver.find_element(By.CSS_SELECTOR, "#ok")
-            ok_btn.click()
-            logger.info("確認ダイアログの「OK」ボタン(#ok)をクリックしました")
-            time.sleep(1.0)
         except Exception as e:
-            logger.warning(f"確認ダイアログの「OK」ボタンが見つかりませんでした（スキップします）: {e}")
-
-        try:
-            close_btn = wait.until(
-                EC.element_to_be_clickable((By.CSS_SELECTOR, "#closeChargecomp > a"))
-            )
-            time.sleep(0.3)
-            close_btn.click()
-            logger.info("「入金指示結果」の「閉じる」ボタン(#closeChargecomp > a)をクリックしました")
-            time.sleep(0.5)
-        except TimeoutException:
-            logger.warning("「入金指示結果」の「閉じる」ボタンが見つかりませんでした")
+            raise BetError(f"「キャンセル」ボタン クリック失敗: {e2}")
+        #===========
 
         return self.get_balance()

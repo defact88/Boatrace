@@ -540,4 +540,4 @@ COLUMNS = { "player_id":75, "name":140, "name_kana":95, "sex":50, "age":50,
             "boat_no":70, "motor_ave":90, "deadline_vote":110,
             "slit_ADJ":70, "frame_no":80, "violation":60, "finish_rank":90, "racec_time":85,
             "fault_code":85, "fault_level":85, "win_move":85, "race_time":85, 
-            "program_id":110, "race_id":105, "entry_id":115, "date":105 }
+            "entry_id":110, "race_id":105, "entry_id":115, "date":105 }

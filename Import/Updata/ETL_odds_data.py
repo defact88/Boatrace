@@ -3,7 +3,7 @@
 
 import argparse, time, os, sys
 import Dal as dal
-from datetime import datetime as dt, date, timedelta
+from datetime import datetime as dt, date, timedelta, timezone
 
 from scraper_odds import fetch_all_odds
 from ev_scanner   import insert_odds_snapshot
@@ -47,10 +47,17 @@ def days_pass(d:str, range:int) -> str:
 
     return to_str(d +timedelta(days=range))
 
-#=====================================================================
-def get_target_races(d_iso:str, venue_id:int|None, race_no:int|None) -> list:
+#-----------------------------
+def days_ago(d:str, range:int)-> str:
 
-    params = [v for v in (d_iso, venue_id, race_no) if v != None]
+    d = to_date(d)
+
+    return to_str(d -timedelta(days=range))
+
+#=====================================================================
+def get_target_races(d_iso:str, venue:int=None, race:int=None):
+
+    params = [v for v in (d_iso, venue, race) if v != None]
 
     sql = """
         SELECT venue_id, race_no
@@ -59,8 +66,8 @@ def get_target_races(d_iso:str, venue_id:int|None, race_no:int|None) -> list:
            AND status != 'cancelled'
         """
 
-    sql += " AND venue_id = ?" if venue_id else ""
-    sql += " AND race_no  = ?" if race_no  else ""
+    sql += " AND venue_id = ?" if venue else ""
+    sql += " AND race_no  = ?" if race  else ""
     sql += " ORDER BY venue_id, race_no"
 
     return dal.fetch_all(sql, tuple(params))
@@ -101,18 +108,20 @@ def delete_existing_odds(d_iso:str, venue_id:int, race_no:int):
         (d_iso, venue_id, race_no))
 
 #-------------------------------------------------
-def run_ETL(date_f:str, date_t:str, venue:int, race:int, overwrite:bool=False):
+def main( date_f:str, date_t:str, venue:int=None, race:int=None,
+                    overwrite:bool=False, quiet_mode:bool=False ):
 
     curr_date = date_f
     while curr_date <= date_t:
 
         d_str = to_date(curr_date).strftime("%Y%m%d")
 
-        print(f"\n[{curr_date}] 対象レースの確認中...")
+        print(f"\n{'='*50}\n [ odds data  ] {curr_date}\n{'='*50}")
 
         target_races = get_target_races(curr_date, venue, race)
         if not target_races:
-            print(f"  -> 対象レースが見つかりません。")
+            if not quiet_mode:
+                print(f"  -> 対象レースが見つかりません。")
             curr_date = days_pass(curr_date, 1)
             continue
 
@@ -124,29 +133,34 @@ def run_ETL(date_f:str, date_t:str, venue:int, race:int, overwrite:bool=False):
 
             if exists:
                 if not overwrite:
-                    print( f"  [ {VENUES[int(venue_id)-1]} {race_no:02} R ] "
-                           f"既存データ有り -> スキップ。"                     )
+                    if not quiet_mode:
+                        print( f" [{VENUES[int(venue_id)-1]} {race_no:02} R] "
+                               f"既存データ有り -> skip"                     )
                     continue
                 else:
-                    print( f"  [ {VENUES[int(venue_id)-1]} {race_no:02} R ] "
-                           f"既存データ削除 上書更新...", end=""               )
+                    if not quiet_mode:
+                        print( f" [{VENUES[int(venue_id)-1]} {race_no:02} R] "
+                               f"既存データ削除 上書更新...", end=""               )
                     delete_existing_odds(curr_date, venue_id, race_no)
             else:
-                print( f"  [ {VENUES[int(venue_id)-1]} {race_no:02} R ] "
-                       f"既存データ無し 取得開始...", end=""                   )
+                if not quiet_mode:
+                    print( f" [{VENUES[int(venue_id)-1]} {race_no:02} R] "
+                           f"既存データ無し 取得開始...", end=""                   )
 
             try:
                 data = fetch_all_odds(d_str, venue_id, race_no)
                 if data.get("error"):
-                    print(f"   -> ページ取得エラー: {data['error']}")
+                    if not quiet_mode:
+                        print(f"   -> ページ取得エラー: {data['error']}")
                     continue
                 res, _ = insert_odds_snapshot(data, curr_date, venue_id, race_no, hits=[])
-                if res == 0:
-                    print(f"   -> 取得成功 (7 bet_types)")
-                elif res == 1:
-                    print(f"   -> 取得完了 [WARN](7 bet_tyoes 未満)")
-                else:
-                    print(f"   -> 取得失敗 (保存対象データなし)")
+                if not quiet_mode:
+                    if res == 0:
+                        print(f"   -> 取得成功 (7 bet_types)")
+                    elif res == 1:
+                        print(f"   -> 取得完了 [WARN](7 bet_tyoes 未満)")
+                    else:
+                        print(f"   -> 取得失敗 (保存対象データなし)")
 
                 time.sleep(1.0)
 
@@ -155,18 +169,16 @@ def run_ETL(date_f:str, date_t:str, venue:int, race:int, overwrite:bool=False):
 
         curr_date = days_pass(curr_date, 1)
 
-    print("\n全期間の処理が完了しました。")
-
 #=====================================================================
-def main(argv=None):
+def parse_args(argv=None):
 
     p = argparse.ArgumentParser()
-    p.add_argument("--date",       type=date.fromisoformat, help="対象日(yyyy)")
-    p.add_argument("--date_from",  type=date.fromisoformat, help="開始日(YYYY-MM-DD)")
-    p.add_argument("--date_to",    type=date.fromisoformat, help="終了日(YYYY-MM-DD)")
-    p.add_argument("--days",       type=int,                help="直近n日間不足日補填")
-    p.add_argument("--venue",      type=int,                help="場指定")
-    p.add_argument("--race",       type=int,                help="レース指定")
+    p.add_argument("--date",       type=str, help="対象日(yyyy)")
+    p.add_argument("--date_from",  type=str, help="開始日(YYYY-MM-DD)")
+    p.add_argument("--date_to",    type=str, help="終了日(YYYY-MM-DD)")
+    p.add_argument("--days",       type=int, help="直近n日間不足日補填")
+    p.add_argument("--venue",      type=int, help="場指定")
+    p.add_argument("--race",       type=int, help="レース指定")
     p.add_argument("--overwrite", action="store_true", help="既存データを上書き")
     args = p.parse_args(argv)
 
@@ -178,8 +190,8 @@ def main(argv=None):
         raise SystemExit(2)
 
     if args.days:
-        date_f = dt.today() -timedelta(days=args.days)
-        date_t = dt.today()
+        date_f = days_ago(today_iso(), args.days)
+        date_t = today_iso()
     elif args.date:
         date_f = args.date
         date_t = args.date
@@ -187,11 +199,11 @@ def main(argv=None):
         date_f = args.date_from
         date_t = args.date_to
     else:
-        date_f = dt.today()
-        date_t = dt.today()
+        date_f = today_iso()
+        date_t = today_iso()
 
-    run_ETL(date_f, date_t, args.venue, args.race, args.overwrite)
+    main(date_f, date_t, args.venue, args.race, args.overwrite)
 
 #=====================================================================
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(parse_args())

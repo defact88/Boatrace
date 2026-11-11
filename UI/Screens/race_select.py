@@ -24,9 +24,9 @@ VENUE_ID = { name:i+1 for i, name in enumerate(VENUES) }
 GRADE_IDX     = { 0:"一般戦", 1:"G3", 2:"G2", 3:"G1", 4:"PG1", 5:"SG" }
 HELD_TYPE_IDX = { 0:"通常", 1:"ﾓｰﾆﾝｸﾞ" ,2:"ｻﾏｰﾀｲﾑ", 3:"ﾅｲﾀｰ", 4:"ﾐｯﾄﾞﾅｲﾄ" }
 
-GUI, MUI           = "Yu Gothic UI", "Meiryo UI"
+GUI, MUI               = "Yu Gothic UI", "Meiryo UI"
 GR, SD, RD, RA, SK, BD = "groove", "solid", "ridge", "raised", "sunken", "bold"
-ALL, CT            = "nsew", "center"
+ALL, CT                = "nsew", "center"
 
 GRADE_OPT = [ {"font":(MUI, 10    ), "bg":"white",   "fg":"black"   },
               {"font":(MUI, 10    ), "bg":"white",   "fg":"black"   },
@@ -34,8 +34,6 @@ GRADE_OPT = [ {"font":(MUI, 10    ), "bg":"white",   "fg":"black"   },
               {"font":(MUI, 10, BD), "bg":"#d2ffd1", "fg":"#ff3939" },
               {"font":(MUI, 10, BD), "bg":"#d2ffd1", "fg":"#ff3939" },
               {"font":(MUI, 10, BD), "bg":"#72c5ff", "fg":"#ff3939" }  ]
-
-SCOL     = "#a5e6ff"#?
 
 MAIN_BG  = "#F0F4FA"
 HDR_BG   = "#2B4A7A"
@@ -99,24 +97,24 @@ class RaceSelectScreen(tk.Frame):
         self.sub_window = False
         self.cells:dict[int, dict[str,tk.Widget]] = {}
 
-        fr_root = cFr(self,    W=800, H=630, px=21)
+        fr_root = cFr(self,    W=830, H=630, px=21)
         fr_root._grid(R=0, C=0, py=(0,28))
 
-        fr_hedr      = cFr(fr_root, W=758, H= 50)
-        fr_ctrl      = cFr(fr_root, W=758, H= 50)
-        self.fr_grid = cFr(fr_root, W=758, H=522, Bd=(1,SD))
+        fr_hedr      = cFr(fr_root, W=788, H= 50)
+        fr_ctrl      = cFr(fr_root, W=788, H= 50)
+        self.fr_grid = cFr(fr_root, W=788, H=522, Bd=(1,SD))
 
         fr_hedr._grid(     R=0, C=0)
         fr_ctrl._grid(     R=1, C=0)
         self.fr_grid._grid(R=2, C=0)
 
         fr_hedr.Cconf(0, Min=130) ;fr_hedr.Rconf(0, Min=50)
-        fr_hedr.Cconf(1, Min=418)
+        fr_hedr.Cconf(1, Min=448)
         fr_hedr.Cconf(2, Min= 85)
         fr_hedr.Cconf(3, Min= 75)
         fr_hedr.Cconf(4, Min= 50)
         fr_ctrl.Cconf(0, Min=240) ;fr_ctrl.Rconf(0, Min=50)
-        fr_ctrl.Cconf(1, Min=210)
+        fr_ctrl.Cconf(1, Min=240)
         fr_ctrl.Cconf(2, Min=188)
         fr_ctrl.Cconf(3, Min=120)
 
@@ -149,7 +147,7 @@ class RaceSelectScreen(tk.Frame):
         for r in range(4):
             self.fr_grid.Rconf(r, Min=130)
         for c in range(6):
-            self.fr_grid.Cconf(c, Min=126)
+            self.fr_grid.Cconf(c, Min=131)
 
         self._render_for_date()
 
@@ -186,15 +184,15 @@ class RaceSelectScreen(tk.Frame):
             self._render_cell((vid-1)//6, (vid-1)%6, vid, vname, info)
 
     # --------------------------------------------
-    def _render_cell(self, row:int, col:int, venue_id:int, v_name:str, info:dict|None):
+    def _render_cell(self, row:int, col:int, v_id:int, v_name:str, info:dict|None):
 
-        widg = self.cells.get(venue_id)
+        widg = self.cells.get(v_id)
 
         if widg is None:
-            fr_cell = cFr(self.fr_grid, W=126, H=130, Bd=(1,GR), bg=MAIN_BG)
+            fr_cell = cFr(self.fr_grid, W=131, H=130, Bd=(1,GR), bg=MAIN_BG)
             fr_cell._grid(R=row, C=col, Stk=ALL)
 
-            fr_cell.Rconf(0, Min=25) ;fr_cell.Cconf(0, Min=78)
+            fr_cell.Rconf(0, Min=25) ;fr_cell.Cconf(0, Min=83)
             fr_cell.Rconf(1, Min=21) ;fr_cell.Cconf(1, Min=48)
             fr_cell.Rconf(2, Min=50)
             fr_cell.Rconf(3, Min=30)
@@ -202,46 +200,56 @@ class RaceSelectScreen(tk.Frame):
             lb_hedr = cLbl(fr_cell, Anc=CT,  text=v_name, font=(GUI,10,BD), Bd=(1,RD), **HDR_BF)
             lb_topL = cLbl(fr_cell, Anc="e", text="",     font=(MUI,9), bg=MAIN_BG)
             lb_topR = cLbl(fr_cell, Anc=CT,  text="")
-            lb_cntr = cLbl(fr_cell, Anc=CT,  text="",     font=(MUI,8), Wrap=122)
-            lb_botm = cLbl(fr_cell, Anc=CT,  text="",     font=(MUI,9))
+            lb_cntr = cLbl(fr_cell, Anc=CT,  text="",     font=(MUI,8), Wrap=127)
+            lb_btmL = cLbl(fr_cell, Anc=CT,  text="",     font=(MUI,9))
+            lb_btmR = cLbl(fr_cell, Anc=CT,  text="",     font=(MUI,9))
 
             lb_hedr._grid(R=0, C=0, Cspan=2, Stk=ALL)
             lb_topL._grid(R=1, C=0,          Stk="we", py=(3.0), px=(5,0))
             lb_topR._grid(R=1, C=1,          Stk="we", py=(3.0), px=(0,5))
             lb_cntr._grid(R=2, C=0, Cspan=2, Stk=ALL)
-            lb_botm._grid(R=3, C=0, Cspan=2, Stk=ALL)
+            lb_btmL._grid(R=3, C=0,          Stk=ALL)
+            lb_btmR._grid(R=3, C=1,          Stk=ALL)
 
-            widg = self.cells[venue_id] = {     "frm":fr_cell, "hedr":lb_hedr, "topL":lb_topL,
-                                               "cntr":lb_cntr, "topR":lb_topR, "botm":lb_botm,
-                                             "clicks":(lb_topL, lb_cntr, lb_topR, lb_botm)     }
+            widg = self.cells[v_id] = {    "frm":fr_cell, "hedr":lb_hedr, "cntr":lb_cntr,
+                                          "topL":lb_topL, "topR":lb_topR,
+                                          "btmL":lb_btmL, "btmR":lb_btmR,
+                                        "clicks":(lb_topL, lb_cntr, lb_topR, lb_btmL, lb_btmR) }
 
         if info is None:
             widg["frm" ].configure(bg=MAIN_BG)
             widg["topL"].configure(text="", bg=MAIN_BG, fg="black")
             widg["topR"].configure(text="", bg=MAIN_BG, fg="black")
             widg["cntr"].configure(text="", bg=MAIN_BG, fg="black")
-            widg["botm"].configure(text="", bg=MAIN_BG, fg="black")
+            widg["btmL"].configure(text="", bg=MAIN_BG, fg="black")
+            widg["btmR"].configure(text="", bg=MAIN_BG, fg="black")
 
             framing_held_type_icon(self, widg["topR"], 0)
 
-            self._apply_click_binding(widg, venue_id, enabled=False)
+            self._apply_click_binding(widg, v_id, enabled=False)
 
         else:
-            grade   = GRADE_IDX[info["grade"] or 0]
-            day_lbl = self._calc_day_label(self.date, venue_id)
-            g_opt   = GRADE_OPT[info["grade"] or 0]
-            h_type  = info["held_type"]
-            title   = info["title"]
+            grade     = GRADE_IDX[info["grade"] or 0]
+            day_lbl   = self._calc_day_label(self.date, v_id)
+            g_opt     = GRADE_OPT[info["grade"] or 0]
+            h_type    = info["held_type"]
+            title     = info["title"]
+
+            if info["status"] == "cancelled":
+                next_race = "中止"
+            else:
+                next_race = f"{info['next_race']}R" if info["next_race"] else "終了"
 
             widg["frm"].config(bg="white")
             widg["topL"].configure(text=f"{grade}", **g_opt)
             widg["topR"].configure(text=f"",        **g_opt)
             widg["cntr"].configure(text=f"{title}", bg="white")
-            widg["botm"].configure(text=day_lbl,    bg="white")
+            widg["btmL"].configure(text=day_lbl,    bg="white")
+            widg["btmR"].configure(text=next_race,  bg="white")
 
             framing_held_type_icon(self, widg["topR"], h_type)   
 
-            self._apply_click_binding(widg, venue_id, enabled=True)
+            self._apply_click_binding(widg, v_id, enabled=True)
 
     # --------------------------------------------
     def _apply_click_binding(self, cell:dict, v_id:int, enabled:bool):
@@ -268,17 +276,21 @@ class RaceSelectScreen(tk.Frame):
     # ----------------- DB access -----------------
     def _load_day_info(self, d_iso:str):
 
-        rows = dal.fetch_all(
-            """
-            SELECT venue_id,
-                   MIN(grade)        AS grade,
-                   MIN(held_type)    AS held_type,
-                   MIN(series_title) AS title
-              FROM Race_programs
-             WHERE date = ?
-          GROUP BY venue_id
-            """,
-            (d_iso,) )
+        rows = dal.fetch_all("""
+                   SELECT p.venue_id,
+                          p.grade        AS grade,
+                          p.held_type    AS held_type,
+                          p.series_title AS title,
+                          MIN( CASE WHEN p.deadline_vote > datetime('now', 'localtime')
+                                    THEN p.race_no ELSE NULL END ) AS next_race,
+                          r.status
+
+                     FROM Race_programs p
+                LEFT JOIN         Races r ON r.race_id = p.entry_id
+                    WHERE p.date = ?
+                 GROUP BY p.venue_id
+                   """,
+                   (d_iso,) )
 
         return {row["venue_id"]:dict(row) for row in rows} if rows else {}
 

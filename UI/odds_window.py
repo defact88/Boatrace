@@ -65,7 +65,7 @@ YEL2_ON = dict(bg=YELL2,  fg=BLACK2, Bd=(1,SK))
 REF_BTN = dict(bg="#4A7ACC", fg="white",font=(MUI,8,BD), Bd=(1,RA))
 
 CHARGE_BT = dict(bg="#23aa9a", fg="black", Bd=(1,RA), font=(MUI,9,BD))
-AMOUNT_BT = dict(bg="#329af4", fg="black", Bd=(1,RA), font=(MUI,8))
+AMOUNT_BT = dict(bg="#7eb6e3", fg="black", Bd=(1,RA), font=(GUI,8))
 ROW_H    = 30
 CELL_H   = 26
 HDR_H    = 24
@@ -231,8 +231,9 @@ class OddsWindow(tk.Tk):
         self._race_btns = {}
         for rno in range(1, 13):
             tb_L.Cconf(rno+1, Min=48)
-            btn = cBtn(tb_L, W=6, text=f"{rno:2} R", **BTN_OFF, Com=lambda r=rno:self._switch_race(r), px=1)
-            btn._grid(R=0, C=rno+1, px=1, py=(2,0))
+            btn = cBtn( tb_L, W=6, text=f"{rno:2} R", **BTN_OFF,
+                        Com=lambda r=rno:self._switch_race(r), px=2)
+            btn._grid(R=0, C=rno+1, px=2, py=(2,0))
             self._race_btns[rno] = btn
         self._update_race_btn_style()
 
@@ -319,67 +320,69 @@ class OddsWindow(tk.Tk):
         fr7 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr7._grid(R=6, C=0, px=6, py=2, Stk=ALL)
         fr8 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr8._grid(R=7, C=0, px=6, py=2, Stk=ALL)
 
-        self.ent_equal_bet = cEnt(fr3, W= 8, Jst="right",            font=(MUI,9))
+        self.ent_equal_bet = cEnt(fr3, W= 8, Jst="right",  Txtv=tk.IntVar(value=1),  font=(MUI,9))
         self.ent_equal_div = cEnt(fr4, W= 8, Jst="right",            font=(MUI,9))
-        self.lbl_count     = cLbl(fr5, W= 7, text="0 点",    **opt1, font=(MUI,10))
-        self.lbl_synth     = cLbl(fr5, W= 7, text="ーー.ー", **opt1, font=(MUI,10))
         self.low_divid     = cLbl(fr6, W=10, text="",        **opt1, font=(MUI,10))
         self.high_divid    = cLbl(fr6, W=10, text="",        **opt1, font=(MUI,10))
         self.low_marjin    = cLbl(fr7, W=10, text="",        **opt1, font=(MUI,10))
         self.high_marjin   = cLbl(fr7, W=10, text="",        **opt1, font=(MUI,10))
-        self.total_bet     = cLbl(fr8, W=10, text="",        **opt1, font=(MUI,10))
+        self.lbl_count     = cLbl(fr8, W= 4, text="0 点",    **opt1, font=(MUI,10))
+        self.lbl_synth     = cLbl(fr8, W= 5, text="- -.-", **opt1,  font=(MUI,11))
+        self.total_bet     = cLbl(fr8, W= 7, text="",        **opt1, font=(MUI,10))
         self.ent_equal_div.insert(1, "")
 
         opt1 |= dict(font=(MUI,10))
         base = dict(bg=HDR_BG, fg="white", font=(MUI,8))
 
-        cBtn( fr1, W=8, text="クリア", font=(MUI,8), bg="#666688", fg="white", Rel=RA,
-              Com=self._clear_alloc)._grid(          R=0, C=0, px=5, py=8, Stk=ALL)
-        cLbl(fr1, text="残高", **base)._grid(        R=0, C=1, px=(10,0),  Stk=ALL)
+        cBtn( fr1, W=6, text="更新", font=(MUI,8), bg="#666688", fg="white", Rel=RA,
+              Com=lambda:self._on_charge(True))._grid(R=0, C=0, Stk=ALL, px=10, py=8)
+
+        cLbl(fr1, text="残高", **base)._grid(        R=0, C=1, Stk=ALL, px=(10,0))
         self.remain = cLbl(fr1, W=9, Anc="e", text="1億", **opt1, px=3, Bd=(1,GR))
-        self.remain._grid(                           R=0, C=2, px=5, py=5, Stk=ALL)
-        cLbl(fr1, text="円", **base, py=6)._grid(          R=0, C=3, px=(0,35),  Stk=ALL)
+        self.remain._grid(                           R=0, C=2, Stk=ALL, px=5, py=5)
+        cLbl(fr1, text="円", **base, py=6)._grid(    R=0, C=3, Stk=ALL, px=(0,35))
         cBtn( fr1, W=8, text="購  入", bg="yellow", fg="black", font=(MUI,9,BD), Rel=RA, py=3,
               Com=self._open_purchase_dialog)._grid( R=0, C=4, px=2)
 
         for c, k in enumerate(TRANSFER):
-            btn = cBtn( fr2, W=7, text=f"{k}円", py=4, **AMOUNT_BT,
-                             Com=lambda k=k:self._toggle_amount(k) )
-            btn._grid(R=0, C=c, Stk="ns", px=2)
+            btn = cBtn( fr2, W=6, text=f"{k:,} 円", py=2, px=5, **AMOUNT_BT,
+                                    Com=lambda k=k:self._toggle_amount(k) )
+            btn._grid(R=0, C=c, px=2)
             self.amount_btns.append(btn)
         cBtn(fr2, W=8, text="入 金", py=3, **CHARGE_BT,
-                 Com=lambda:self._on_charge())._grid(R=0, C=4, px=(10,0), Stk=ALL)
+                 Com=lambda:self._on_charge())._grid(R=0, C=4, Stk=ALL, px=(25,0))
 
-        cLbl(fr3,  text="一律 配分", **base)._grid(R=0, C=0, px=25,       Stk=ALL)
-        self.ent_equal_bet._grid(                 R=0, C=1, px=3, py=6, Stk=ALL)
-        cLbl(fr3,  text="00 円",    **base)._grid(R=0, C=2,             Stk=ALL)
+        cLbl(fr3,  text="一律 配分",   **base)._grid(R=0, C=0, Stk=ALL, px=25)
+        self.ent_equal_bet._grid(                    R=0, C=1, Stk=ALL, px=3, py=6)
+        cLbl(fr3,  text="00 円",       **base)._grid(R=0, C=2, Stk=ALL)
         cBtn( fr3, W=8, text="配分実行", **opt3, Com=self._exec_equal_bet
-             )._grid(                             R=0, C=3, px=(50,0), py=3, Stk=ALL)
+             )._grid(                                R=0, C=3, Stk=ALL, px=(50,0), py=3)
 
-        cLbl(fr4,  text="均等 配分",**base)._grid(R=0, C=0, px=25,            Stk=ALL)
-        self.ent_equal_div._grid(                R=0, C=1, px=3, py=6,  Stk=ALL)
-        cLbl(fr4,  text="00 円",   **base)._grid(R=0, C=2, Stk="w")
+        cLbl(fr4,  text="均等 配分",   **base)._grid(R=0, C=0, Stk=ALL, px=25)
+        self.ent_equal_div._grid(                    R=0, C=1, Stk=ALL, px=3, py=6)
+        cLbl(fr4,  text="00 円",       **base)._grid(R=0, C=2, Stk="w")
         cBtn( fr4, W=8, text="配分実行", **opt3, Com=self._exec_equal_divide
-             )._grid(                            R=0, C=3, px=(50,0), py=3, Stk=ALL)
+             )._grid(                                R=0, C=3, Stk=ALL, px=(50,0), py=3)
 
-        cLbl(fr5, text="ベッド 計 :",  **opt2)._grid(R=0, C=0,       Stk=ALL)
-        self.lbl_count._grid(                        R=0, C=1, px=5, Stk=ALL)
-        cLbl(fr5, text="合成オッズ :", **opt2)._grid(R=0, C=2,       Stk=ALL)
-        self.lbl_synth._grid(                        R=0, C=3, px=5, Stk=ALL)
+        cBtn( fr5, W=7, text="クリア", font=(MUI,8), bg="#666688", fg="white", Rel=RA,
+              Com=self._clear_alloc)._grid(          R=0, C=0, Stk="e", px=(257,5), py=(10,0))
 
-        cLbl(fr6, text="期待 配当 :",   **base)._grid(R=0, C=0, Stk=ALL)
+        cLbl(fr6, text="期待 配当 :",  **base)._grid(R=0, C=0, Stk=ALL)
         self.low_divid._grid(                        R=0, C=1, Stk=ALL)
         cLbl( fr6, text="～",          **base)._grid(R=0, C=2, Stk=ALL)
         self.high_divid._grid(                       R=0, C=3, Stk=ALL)
 
-        cLbl(fr7, text="      差額 :",   **base)._grid(R=0, C=0, Stk=ALL)
+        cLbl(fr7, text="期待 収支 :",  **base)._grid(R=0, C=0, Stk=ALL)
         self.low_marjin._grid(                       R=0, C=1, Stk=ALL)
         cLbl(fr7, text="～",           **base)._grid(R=0, C=2, Stk=ALL)
         self.high_marjin._grid(                      R=0, C=3, Stk=ALL)
 
-        cLbl(fr8, text="ベット 総額",   **base)._grid(R=0, C=0,           px=3)
-        self.total_bet._grid(                        R=0, C=1, py=(3,0), px=3)
-
+        cLbl(fr8, text="ベット:",     **opt2)._grid(R=0, C=0, Stk=ALL)
+        self.lbl_count._grid(                        R=0, C=1, Stk=ALL, px=(0,2))
+        cLbl(fr8, text="合成オッズ:", **opt2)._grid(R=0, C=2, Stk=ALL)
+        self.lbl_synth._grid(                        R=0, C=3, Stk=ALL)
+        cLbl(fr8, text="ベット 総額:",**opt2)._grid(R=0, C=4, px=1          )
+        self.total_bet._grid(                        R=0, C=5, px=(1,0), py=(2,0))
 
         # 選択ベット一覧テーブル
         hdr_row = cFr(fr_table, bg=HDR_BG, height=HDR_H)
@@ -575,7 +578,6 @@ class OddsWindow(tk.Tk):
         self.grid_items.clear()
         if hasattr(self, "sub_pannel_widgets"): self.sub_pannel_widgets.clear()
 
-
         self.lbl_title1.config(text=f"{VENUES[self.venue_id]}")
         self.lbl_title2.config(text=f"{self.race_no} R")
         self._update_race_btn_style()
@@ -588,10 +590,7 @@ class OddsWindow(tk.Tk):
         self._refresh_tree()
 
         if self.after_id is not None:
-            try:
-                self.after_cancel(self.after_id)
-            except Exception: pass
-
+            self.after_cancel(self.after_id)
             self.after_id = None
 
         self.fetch_state = True
@@ -682,7 +681,9 @@ class OddsWindow(tk.Tk):
             self.lbl_next.config(text=f"次回更新 {self._tick_remaining} 秒", fg="#AADDFF")
             self._tick_remaining -= 1
 
-        self.after_id = self.after(1000, self._tick)
+            self.after_id = self.after(1000, self._tick)
+        else:
+            self.after_id = None
 
     #================= オッズグリッド更新 ==================
     def _build_all_grids(self):
@@ -950,7 +951,7 @@ class OddsWindow(tk.Tk):
         cell._grid(R=row, C=col, Cspan=span, Stk="nsew")
         lb = cLbl( cell, text=odds, bg=cell_bg, fg=cell_fg, font=(MUI,10),
                     Anc="e", cursor="hand2" if (odds and not cut) else ""  )
-        lb._pack(fill="both", expand=True, px=3)
+        lb._pack(fill="both", expand=True, px=5)
 
         self.grid_items[(bet_type, key)] = { "cell":cell, "label":lb, "bet_type":bet_type,
                                               "key":key,  "title":label                    }
@@ -1118,13 +1119,11 @@ class OddsWindow(tk.Tk):
             if v > 0: valid_odds.append(v)
 
             row_bg = TBL_BG if ri % 2 == 0 else ALT_BG
-            sep    = cFr(self.inner, bg=SEP_C, H=1)
             row_fr = cFr(self.inner, bg=row_bg, H=CELL_H)
-            sep._grid(R=ri*2, C=0, Cspan=6, Stk="ew")
-            row_fr._grid(R=ri*2+1, C=0, Stk="ew") ;row_fr.grid_propagate(False)
+            row_fr._grid(R=ri*2, C=0, Stk="ew") ;row_fr.grid_propagate(False)
 
             for ci, (_, w, _) in enumerate(self._COL_DEF):
-                row_fr.Cconf(ci, minsize=w, W=0)
+                row_fr.Cconf(ci, Min=w)
 
             cBtn( row_fr, text="×", font=(GUI,8,BD), fg="#CC2222", bg=row_bg, Bd=(1,GR),
                   Com=lambda b=bt, k=key:self._delete_row(b, k) 
@@ -1141,11 +1140,12 @@ class OddsWindow(tk.Tk):
                  )._grid(R=0, C=3, Stk="e")
 
             alloc_var = tk.StringVar(value=alloc_str)
-            ent       = tk.Entry( row_fr, width=1, textvariable=alloc_var, font=(MUI,10),
-                                  justify="right", relief=GR, bd=1, bg="#FFFEF0"     )
-            ent.grid(row=0, column=4, sticky=ALL, padx=(3,0), pady=2)
+            ent       = cSpbx( row_fr, W=1, Txtv=alloc_var, font=(MUI,10), Bd=(1,GR),
+                                      Frm=0, To=100, Inc=1, Jst="right", bg="#FFFEF0" )
+            ent._grid(R=0, C=4, Stk=ALL, px=(3,0), py=2)
 
-            cLbl( row_fr, text="00 円  =", bg=row_bg, font=(MUI,9), Anc="sw")._grid(R=0, C=5, Stk=ALL)
+            cLbl( row_fr, text="00 円  =", bg=row_bg, font=(MUI,9), Anc="sw"
+                 )._grid(R=0, C=5, Stk=ALL)
 
             ret_lbl = cLbl(row_fr, text="", bg=row_bg, font=(MUI,10), Anc=CT)
             ret_lbl._grid(R=0, C=6, Stk=ALL, px=(0.10))
@@ -1187,7 +1187,7 @@ class OddsWindow(tk.Tk):
             color = "red" if sv <= 1.0 else ("#FFD700" if sv <= 1.5 else "#00DD88")
             self.lbl_synth.config(text=f"{sv:.1f}", fg=color, font=(MUI,11))
         else:
-            self.lbl_synth.config(text="ーー.ー", fg="white", font=(MUI,10))
+            self.lbl_synth.config(text="- -.-", fg="white", font=(MUI,11))
 
     #-------------------------------------------------------
     def _type_label(self, bt:str) -> str:
@@ -1249,7 +1249,7 @@ class OddsWindow(tk.Tk):
         elif tuple(reversed(key)) in src: v = src.get(tuple(reversed(key)), "")
         else:                             v = ""
 
-        return v if isinstance(v, str) else ""
+        return v.replace("-", " - ") if isinstance(v, str) else ""
 
     #---------------- サブパネル構築 -----------------------
     def _build_sub_panel(self):
@@ -1304,7 +1304,7 @@ class OddsWindow(tk.Tk):
             if valid_odds:
                 sv = synthetic_odds(valid_odds)
                 color = "red" if sv <= 1.0 else ("black" if sv <= 2.0 else "blue")
-                widgets["synth"].config(text=f"{sv:.1f}", fg=color)
+                widgets["synth"].config(text=f"{sv:.2f}", fg=color)
             else:
                 widgets["synth"].config(text="ーー.ー", fg="#222222")
 
@@ -1363,81 +1363,76 @@ class OddsWindow(tk.Tk):
         return out
 
     # ----------------------------------
-    def _on_charge(self):
-        # 1. 選択されている金額を取得
-        selected_amount = None
-        for amt, is_sel in self.amount.items():
-            if is_sel:
-                selected_amount = amt
-                break
+    def _on_charge(self, reload:bool=False):
 
-        if not selected_amount:
-            messagebox.showwarning("入金", "入金する金額を選択してください。")
-            return
+        amount = None
+        if not reload:
+            for amt, is_sel in self.amount.items():
+                if is_sel:
+                    amount = amt
+                    break
 
-        venue_name = VENUES[self.venue_id]
-        if not messagebox.askyesno("入金確認", f"{venue_name}画面から\n【 {selected_amount:,} 円 】の入金を行いますか？"):
-            return
+            if not amount:
+                messagebox.showwarning("入金", "入金する金額を選択してください。")
+                return
 
-        # 認証情報の取得（購入ダイアログと同様に環境変数等から取得）
-        k = os.environ.get("MBRACE_KANYUSHA", "")
-        a = os.environ.get("MBRACE_ANSYO", "")
+            venue_name = VENUES[self.venue_id]
+            if not messagebox.askyesno("入金確認", f"【 {amount:,} 円 】入金を行いますか？"):
+                return
+
+        k  = os.environ.get("MBRACE_KANYUSHA", "")
+        a  = os.environ.get("MBRACE_ANSYO", "")
         ap = os.environ.get("MBRACE_AUTHPW", "")
         bp = os.environ.get("MBRACE_BETPW", "")
 
         if not all([k, a, ap, bp]):
             messagebox.showerror("設定エラー", "加入者番号・暗証番号・パスワードが環境変数に設定されていません。")
             return
-
-        # 進捗ダイアログの表示
+        kw   = "入金処理" if not reload else "残高確認"
         prog = tk.Toplevel(self)
-        prog.title("入金処理中...")
+        prog.title(f"{kw}")
         prog.geometry("260x80+2000+600")
         prog.resizable(False, False)
         prog.grab_set()
-        cLbl(prog, text="テレボートへ入金処理中...", font=(MUI,10), py=16).pack()
-
+        cLbl(prog, text=f"テレボートへ{kw}中...", font=(MUI,10), py=16).pack()
+        #-----------
         def _charge_worker():
             buyer = None
             try:
-                # 購入時と同様にSeleniumBuyerを起動してログイン・場選択(#todayForm)まで進める
-                buyer = SeleniumBuyer(
-                    kanyusha_no=k,
-                    ansyo_no=a,
-                    auth_pw=ap,
-                    bet_pw=bp,
-                    headless=False, # 必要に応じて変更
-                    timeout=10
-                )
+                buyer = SeleniumBuyer( kanyusha_no=k,
+                                          ansyo_no=a,
+                                           auth_pw=ap,
+                                            bet_pw=bp,
+                                          headless=False,
+                                           timeout=10     )
                 buyer.login(venue_id=self.venue_id)
-                
-                # 入金実行 ＆ 最新残高取得
-                new_balance = buyer.execute_charge(amount=selected_amount)
-                
-                # メインスレッドでUI（残高ラベル）を更新
-                self.after(0, lambda: self._complete_charge(prog, new_balance, selected_amount))
+                new_balance = buyer.execute_charge(amount=amount, reload=reload)
+
+                self.after(0, lambda:self._complete_charge(prog, new_balance, amount, reload))
 
             except Exception as e:
-                self.after(0, lambda: (prog.destroy(), messagebox.showerror("入金エラー", f"エラーが発生しました:\n{e}")))
+                self.after(0, lambda:(prog.destroy(), messagebox.showerror("エラー", f"{e}")))
             finally:
                 if buyer:
                     buyer.shutdown()
-
+        #-----------
         threading.Thread(target=_charge_worker, daemon=True).start()
 
     # ----------------------------------
-    def _complete_charge(self, prog_dlg, new_balance: str, amount: int):
+    def _complete_charge(self, prog_dlg, new_balance:str, amount:int, reload:bool):
+
         if prog_dlg:
             try: prog_dlg.destroy()
             except Exception: pass
-            
-        # self.remain ラベルを更新
-        self.remain.config(text=new_balance)
-        messagebox.showinfo("入金完了", f"{amount:,}円の入金処理が完了しました。\n現在の残高: {new_balance}")
 
+        self.remain.config(text=new_balance)
+        if not reload:
+            messagebox.showinfo("入金完了", f"{amount:,}円 入金\n残高: {new_balance}")
+        else:
+            messagebox.showinfo("更新完了", f"\n残高: {new_balance}")
  # ----------------------------------
     def _toggle_amount(self, k: int):
-        # 排他選択の切り替え
+
         current_state = self.amount.get(k, False)
         for amt in self.amount:
             self.amount[amt] = False
@@ -1449,35 +1444,41 @@ class OddsWindow(tk.Tk):
 
     # ----------------------------------
     def _update_amount_buttons(self):
+
         for btn, k in zip(self.amount_btns, TRANSFER):
             if self.amount.get(k, False):
-                # 選択中のハイライト表示
-                btn.config(bg=YELL1, fg=BLACK2, relief=SK)
+                btn._config(**YEL2_ON)
             else:
-                # 非選択時
-                btn.config(bg="#329af4", fg="black", relief=RA)
+                btn._config(**AMOUNT_BT)
 
     # ======================== 購入ダイアログ ========================
     def _open_purchase_dialog(self):
 
         if not self.selected:
-            tk.messagebox.showwarning("購入", "購入対象が選択されていません。")
+            tk.messagebox.showwarning("購入", "購入対象が選択されていません")
             return
 
         no_amount = [ s[2] for s in self.selected if not (len(s) > 3 and s[3].strip()) ]
+        not_int   = [ s[2] for s in self.selected if not s[3].isdigit()]
 
         if no_amount:
             msg = "金額未入力の組み合わせがあります:\n"
             msg += "\n".join(no_amount[:5])
             if len(no_amount) > 5:
                 msg += f"\n…他 {len(no_amount)-5} 件"
-
             tk.messagebox.showwarning("金額未入力", msg)
+            return
+        if not_int:
+            msg = "金額に数値以外の入力があります:\n"
+            msg += "\n".join(not_int[:5])
+            if len(not_int) > 5:
+                msg += f"\n…他 {len(not_int)-5} 件"
+            tk.messagebox.showwarning("入力値無効", msg)
             return
 
         dlg = tk.Toplevel(self)
         dlg.title("自動購入 設定")
-        dlg.geometry("480x450+2100+700")
+        dlg.geometry("480x450+2000+700")
         dlg.resizable(False, False)
         dlg.grab_set()
         dlg.configure(bg="#f5f5f5")
@@ -1607,6 +1608,7 @@ class OddsWindow(tk.Tk):
         failed  = result["failed"]
         skip    = result["skipped"]
         dry     = result["dry_run"]
+        balance = result["balance"]
         lines = []
 
         if target:
@@ -1624,7 +1626,7 @@ class OddsWindow(tk.Tk):
             lines.append(f"購入 失敗  {len(failed)} 件")
             lines += [f"   {x}" for x in failed]
         if skip:
-            lines.append(f"購入 スキップ  {len(skip)} 件（金額未入力）")
+            lines.append(f"購入 スキップ  {len(skip)} 件")
 
         msg = "\n".join(lines) if lines else "処理対象がありませんでした。"
 
@@ -1632,6 +1634,8 @@ class OddsWindow(tk.Tk):
             tk.messagebox.showwarning("購入結果（一部失敗）", msg)
         else:
             tk.messagebox.showinfo("購入結果", msg)
+
+        self.remain.config(text=balance)
 
 #=================== エントリポイント ======================
 def main():

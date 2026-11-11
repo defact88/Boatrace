@@ -57,50 +57,46 @@ def days_pass(d:str, range:int)-> str:
 #=====================================================================
 def check_data(date_from, date_to, venue=None, race=None, quiet_mode=False):
 
-    ph1 = f" AND r.venue_id = {venue} " if venue else ""
-    ph2 = f" AND r.race_no  = {race} "  if race  else ""
+    ph1 = f" AND p.venue_id = {venue} " if venue else ""
+    ph2 = f" AND p.race_no  = {race} "  if race  else ""
 
     sql = f"""
-        SELECT r.date, 
-               r.venue_id, 
-               r.race_no,
+        SELECT p.date, 
+               p.venue_id, 
+               p.race_no,
                r.status,
-               COUNT(d.frame_no) as record_count,
-               SUM(CASE WHEN(d.is_absent = 0 AND e.fault_code != 'K') 
-                         AND( d.exhibition IS NULL OR 
-                                d.slit_ADJ IS NULL OR 
-                                    d.tilt IS NULL)
+               COUNT(b.frame_no) as record_count,
+               SUM(CASE WHEN    b.is_absent = 0
+                         AND( b.exhibition IS NULL OR
+                                b.slit_ADJ IS NULL OR
+                                    b.tilt IS NULL)
                         THEN 1 ELSE 0 END) as missing_val_count
 
-          FROM Races r
-    INNER JOIN Race_entries e ON     r.date = e.date 
-                             AND r.venue_id = e.venue_id 
-                             AND  r.race_no = e.race_no
+          FROM Race_programs p
+     LEFT JOIN   Before_info b  ON b.entry_id = p.entry_id
+     LEFT JOIN         Races r  ON     r.date = p.date 
+                               AND r.venue_id = p.venue_id 
+                               AND  r.race_no = p.race_no
 
-     LEFT JOIN Before_info d  ON     e.date = d.date 
-                             AND e.venue_id = d.venue_id 
-                             AND  e.race_no = d.race_no 
-                             AND e.frame_no = d.frame_no
-
-         WHERE r.date BETWEEN ? AND ?
-           {ph1}
-           {ph2}
-      GROUP BY r.date, r.venue_id, r.race_no, r.status
-        HAVING (r.status != 'cancelled' AND record_count < 6)
-            OR (missing_val_count > 0)
-      ORDER BY r.date, r.venue_id, r.race_no;
+         WHERE p.date BETWEEN ? AND ?
+          {ph1}
+          {ph2}
+      GROUP BY p.date, p.venue_id, p.race_no
+        HAVING (record_count < 6 OR missing_val_count > 0) AND r.status != 'cancelled'
+      ORDER BY p.date, p.venue_id, p.race_no;
           """
 
     rows = dal.fetch_all(sql, (date_from, date_to))
 
     if quiet_mode:
-        return rows[0]['missing_val_count'] if rows else 9
+        return 1 if rows else 0
 
     if not rows:
-        print(f"data [{date_from} ～ {date_to}] is completed")
+        d = f"{date_from} ～ {date_to}" if date_from != date_to else f"{date_to}"
+        print(f"[{d}] data completed")
         return
 
-    print(f"{'date':<12} | {'v_id':<4} | {'r_no':<4} | {'status':<10} | {'issue'}")
+    print(f"{'date':^12} | {'v_id':^4} | {'r_no':^4} | {'status':^8} | {'issue':^20}")
     print("-" * 65)
     
     for r in rows:
@@ -108,9 +104,10 @@ def check_data(date_from, date_to, venue=None, race=None, quiet_mode=False):
         if r['record_count'] < 6:
             issue = f"Record missing ({r['record_count']}/6)"
         else:
-            issue = f"Value missing ({r['missing_val_count']} boats)"
+            issue = f"Value missing ({r['missing_val_count']}/6)"
+        status = r['status'] if r['status'] else ""
             
-        print(f"{r['date']:<12} | {r['venue_id']:<4} | {r['race_no']:<4} | {r['status']:<10} | {issue}")
+        print(f"{r['date']:^12} | {r['venue_id']:>4} | {r['race_no']:>4} | {status:^8} | {issue}")
 
     print("-" * 65)
     print(f"Total: {len(rows)} 件の不備が見つかりました。")
@@ -121,30 +118,25 @@ def get_data(d, v, r):
     arg_list = ["--date", d, "--venue", str(v), "--race", str(r)]
     try:
         rc = get_Before_info.main(arg_list)
-        if rc == 0:
-            print(f"\n[SUCCESS] {d}")
-        else:
+        if rc != 0:
             print(f"\n[WARN] {d} return code {rc}")
     except Exception as e:
         print(f"\n[ERROR] {e}")
 
 #---------------------------------------------------------------------
-def run_ETL(date_f:str, date_t:str, venue:int, race:int, overwrite:bool=False):
+def main(date_f:str, date_t:str, venue:int=None, race:int=None, overwrite:bool=False):
 
     curr_date = date_f
     while curr_date <= date_t:
 
-        print(f"\n{'='*50}\n {curr_date}\n{'='*50}")
+        print(f"\n{'='*50}\n [ Before_info] {curr_date}\n{'='*50}")
 
         if not venue:
             for v in range(1,25):
                 for r in range(1,13):
                     if not overwrite:
                         cd = check_data(curr_date, curr_date, v, r,  quiet_mode=True)
-                        if cd == 9:
-                            continue 
-                        if cd == 0: 
-                            print(f"[SKIP] data [{curr_date} {VENUES[v]} {r}R] was inserted")
+                        if cd == 0:
                             continue
                     get_data(curr_date, v, r)
                     time.sleep(2)
@@ -152,11 +144,8 @@ def run_ETL(date_f:str, date_t:str, venue:int, race:int, overwrite:bool=False):
             if not race:
                 for r in range(1,13):
                     if not overwrite:
-                        cd = check_data(curr_date, curr_date, v, r,  quiet_mode=True)
-                        if cd == 9:
-                            continue 
+                        cd = check_data(curr_date, curr_date, venue, r,  quiet_mode=True)
                         if cd == 0: 
-                            print(f"[SKIP] data [{curr_date} {VENUES[v]} {r}R] was inserted")
                             continue
                     get_data(curr_date, venue, r)
                     time.sleep(2)
@@ -169,7 +158,7 @@ def run_ETL(date_f:str, date_t:str, venue:int, race:int, overwrite:bool=False):
         curr_date = days_pass(curr_date, 1)
 
 #---------------------------------------
-def main(argv=None):
+def parse_args(argv=None):
 
     p = argparse.ArgumentParser()
     p.add_argument("--date",         help="対象日(YYYY-MM-DD)")
@@ -197,11 +186,11 @@ def main(argv=None):
         date_f, date_t = today_iso(), today_iso()
 
     if args.check:
-        check_data(date_f, date_t)
+        check_data(date_f, date_t, args.venue, args.race)
         raise SystemExit(0)
     else:
-        ETL_run(date_f, date_t, args.venue, args.race, args.overwrite)
+        main(date_f, date_t, args.venue, args.race, args.overwrite)
 
 #---------------------------------------
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(parse_args())

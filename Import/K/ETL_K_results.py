@@ -42,7 +42,6 @@ def today_iso() -> str:
     JST = timezone(timedelta(hours=9))
 
     return dt.now(JST).date().strftime("%Y-%m-%d")
-
 # ------------------
 def to_str(x) -> str:
 
@@ -50,7 +49,6 @@ def to_str(x) -> str:
     if isinstance(x, date): return x.strftime("%Y-%m-%d")
 
     raise ValueError("str conv error")
-
 # ------------------
 def to_date(x) -> date:
 
@@ -58,6 +56,10 @@ def to_date(x) -> date:
     if isinstance(x,  str): return date.fromisoformat(x)
 
     raise ValueError("date conv error")
+# ------------------
+def to_range(d_f, d_t) -> str:
+
+    return f"{to_date(d_f).strftime("%m/%d")} ～ {to_date(d_t).strftime("%m/%d")}"
 
 # ------------------
 def daterange(d0:dt, d1:dt):
@@ -158,7 +160,7 @@ def bring_from_archive(d:dt):
 
     try:
         shutil.move(str(src), str(dest))
-        print(f"Archive -> INBOX: {name}")
+        print(f" Archive -> INBOX: {name}")
         return dest
     except Exception as e:
         print(f"[警告] Archive -> INBOX 失敗: {name} ({e})")
@@ -216,14 +218,11 @@ def stage_DL_to_INBOX(files:List[Path]):
 def archive_and_cleanup(txts:List[Path]):
 
     cnt_arc = 0
-    print("\n")
     for t in txts:
         dest = DIR_ARC / t.name
         try:
             if dest.exists(): dest.unlink()
             shutil.move(str(t), str(dest))
-
-            print(f"archived: {t.name} ")
             cnt_arc += 1
         except Exception as e: print(f"archive失敗: {t} ({e})")
 
@@ -314,7 +313,7 @@ def import_K_txt( paths:Iterable[Path], overwrite:bool, payouts_only:bool=False,
     return sums
 
 #============================== Main =================================
-def main(argv=None):
+def parse_args(argv=None):
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--date_from",                         help="開始日(YYYY-MM-DD)")
@@ -326,15 +325,15 @@ def main(argv=None):
     ap.add_argument("--payouts_only", action="store_true", help="payouts only mode")
     args = ap.parse_args(argv)
 
-    run_ETL( args.date_from, args.date_to, args.overwrite, args.no_grade,
+    main( args.date_from, args.date_to, args.overwrite, args.no_grade,
                             args.payouts_only, args.external, args.DL_only )
 
 #=====================================================================
-def run_ETL( date_from:str, date_to:str, overwrite:bool=False, no_grade:bool=False,
-                   payouts_only:bool=False, external:bool=False, DL_only:bool=False,
-                   venue_id=None, race_no=None ):
+def main( date_f:str, date_t:str, venue_id:int=None, race_no:int=None,
+            overwrite:bool=False, no_grade:bool=False, external:bool=False,
+            payouts_only:bool=False, DL_only:bool=False                      ):
 
-    range_mode = bool(date_from and date_to)
+    range_mode = bool(date_f and date_t)
 
     if range_mode:
         if not ensure_empty_escape(DIR_DL,  "Downloads", external): return 1
@@ -345,8 +344,8 @@ def run_ETL( date_from:str, date_to:str, overwrite:bool=False, no_grade:bool=Fal
 
     if range_mode:
         try:
-            d0 = to_date(date_from)
-            d1 = to_date(date_to)
+            d0 = to_date(date_f)
+            d1 = to_date(date_t)
         except ValueError:
             print("日付は YYYY-MM-DD で指定してください"); return 2
 
@@ -405,49 +404,44 @@ def run_ETL( date_from:str, date_to:str, overwrite:bool=False, no_grade:bool=Fal
     if staged_txts:
         archive_and_cleanup(staged_txts)
 
-    if not payouts_only:
+    if not payouts_only or not external:
         # ------------ サマリ --------------
         missing = total_f - sums[0]
         cnts    = sums[1]
         cancell = cnts["cnt_canc"]
         ins_r   = cnts["ins_r"]
         upd_r   = cnts["upd_r"]
-        mode    = "Overwrite (Upsert)" if overwrite else "Normal (Insert)"
+        mode    = "Overwrite" if overwrite else "Normal"
 
-        print( f"\n== SUMMARY ==\n"
-               f" Mode: {mode} \n"
-               f" Inport K file   total = {total_f} ( miss  {missing}) \n"
-               f"        [Races]:INSERT = {ins_r} (cancelled {cancell})/ UPDATE = {upd_r} \n"
-               f" [Race_entries]:INSERT =             / UPDATE = "                            )
+        print( f"      [Inport K file] total= {total_f} (miss: {missing}) \n"
+               f" [Races/Race_entries] INSERT={ins_r} / UPDATE={upd_r} (cancelled: {cancell})")
  
         # -------- グレード補填 ------------
-        if range_mode:
-            date_from = date_from
-            date_to   = date_to
-        else:
+        if not range_mode:
             dates = []
             for p in staged_txts:
-                d = date_from_filename(p.name)
+                d = date_f_filename(p.name)
                 if d: dates.append(d)
 
-            date_from = min(dates) if dates else None
-            date_to   = max(dates) if dates else None
+            date_f = min(dates) if dates else None
+            date_t = max(dates) if dates else None
 
         years = []
-        if date_from and date_to:
-            y_s    = int(date_from[:4])
-            y_e    = int(  date_to[:4])
-            years  = list(range(y_s, y_e +1))
-
-        elif date_from: years = [int(date_from[:4])]
-        elif date_to:   years = [int(  date_to[:4])]
+        if date_f and date_t:
+            y_s   = int(date_f[:4])
+            y_e   = int(date_t[:4])
+            years = list(range(y_s, y_e +1))
+        elif date_f:
+            years = [int(date_f[:4])]
+        elif date_t:
+            years = [int(date_t[:4])]
 
         if not no_grade:
+            print( f"")
             for y in years:
-                print( f"\n== upsert_Grade == \n"
-                       f" year : {y} / range : ({date_from}～{date_to}) \n" )
-
-                upsert_Grade(year=y, date_from=date_from, date_to=date_to, overwrite=overwrite)
+                print( f" [upsert_Grade] {y}/ {to_range(date_f, date_t)}" )
+                upsert_Grade( y, date_from=date_f, date_to=date_t,
+                               overwrite=overwrite, quiet_mode=external)
         else:
             print("[INFO] -- no_grade -- :skipping grade upsert. \n")
 
@@ -455,4 +449,4 @@ def run_ETL( date_from:str, date_to:str, overwrite:bool=False, no_grade:bool=Fal
 
 # ==============================================================================
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(parse_args())

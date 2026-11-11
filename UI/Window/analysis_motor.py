@@ -17,6 +17,14 @@ P_SG_FIN   = [0, 13, 11, 9, 8, 6, 5]
 
 BT_KEY = "ファン感謝３Ｄａｙｓボートレースバトルトーナメント"
 
+HEADERS = [ "モーター", "使用 節数", "使用レース", " 1着 率 ", "2連対率",   "3連対率",
+            "優出 回数", "優勝 回数", "部品交換 回数", "セット交換"    ]
+
+PARTS = [ ("プロペラ", "プロペラ"), ("ピストン", "ピストン"), ("ピストンリング", "リング"),
+          ("電気一式", "電気"), ("キャブレター", "キャブ"), ("シリンダ", "シリンダ"),
+          ("クランクシャフト", "シャフト"),("ギヤケース", "ギヤ"),
+          ("キャリアボデー", "キャリアボデー")                                        ]
+
 GUI, MUI       = "Yu Gothic UI", "Meiryo UI"
 BD             = "bold"
 GR, SD, RA, RD = "groove", "solid", "raised", "ridge"
@@ -71,12 +79,29 @@ FIN  = [ dict(font=(MUI, 8,BD), bg="white", Anc=CT),
 
 SLIT =  dict(font=(MUI, 7   ), bg="white", Anc=CT)
 
-SET_PARTS = {'ピストン×２', 'リング×４', 'シリンダーケース'}
+SET_PARTS = {'ピストン', 'シリンダ'}
 
-# --------
+
+#-----------------------------
+def _to_date(x) -> date:
+
+    if isinstance(x, date): return x
+    if isinstance(x,  str): return dt.fromisoformat(x)
+
+    raise ValueError("date conv error")
+#-----------------------------
+def _date(d:str, md:bool=False) -> str:
+
+    d = _to_date(d)
+    if md: return f"{d.month}月 {d.day}日"
+    else:  return f"{d.year}年    {d.month}月 {d.day}日"
+#-----------------------------
 def w_txt(s:str) -> str:
+
     hair = "\u200A" 
-    return hair.join(list(s))
+
+    return (hair.join(list(s))) if s != 0 else "-"
+
 #=====================================================================
 class MotorAnalysisWindow(tk.Toplevel):
     def __init__(self, master, motor_no:int, venue_id:int, upd_m:int):
@@ -87,45 +112,60 @@ class MotorAnalysisWindow(tk.Toplevel):
 
         self.motor_no = motor_no
         self.venue_id = venue_id
-
-        y = dt.now().year if upd_m <= dt.now().month else dt.now().year -1
-        self.date_from = f"{y}-{upd_m:02d}-01"
+        if (int(upd_m[:2]) < dt.now().month) or (  int(upd_m[:2]) == dt.now().month and
+                                                  int(upd_m[:-2]) <= dt.now().day       ):
+            y = dt.now().year
+        else:
+            y = dt.now().year -1
+        self.date_from = f"{y}-{upd_m}"
         self.date_to   = dt.now().strftime("%Y-%m-%d")
-        self.repr_counter = {}
         self._build_ui()
         self._refresh_data()
 
     #---------------------------------------------
     def _build_ui(self):
 
-        headers = [ "モーター", "使用 節数", "使用レース",
-                    " 1着 率 ", "2連対率",   "3連対率",
-                    "優出 回数", "優勝 回数", "プロペラ交換",
-                    "セット交換"]
-
-        self.stat_labels = {}
+        self.stat_labels  = {}
+        self.parts_labels = {}
 
         self.main = cFr(self, W=606, H=700, px=10, py=10)
         self.main._grid(R=0, C=0, Stk=ALL) ;self.main.Pgate()
 
-        # --- 左部
-        fr_stats = cFr(self.main, W=200, H=680, Bd=(1,SD))
-        fr_stats._grid(R=0, C=0, padx=(0,20), Stk=ALL) ;fr_stats.Pgate()
+        # 左: 詳細
+        fr_left = cFr(self.main, W=200, H=680)
+        fr_left._grid(R=0, C=0, padx=(0,20), Stk=ALL) ;fr_left.Pgate()
 
-        for r, text in zip(range(10), headers):
-            fr1 = cFr(fr_stats, W=99, H=30)
-            fr2 = cFr(fr_stats, W=99, H=30)
-            fr1.Cconf(0, W=1) ;fr1.Rconf(0, W=1)
-            fr2.Cconf(0, W=1) ;fr2.Rconf(0, W=1)
-            fr1._grid(R=r, C=0, Stk=ALL) ;fr1.Pgate()
-            fr2._grid(R=r, C=1, Stk=ALL) ;fr2.Pgate()
+        fr_stats = cFr(fr_left, W=200, H=302, Bd=(1,SD))
+        fr_parts = cFr(fr_left, W=200, H=302, Bd=(1,SD))
+        fr_stats._grid(R=0, C=0,            Stk=ALL) ;fr_stats.Pgate()
+        fr_parts._grid(R=1, C=0, py=(76,0), Stk=ALL) ;fr_parts.Pgate()
 
-            cLbl(fr1, text=text, **HDR_BF, font=(MUI,9), Bd=(1,RD))._grid(R=0, C=0, Stk=ALL)
-            lb = cLbl(fr2, text="-", bg="white", font=(MUI,10), Bd=(1,GR))
-            lb._grid(R=0, C=0, Stk=ALL)
+        fr_stats.Cconf(0, Min= 99) ;fr_stats.Cconf(1, Min=99)
+        fr_parts.Cconf(0, Min=110) ;fr_parts.Cconf(1, Min=88) ;fr_parts.Rconf(0, Min=30)
+
+        for r, txt in zip(range(10), HEADERS):
+            fr_stats.Rconf(r, Min=30)
+            bg = "#fffdbb" if r == 8 else "white"
+            cLbl(fr_stats, text=txt, **HDR_BF, font=(MUI,9), Bd=(1,RD))._grid(R=r, C=0, Stk=ALL)
+            lb = cLbl(fr_stats, text="-", bg=bg, font=(MUI,10), Bd=(1,GR))
+            lb._grid(R=r, C=1, Stk=ALL)
+            if r == 8:
+                lb.bind("<Button-1>", lambda e:self._all_parts())
+                lb._config(cursor="hand2")
             self.stat_labels[r] = lb
 
-        # --- 下部
+        lbl = cLbl(fr_parts, Anc="e", text="期間内 全", **HDR_BF, font=(MUI,9)) ;lbl._grid(R=0, C=0, Stk=ALL)
+        cLbl(fr_parts, Anc="w", text="交換部品", **HDR_BF, font=(MUI,9))._grid(R=0, C=1, Stk=ALL)
+        self.parts_labels[0] = lbl
+
+        for r, txt in zip(range(1,11), PARTS):
+            fr_parts.Rconf(r, Min=30)
+            cLbl(fr_parts, text=txt[0], **BTN_BF, font=(MUI,9), Bd=(1,RD))._grid(R=r, C=0, Stk=ALL)
+            lb = cLbl(fr_parts, text="-", bg="white", font=(MUI,10), Bd=(1,GR))
+            lb._grid(R=r, C=1, Stk=ALL)
+            self.parts_labels[r] = lb
+
+        # 右: テーブル
         fr_cvs = cFr(self.main, W=366, H=680, Bd=(1,SD)) ;fr_cvs._grid(R=0, C=1, Stk=ALL) ;fr_cvs.Pgate()
 
         fr_hdr = cFr(fr_cvs, W=364, H=30, Bd=(1,RD), **HDR_B)
@@ -136,7 +176,7 @@ class MotorAnalysisWindow(tk.Toplevel):
 
         self.canvas  = tk.Canvas(fr_cvs, width=337, height=648)
         self.scr_bar = ttk.Scrollbar(fr_cvs, orient="vertical", command=self.canvas.yview)
-        self.fr_body = cFr(self.canvas, width=337, height=648)
+        self.fr_body = cFr(self.canvas, width=337, height=648, bg="black")
 
         self.canvas.configure(yscrollcommand=self.scr_bar.set)
 
@@ -189,6 +229,10 @@ class MotorAnalysisWindow(tk.Toplevel):
 
         if rows1 and rows1['race_cnt'] > 0:
             rc = rows1['race_cnt']
+            opt = dict( text=f"{rows1['victry']}" if rows1['victry'] else "-",
+                           fg="blue" if rows1['victry'] else "black",
+                         font=(MUI,9,BD) if rows1['victry'] else (MUI,9) )
+
             self.stat_labels[0].config(text=f"{str(self.motor_no)} 号機")
             self.stat_labels[1].config(text=f"{rows1['series_cnt']} 節")
             self.stat_labels[2].config(text=f"{rc} 回")
@@ -196,7 +240,7 @@ class MotorAnalysisWindow(tk.Toplevel):
             self.stat_labels[4].config(text=f"{(rows1['win2']/rc*100):.1f}%")
             self.stat_labels[5].config(text=f"{(rows1['win3']/rc*100):.1f}%")
             self.stat_labels[6].config(text=f"{rows1['fin']}")
-            self.stat_labels[7].config(text=f"{rows1['victry']}")
+            self.stat_labels[7].config(**opt)
 
         rows2 = dal.fetch_all(
             """
@@ -248,12 +292,12 @@ class MotorAnalysisWindow(tk.Toplevel):
             if current_group:
                 series_groups.append(current_group)
 
-        propeller      = 0
-        set_parts      = 0
-        self.repr_by_s = {}
+        set_parts    = 0
+        rep_total    = 0
+        self.parts   = {}
+        self.counter = Counter()
 
         for r, rows in enumerate(series_groups):
-            self.repr_by_s[r] = {}
             fr_block = cFr(self.fr_body, W=337, H=178, Bd=(1,SD))
             fr_block._grid(R=r, C=0, py=(0,20))
 
@@ -280,86 +324,92 @@ class MotorAnalysisWindow(tk.Toplevel):
             head = rows[0]
 
             txt1 = f"{head['name']}"
-            txt2 = f"{self._date(rows[-1]['date'])}  ～  {self._date(rows[0]['date'], md=True)}"
+            txt2 = f"{_date(rows[-1]['date'])}  ～  {_date(rows[0]['date'], md=True)}"
 
             cLbl(fr_term, text=txt2, font=(MUI,9,BD), **BTN_BF, px=0, py=0)._grid(R=0, C=0, Stk=ALL)
             cLbl(fr_name, text=txt1, **NAME,     px=0, py=0)._grid(R=0, C=0, Stk=ALL)
             cLbl(fr_clas, **CLS[head['_class']], px=0, py=0)._grid(R=0, C=0, Stk=ALL)
             cLbl(fr_grad, **GOPT[head['grade']], px=0, py=0)._grid(R=0, C=0, Stk=ALL)
 
-            sc_sum    = 0
-            sc_cnt    = 0
-            pid       = None
-            rep_parts = []
+            sc_sum = 0
+            sc_cnt = 0
             fr_data.Rconf(0, Min=28) ;fr_data.Rconf(1, Min=28)
             fr_data.Rconf(2, Min=30) ;fr_data.Rconf(3, Min=30)
 
             for c, row in enumerate(reversed(rows)):
-                self.repr_by_s[r][c] = None
+                rep_parts = []
+
                 fr_data.Cconf(c, Min=26)
 
-                opt = FRM[row["fr_no"]]
-                fin = row["rank"] if row["rank"] else row["fault"]
-                fg  = "red" if fin in ("F","L","S","K") else "black"
-                if row["fault"] != "F": slit = f"{row['slit']:.2f}"[1:] if row['slit'] else ""
-                else:                   slit = f"{row['slit']:.2f}"[2:]
-                if row["prefinal"]: txt = PREFINAL[fin]
-                elif row["final"]:  txt = FINAL[fin]
-                else:               txt = fin
+                opt  = FRM[row["fr_no"]]
+                fin  = row["rank"] if row["rank"] else row["fault"]
+                fg   = "red" if fin in ("F","L","S","K") else "black"
+                slit = f"{row['slit']:.2f}"[2:] if row["fault"] == "F" else (
+                       f"{row['slit']:.2f}"[1:] if row['slit'] else "" )
+                txt  = PREFINAL[fin] if row["prefinal"] else FINAL[fin] if row["final"] else fin
+                i    = row["prefinal"]
+                if row["final"]: i = 3 if fin in ("F","L","S","K") else 2
 
-                if row["parts"]:
-                    rep_parts.extend([s.strip() for s in row["parts"].split(",")])
-                    set_parts += 1 if SET_PARTS.issubset(rep_parts) else 0
-                    self.repr_counter    = Counter(rep_parts)
-                    self.repr_by_s[r][c] = rep_parts
-
-                i = row["prefinal"]
-                if row["final"]:
-                    i = 3 if fin in ("F","L","S","K") else 2
-
-                cLbl(fr_data, text=row["cour"], **opt    )._grid(R=0, C=c, Stk=ALL)
-                cLbl(fr_data, text=slit, **SLIT , Bd=(1,GR)         )._grid(R=1, C=c, Stk=ALL)
+                cLbl(fr_data, text=row["cour"], **opt               )._grid(R=0, C=c, Stk=ALL)
+                cLbl(fr_data, text=slit, **SLIT ,        Bd=(1,GR)  )._grid(R=1, C=c, Stk=ALL)
                 cLbl(fr_data, text=txt, **FIN[i], fg=fg, Bd=(1,GR)  )._grid(R=2, C=c, Stk=ALL)
-                lbl = cLbl(fr_data, text=f"{len(rep_parts)}" if rep_parts else "",
-                     font=(MUI,8,BD), Bd=(1,GR), cursor="hand2") ;lbl._grid(R=3, C=c, Stk=ALL)
+
                 if row["parts"]:
-                    lbl.bind("<Button-1>", lambda e, r=r, c=c:self._show_parts(r,c)) 
-                pid = row["p_id"]
+                    rep_parts = [s.strip("×１２３４") for s in row["parts"].split(",")]
+                    self.counter.update(rep_parts)
+                    set_parts += 1 if SET_PARTS.issubset(rep_parts) else 0
+                    self.parts[row["date"]] = Counter(rep_parts)
+
+                opt = dict(   bg="#fffdbb"  if len(rep_parts)          else "white",
+                              fg="red"      if "プロペラ" in rep_parts else "black",
+                            font=(MUI,8,BD) if "プロペラ" in rep_parts else (MUI,8)  )
+                lbl = cLbl( fr_data, text=f"{len(rep_parts)}" if rep_parts else "", Bd=(1,GR),
+                            **opt )
+                lbl._grid(R=3, C=c, Stk=ALL)
+                if rep_parts:
+                    lbl.bind("<Button-1>", lambda e, d=row["date"]:self._show_parts(d)) 
+                    lbl._config(cursor="hand2")
 
                 if row["f_lvl"] != 0 or row["rank"] != 0:
                     p = self._point_for(row["grade"], row["final"], row["rank"], row["title"])
-                    sc_cnt += 1
-                    sc_sum += p
+                    sc_cnt += 1 ;sc_sum += p
+
+                rep_total += len([x for x in rep_parts if x not in ("リング",)])
 
             sc_m = f"{(sc_sum / sc_cnt):.2f}"
-            sc_p = self._query_sc(pid)
+            sc_p = self._query_sc(row["p_id"])
 
+            if (float(sc_p) >= 5.00 and float(sc_m)+1.00 < float(sc_p)) or float(sc_m)+2.00 < float(sc_p):
+                opt = dict(fg ="red", bg ="#fffdbb")
+            elif (float(sc_p) >= 5.00 and float(sc_m)-1.00 > float(sc_p)) or float(sc_m)-2.00 > float(sc_p):
+                opt = dict(fg ="blue", bg ="#fffdbb")
+            else:
+                opt = dict(fg ="black", bg ="#fffdbb")
             cLbl(fr_sc_p, text=w_txt(sc_p), font=(MUI,8,BD), bg=PLAYER)._grid(R=0, C=0, Stk=ALL)
-            cLbl(fr_sc_m, text=w_txt(sc_m), font=(MUI,8,BD), bg="#fffdbb")._grid(R=0, C=0, Stk=ALL)
+            cLbl(fr_sc_m, text=w_txt(sc_m), font=(MUI,8,BD), **opt)._grid(R=0, C=0, Stk=ALL)
 
-            propeller += rep_parts.count("プロペラ")
-        self.stat_labels[8].config(text=f"{propeller}")
-        self.stat_labels[9].config(text=f"{set_parts}")
+        self.stat_labels[8].config(text=rep_total)
+        self.stat_labels[9].config(text=set_parts if set_parts else "-")
 
+        for r, key in enumerate(PARTS, 1):
+            cnt = self.counter[key[1]]
+            self.parts_labels[r]._config(text=cnt if cnt else "-")
     #-----------------------------------
-    def _show_parts(self, r, c):
+    def _show_parts(self, d):
 
-        pass
+        self.parts_labels[0]._config(text=_date(d, md=True))
 
+        for r, key in enumerate(PARTS, 1):
+            cnt = self.parts[d][key[1]]
+            self.parts_labels[r]._config(text=cnt if cnt else "")
     #-----------------------------------
-    @staticmethod
-    def _to_date(x) -> date:
+    def _all_parts(self):
 
-        if isinstance(x, date): return x
-        if isinstance(x,  str): return dt.fromisoformat(x)
+        self.parts_labels[0]._config(text="期間内 全")
 
-        raise ValueError("date conv error")
-    #-----------------------------------
-    def _date(self, d:dt, md:bool=False) -> str:
-
-        d = self._to_date(d)
-        if md: return f"{d.month}月 {d.day}日"
-        else:  return f"{d.year}年    {d.month}月 {d.day}日"
+        for r, key in enumerate(PARTS, 1):
+            cnt = self.counter[key[1]]
+            self.parts_labels[r]._config(text=cnt if cnt else "-")
     # --------------------------------------------
     def _point_for(self, grade:int|None, final:int|None, rank:int|None, s_name:str):
 
@@ -389,17 +439,17 @@ class MotorAnalysisWindow(tk.Toplevel):
             """,
             (pid, _date))
 
+        sc_sum = 0
+        sc_cnt = 0
         if rows:
-            sc_sum = 0
-            sc_cnt = 0
-
             for  title, grade, final, rank, fault, f_lvl in rows:
                if f_lvl != 0 or rank != 0:
                     p = self._point_for(grade, final, rank, title)
                     sc_cnt += 1
                     sc_sum += p
 
-        return  f"{(sc_sum / sc_cnt):.2f}"
+        return  f"{(sc_sum / sc_cnt):.2f}" if rows else 0
+
     # --------------------------------------------
 
         

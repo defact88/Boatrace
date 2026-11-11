@@ -15,7 +15,7 @@ from queries            import Query
 from widgets            import set_player_image, framing_graph
 from classification     import PlayerClassificationWindow
 from brouse_play        import brouse_replay
-from color_picker       import MyColor
+from color_picker       import MyColor ##
 
 GUI, MUI, HNH, CBR     = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambria"
 GR, SD, RD, RA, SK, BD = "groove", "solid", "ridge", "raised", "sunken", "bold"
@@ -196,8 +196,8 @@ class PlayerAnalysisWindow(tk.Toplevel):
                               "has_flying":("flying",       True),
                                 "point_up":("point_up",     True),   }
 
-        self.bg = MyColor("#336699")
-        self.fg = MyColor("#FF5733")
+        self.bg = MyColor("#336699") ##
+        self.fg = MyColor("#FF5733") ##
 
         self._build_ui()
         self._load_player_basic(self.player_id)
@@ -545,7 +545,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
                              q_self_others= True,
                                      player_id= self.player_id,
                                          grade= self.grade_key,
-                                exclude_rookie= [False,True],
+                                exclude_rookie= [False,False],
                                         **opts                  )
         self.data_rows  = self.query._pack(for_distribute=True)
 

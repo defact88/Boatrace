@@ -3,7 +3,7 @@
 
 import argparse, time, os, sys
 import Dal as dal
-from datetime    import datetime as dt, date, timedelta
+from datetime    import datetime as dt, date, timedelta, timezone
 
 from get_payouts import upsert_payouts
 import ETL_K_results
@@ -133,13 +133,80 @@ def check_data(date_from, date_to, venue_id, race_no):
         current_d = days_pass(current_d, 1)
 
     sys.exit()
+
 #=====================================================================
-def main(argv=None):
+def main( date_from:str, date_to:str, venue:int=None, race:int=None,
+          html:bool=False, check:bool=False, overwrite:bool=False, quiet_mode:bool=False ):
+
+    if check:
+        check_data(date_from, date_to, venue, race)
+
+    if html:
+        ETL_K_results.run_ETL( date_from, date_to, overwrite=overwrite, payouts_only=True,
+                               venue_id=venue, race_no=race )
+        return
+
+    current_d = date_from
+    while current_d <= date_to:
+
+        print(f"\n{'='*50}\n [payouts_data] {current_d}\n{'='*50}")
+
+        if not quiet_mode:
+            print(f"\n[{current_d}] 対象レースの確認中...")
+        target_races = get_target_races(current_d, venue, race)
+
+        if not target_races:
+            print(f"  -> 対象レースが見つかりません。")
+            days_pass(current_date, 1)
+            continue
+
+        for row in target_races:
+            venue_id = row["venue_id"]
+            race_no  = row["race_no"]
+
+            exists = exists_payouts(current_d, venue_id, race_no)
+
+            if exists:
+                if not overwrite:
+                    if not quiet_mode:
+                        print( f"  [{current_d} {VENUES[int(venue_id)]} {race_no:2d}R] "
+                               f"既存データあり スキップ。"                             )
+                    continue
+                else:
+                    if not quiet_mode:
+                        print( f"  [{current_d} {VENUES[int(venue_id)]} {race_no:2d}R] "
+                               f"既存データ削除 上書き更新します。"                     )
+
+                    delete_existing_payouts(current_d, venue_id, race_no)
+
+            else:
+                if not quiet_mode:
+                    print( f"  [{current_d} {VENUES[int(venue_id)]} {race_no:2d}R] "
+                           f"既存データ無し 取得開始..."                             )
+
+            try:
+                data = upsert_payouts(current_d, venue_id, race_no)
+
+                if not quiet_mode:
+                    if data < 1:
+                        print(f"    [WARN] データ取得失敗")
+                    else:
+                        print(f"    -> 取得完了") 
+
+                time.sleep(1.0)
+
+            except Exception as e:
+                print(f"    [Error] 処理中に例外発生: {e}")
+
+        current_d = days_pass(current_d, 1)
+
+#=====================================================================
+def parse_args(argv=None):
 
     p = argparse.ArgumentParser()
     p.add_argument("--date",      required=False, help="指定日 (YYYY-MM-DD)")
-    p.add_argument("--date_from", required=False,  help="開始日 (YYYY-MM-DD)")
-    p.add_argument("--date_to",   required=False,  help="終了日 (YYYY-MM-DD)")
+    p.add_argument("--date_from", required=False, help="開始日 (YYYY-MM-DD)")
+    p.add_argument("--date_to",   required=False, help="終了日 (YYYY-MM-DD)")
     p.add_argument("--venue",     required=False, help="場(venue_id)指定")
     p.add_argument("--race",      required=False, help="レース(race_no)指定")
     p.add_argument("--from_html", action="store_true", help="公式ページHTMLから取得")
@@ -155,72 +222,17 @@ def main(argv=None):
         raise SystemExit()
 
     elif args.date:
-        date_from = args.date
-        date_to   = args.date
+        date_f = args.date
+        date_t = args.date
     elif args.date_from and args.date_to:
-        date_from = args.date_from
-        date_to   = args.date_to
+        date_f = args.date_from
+        date_t = args.date_to
     else:
-        date_from = today_iso()
-        date_to   = today_iso()
+        date_f = today_iso()
+        date_t = today_iso()
 
-    if args.check:
-        check_data(date_from, date_to, args.venue, args.race)
-
-    if not args.from_html:
-        ETL_K_results.run_ETL(date_from, date_to, overwrite=args.overwrite, payouts_only=True,
-                               venue_id=args.venue, race_no=args.race)
-        return
-
-    current_d = date_from
-    while current_d <= date_to:
-
-        print(f"\n[{current_d}] 対象レースの確認中...")
-        target_races = get_target_races(current_d, args.venue, args.race)
-
-        if not target_races:
-            print(f"  -> 対象レースが見つかりません。")
-            days_pass(current_date, 1)
-            continue
-
-        for row in target_races:
-            venue_id = row["venue_id"]
-            race_no  = row["race_no"]
-
-            exists = exists_payouts(current_d, venue_id, race_no)
-
-            if exists:
-                if not args.overwrite:
-                    print( f"  [{current_d} {VENUES[int(venue_id)]} {race_no:2d}R] "
-                           f"既存データあり スキップ。"                             )
-                    continue
-                else:
-                    print( f"  [{current_d} {VENUES[int(venue_id)]} {race_no:2d}R] "
-                           f"既存データ削除 上書き更新します。"                     )
-
-                    delete_existing_payouts(current_d, venue_id, race_no)
-
-            else:
-                print( f"  [{current_d} {VENUES[int(venue_id)]} {race_no:2d}R] "
-                       f"既存データ無し 取得開始..."                             )
-
-            try:
-                data = upsert_payouts(current_d, venue_id, race_no)
-
-                if data < 1:
-                    print(f"    [WARN] データ取得失敗")
-                else:
-                    print(f"    -> 取得完了") 
-
-                time.sleep(1.0)
-
-            except Exception as e:
-                print(f"    [Error] 処理中に例外発生: {e}")
-
-        current_d = days_pass(current_d, 1)
-
-    print("\n全期間の処理が完了しました。")
+    main(date_f, date_t, args.venue, args.race, args.from_html, args.check, args.overwrite)
 
 #=====================================================================
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(parse_args())

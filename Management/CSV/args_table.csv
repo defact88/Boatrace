@@ -67,9 +67,9 @@ make_grade_txt.py,         --year,       required=True
 daily_insert.py,           --date,       required=False
 daily_insert.py,           --date_from,  required=False
 daily_insert.py,           --date_to,    required=False
+daily_insert.py,           --days,       required=False
 daily_insert.py,           --overwrite,  required=False
 daily_insert.py,           --background, required=False
-daily_insert.py,           --days,       required=False
 
 delete_data.py,            --enable_K,   required=False
 delete_data.py,            --enable_B,   required=False
@@ -104,14 +104,17 @@ ETL_Before_info.py,        --race,       required=False
 ETL_Before_info.py,        --overwrite,  required=False
 ETL_Before_info.py,        --check,      required=False
 
-ETL_odds_data.py,          --date_from,  required=True
-ETL_odds_data.py,          --date_to,    required=True
+ETL_odds_data.py,          --date,       required=False
+ETL_odds_data.py,          --date_from,  required=False
+ETL_odds_data.py,          --date_to,    required=False
+ETL_odds_data.py,          --days,       required=False
 ETL_odds_data.py,          --venue,      required=False
 ETL_odds_data.py,          --race,       required=False
 ETL_odds_data.py,          --overwrite,  required=False
 
-ETL_payouts_data.py,       --date_from,  required=True
-ETL_payouts_data.py,       --date_to,    required=True
+ETL_payouts_data.py,       --date,       required=False
+ETL_payouts_data.py,       --date_from,  required=False
+ETL_payouts_data.py,       --date_to,    required=False
 ETL_payouts_data.py,       --venue,      required=False
 ETL_payouts_data.py,       --race,       required=False
 ETL_payouts_data.py,       --from_html,  required=False

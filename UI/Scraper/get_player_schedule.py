@@ -210,6 +210,7 @@ def active_player_ids(days:int=365) -> list[int]:
 def upsert_registed_players():
 
     rows = _load_favorite_data()
+    print("\n [get_player_schedule]")
     for pid in rows.keys():
         upsert_player_schedule(int(pid))
         print(f"player_id={pid} 更新完了")
@@ -220,6 +221,7 @@ def update_all_schedules(days:int=365):
     ids = active_player_ids(days)
     n   = len(ids)
 
+    print("\n [get_player_schedule]")
     for i, pid in enumerate(ids, 1):
         upsert_player_schedule(pid)
         print(f"[{i}/{n}] player_id={pid} 更新完了")

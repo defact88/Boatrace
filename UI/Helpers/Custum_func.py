@@ -491,8 +491,8 @@ class cSrb(tk.Scrollbar):
 
 # カスタム短縮表記 SpinBox ---------------------------------
 class cSpbx(tk.Spinbox):
-    def __init__( self, master=None, *, W=None, Frm=None, To=None, Inc=None, Val=None, Txtv=None,
-                                                                        Jst=None, **kwargs ):
+    def __init__( self, master=None, *, W=None, Frm=None, To=None, Inc=None, Val=None,
+                                      Rel=None, Bd=None, Txtv=None, Jst=None, **kwargs ):
 
         if W    is not None: kwargs['width']        = W
         if Frm  is not None: kwargs['from_']        = Frm
@@ -500,6 +500,8 @@ class cSpbx(tk.Spinbox):
         if Inc  is not None: kwargs['increment']    = Inc
         if Val  is not None: kwargs['values']       = Val
         if Jst  is not None: kwargs['justify']      = Jst
+        if Bd   is not None: kwargs['bd']           = Bd[0] ;kwargs['relief'] = Bd[1]
+        if Rel  is not None: kwargs['relief']       = Rel
         if Txtv is not None: kwargs['textvariable'] = Txtv
 
         super().__init__(master, **kwargs)

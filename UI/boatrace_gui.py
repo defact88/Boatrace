@@ -158,7 +158,7 @@ class App(tk.Tk):
         elif name == "DBO":  self.geometry("1800x1200")
         elif name == "DBS":  self.geometry("1300x900")
         elif name == "DBQ":  self.geometry("1350x900")
-        elif name == "RSS":  self.geometry( "800x650+120+60")
+        elif name == "RSS":  self.geometry( "830x650+120+60")
         elif name == "PFS":  self.geometry("1220x1400+75+0")
         else:                self.geometry( "600x500+90+0")
 

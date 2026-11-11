@@ -327,13 +327,15 @@ def upsert_results(d_iso:str, venue_id:int, race_no:int, prog, fin, stinfo, winm
                  ( race_id,    entry_id,    race_no,   venue_id, date,
                    frame_no,   player_id,   course,    win_move, finish_rank,
                    fault_code, fault_level, motor_no,  boat_no,
-                   slit_ADJ,   race_time,   violation                         )
+                   slit_ADJ,   race_time                                     )
 
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
        ON CONFLICT(entry_id)
      DO UPDATE SET course      = COALESCE(excluded.course, course),
+                   win_move    = COALESCE(excluded.win_move, win_move),
                    finish_rank = COALESCE(excluded.finish_rank, finish_rank),
                    fault_code  = COALESCE(excluded.fault_code, fault_code),
+                   fault_level = COALESCE(excluded.fault_level, fault_level),
                    slit_ADJ    = COALESCE(excluded.slit_ADJ, slit_ADJ),
                    race_time   = COALESCE(excluded.race_time, race_time)
           """
@@ -360,16 +362,14 @@ def upsert_results(d_iso:str, venue_id:int, race_no:int, prog, fin, stinfo, winm
         fault_level = fin.get(fr, {}).get("fault_level")
         slit_adj    = stinfo.get(fr, {}).get("slit_ADJ")
         race_time   = fin.get(fr, {}).get("race_time")
-        violation   = 0
 
         if not finish_rank and not fault_code:
             print("[WARN] rank fault 取得 error")
             return
 
-        params.append((
-            race_id,   entry_id, race_no,    venue_id,    d_iso,      fr,
-            player_id, course,   win_move,   finish_rank, fault_code, fault_level,
-            motor_no,  boat_no, slit_adj,    race_time,  violation                  ))
+        params.append(( race_id,     entry_id,  race_no,    venue_id,    d_iso,      fr,
+                        player_id,   course,    win_move,   finish_rank, fault_code,
+                        fault_level, motor_no,  boat_no,    slit_adj,    race_time       ))
 
     return dal.executemany(sql, params)
 

@@ -210,13 +210,24 @@ class MyColor(tk.StringVar):
   def bind_widget(self, widget, attribute="bg"):
     self.bound_widgets.append((widget, attribute))
   #---------------------------
+  def bind_canvas_item(self, canvas, item_id, attribute="fill"):
+    self.bound_widgets.append((canvas, item_id, attribute))
+  #---------------------------
   def _auto_update_widgets(self, *args):
 
     current_color = self.get()
-    for widget, attr in self.bound_widgets:
+    for item in self.bound_widgets:
       try:
-        if widget.winfo_exists():
-          widget.config(**{attr: current_color})
+        if len(item) == 2:
+          # 通常のウィジェット (widget, attr)
+          widget, attr = item
+          if widget.winfo_exists():
+            widget.config(**{attr: current_color})
+        elif len(item) == 3:
+          # Canvasのアイテム (canvas, item_id, attr)
+          canvas, item_id, attr = item
+          if canvas.winfo_exists():
+            canvas.itemconfig(item_id, **{attr: current_color})
       except Exception:
         pass
   #---------------------------

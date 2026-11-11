@@ -919,6 +919,7 @@ class DBSchemScreen(tk.Frame):
 
     # テーブル名変更 ---------------------------------------------------
     def _rename_table(self, idx):
+
         tbl_info = self.tbl_rows[idx]
         new_name = tbl_info["lbl"].cget("text").strip()
         old_name = tbl_info.get("orig_name", "").strip()
@@ -937,6 +938,7 @@ class DBSchemScreen(tk.Frame):
 
     # カラム名変更 -----------------------------------------------------
     def _rename_column(self, idx):
+
         if self.selected_table_row is None:
             messagebox.showwarning("エラー", "テーブルが選択されていません。")
             return
@@ -967,15 +969,13 @@ class DBSchemScreen(tk.Frame):
 
     # 再構築・データ移行実行コア ---------------------------------------
     def _execute_rebuild_for_rename(self, old_tbl, new_tbl, is_table_rename, rename_col_map):
-        rename_col_map = rename_col_map or {}
 
-        # 1. UIの入力内容から新しいスキーマ定義を構築
+        rename_col_map      = rename_col_map or {}
         col_names           = []
         col_defs            = []
         old_cols_for_select = []
         new_cols_for_insert = []
-
-        existing_cols = [r[1] for r in getattr(self, '_colinfo_cache', [])]
+        existing_cols       = [r[1] for r in getattr(self, '_colinfo_cache', [])]
 
         for i, pr in enumerate(self.param_rows):
             new_col = self.col_rows[i]["ent"].get().strip()
@@ -983,37 +983,36 @@ class DBSchemScreen(tk.Frame):
 
             col_names.append(new_col)
             old_col = existing_cols[i] if i < len(existing_cols) else None
-            
-            # データ移行対象のカラムをマッピング
+
             if old_col:
                 old_cols_for_select.append(old_col)
                 new_cols_for_insert.append(new_col)
 
             parts = [new_col]
-            for k in ["TYPE", "NOT NULL", "UNIQUE", "PRIMARY KEY", "DEFAULT", "(other param)", "REFERENCES", "ON DEL CSCD"]:
+            for k in [ "TYPE", "NOT NULL", "UNIQUE", "PRIMARY KEY", "DEFAULT",
+                       "(other param)", "REFERENCES", "ON DEL CSCD"            ]:
                 v = pr[k].get().strip()
                 if v:
-                    # UIの略称や不足しているプレフィックスを補完
-                    if k == "DEFAULT"    and not re.match(r'^DEFAULT\b', v, re.I): v = f"DEFAULT {v}"
-                    if k == "REFERENCES" and not re.match(r'^REFERENCES\b', v, re.I): v = f"REFERENCES {v}"
+                    if k == "DEFAULT"    and not re.match(r'^DEFAULT\b',    v, re.I):
+                        v = f"DEFAULT {v}"
+                    if k == "REFERENCES" and not re.match(r'^REFERENCES\b', v, re.I):
+                        v = f"REFERENCES {v}"
                     if k == "ON DEL CSCD":
                         if v.upper() == "TRUE": v = "ON DELETE CASCADE"
-                        
+
                     parts.append(v)
-            
+
             col_def = ' '.join(parts).strip().rstrip(',')
             col_defs.append(col_def)
-
+        #-----------
         def _collect(rows):
             return [r["ent"].get().strip() for r in rows if r["ent"].get().strip()]
-
-        checks  = _collect(self.chk_rows)
-        uniques = _collect(self.uni_rows)
-        pkeys   = _collect(self.pk_rows)
-
-        all_defs = col_defs + checks + uniques + pkeys
-        inner    = ", ".join(all_defs)
-        
+        #-----------
+        checks         = _collect(self.chk_rows)
+        uniques        = _collect(self.uni_rows)
+        pkeys          = _collect(self.pk_rows)
+        all_defs       = col_defs + checks + uniques + pkeys
+        inner          = ", ".join(all_defs)
         tmp_tbl        = f"{new_tbl}__tmp_rename"
         ddl_create_tmp = f"CREATE TABLE {tmp_tbl} ({inner});"
 
@@ -1055,26 +1054,25 @@ class DBSchemScreen(tk.Frame):
                     for idx_info in indexes:
                         sql = idx_info["sql"]
                         if sql:
-                            # INDEXの対象テーブル名を置換 (ON old_tbl -> ON new_tbl)
-                            sql = re.sub(rf'\bON\s+{re.escape(old_tbl)}\b', f"ON {new_tbl}", sql, flags=re.IGNORECASE)
-                            # カラム名を置換
+                            sql = re.sub( rf'\bON\s+{re.escape(old_tbl)}\b',
+                                           f"ON {new_tbl}", sql, flags=re.IGNORECASE )
+
                             for o_col, n_col in rename_col_map.items():
-                                sql = re.sub(rf'\b{re.escape(o_col)}\b', n_col, sql, flags=re.IGNORECASE)
+                                sql = re.sub( rf'\b{re.escape(o_col)}\b',
+                                               n_col, sql, flags=re.IGNORECASE )
                             c.execute(sql)
 
-                    # 外部キー制約の整合性チェック
                     bad_fks = c.execute("PRAGMA foreign_key_check;").fetchall()
                     if bad_fks:
                         raise ValueError(f"外部キー制約違反が発生しました: {bad_fks}")
-                        
+
                     c.execute("COMMIT;")
                 except Exception as inner_e:
                     c.execute("ROLLBACK;")
                     raise inner_e
                 finally:
                     c.execute("PRAGMA foreign_keys = ON;")
-                
-            # 完了後のUIリロード
+
             self._load_tables()
             if is_table_rename:
                 messagebox.showinfo("成功", f"テーブル名を {old_tbl} から {new_tbl} に変更しました。")
