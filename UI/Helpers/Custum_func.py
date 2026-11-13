@@ -11,7 +11,7 @@ MAIN_BG  = "#F0F4FA"
 # カスタム短縮表記 Frame -----------------------------------
 class cFr(tk.Frame):
     def __init__( self, master=None, *, W=None, H=None, Rel=None, Bd=None, bg=None,
-                                   hlbg=None, hlth=None, px=None, py=None, **kwargs ):
+                         hlbg=None, hlth=None, Csr=None, px=None, py=None, **kwargs ):
 
         if W    is not None: kwargs['width']               = W
         if H    is not None: kwargs['height']              = H
@@ -19,6 +19,7 @@ class cFr(tk.Frame):
         if Bd   is not None: kwargs['bd']                  = Bd[0] ;kwargs['relief'] = Bd[1]
         if hlbg is not None: kwargs['highlightbackground'] = hlbg
         if hlth is not None: kwargs['highlightthickness']  = hlth
+        if Csr  is not None: kwargs['cursor']              = Cur
         if px   is not None: kwargs['padx']                = px
         if py   is not None: kwargs['pady']                = py
 
@@ -47,7 +48,8 @@ class cFr(tk.Frame):
         self.grid_rowconfigure(row, **kwargs)
 
     # ------------------------
-    def _grid(self, R=None, C=None, Cspan=None, Rspan=None, Stk=None, px=None, py=None, **kwargs):
+    def _grid( self, R=None, C=None, Cspan=None, Rspan=None, Stk=None,
+                                            px=None, py=None, **kwargs ):
 
         if R     is not None: kwargs['row']        = R
         if C     is not None: kwargs['column']     = C
@@ -56,6 +58,8 @@ class cFr(tk.Frame):
         if Stk   is not None: kwargs['sticky']     = Stk
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
+
+        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
 
         self.grid(**kwargs)
         self.grid_propagate(False)
@@ -72,15 +76,17 @@ class cFr(tk.Frame):
         #self.pack_propagate(False)
 
     # ------------------------
-    def _config(self, Anc=None, W=None, H=None, Bd=None, Rel=None,px=None, py=None, **kwargs):
+    def _config( self, Anc=None, W=None, H=None, Bd=None, Rel=None,
+                               Csr=None, px=None, py=None, **kwargs ):
 
-        if W    is not None: kwargs['width']               = W
-        if H    is not None: kwargs['height']              = H
-        if Anc  is not None: kwargs['anchor']              = Anc
-        if Bd   is not None: kwargs['bd']                  = Bd[0] ;kwargs['relief'] = Bd[1]
-        if Rel  is not None: kwargs['relief']              = Rel
-        if px   is not None: kwargs['padx']                = px
-        if py   is not None: kwargs['pady']                = py
+        if W    is not None: kwargs['width']  = W
+        if H    is not None: kwargs['height'] = H
+        if Anc  is not None: kwargs['anchor'] = Anc
+        if Bd   is not None: kwargs['bd']     = Bd[0] ;kwargs['relief'] = Bd[1]
+        if Rel  is not None: kwargs['relief'] = Rel
+        if Csr  is not None: kwargs['cursor'] = Cur
+        if px   is not None: kwargs['padx']   = px
+        if py   is not None: kwargs['pady']   = py
 
         self.configure(**kwargs)
 
@@ -193,9 +199,9 @@ class cTxt(tk.Text):
 
 # カスタム短縮表記 Label -----------------------------------
 class cLbl(tk.Label):
-    def __init__( self, master=None, *, W=None, H=None, Anc=None, Jst=None, Bd=None, Rel=None,
-                  Wrap=None, Txtv=None, Img=None, Csr=None, HLbg=None, HLth=None, px=None, py=None,
-                  bg=None, **kwargs ):
+    def __init__( self, master=None, *, W=None, H=None, Anc=None, Jst=None, bg=None, Bd=None,
+                  Rel=None, Wrap=None, Txtv=None, Img=None, Csr=None, HLbg=None, HLth=None,
+                  px=None, py=None , **kwargs ):
 
         if W    is not None: kwargs['width']               = W
         if H    is not None: kwargs['height']              = H
@@ -212,7 +218,7 @@ class cLbl(tk.Label):
         if px   is not None: kwargs['padx']                = px
         if py   is not None: kwargs['pady']                = py
 
-        kwargs['background'] = bg if bg else (master["bg"] if master else MAIN_BG)
+        kwargs['bg'] = bg if bg else (master["bg"] if master else MAIN_BG)
 
         super().__init__(master, **kwargs)
 
@@ -247,6 +253,8 @@ class cLbl(tk.Label):
         if Stk   is not None: kwargs['sticky']     = Stk
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
+
+        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
 
         self.grid(**kwargs)
         self.grid_propagate(False)
@@ -303,7 +311,8 @@ class cBtn(tk.Button):
         super().__init__(master, **kwargs)
 
     # ------------------------
-    def _grid(self, R=None, C=None, Cspan=None, Rspan=None, Stk=None, px=None, py=None, **kwargs):
+    def _grid( self, R=None, C=None, Cspan=None, Rspan=None, Stk=None, px=None, py=None,
+                                                            ipx=None, ipy=None, **kwargs ):
 
         if R     is not None: kwargs['row']        = R
         if C     is not None: kwargs['column']     = C
@@ -312,6 +321,10 @@ class cBtn(tk.Button):
         if Stk   is not None: kwargs['sticky']     = Stk
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
+        if ipx   is not None: kwargs['ipadx']      = ipx
+        if ipy   is not None: kwargs['ipady']      = ipy
+
+        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
 
         self.grid(**kwargs)
         self.grid_propagate(False)
@@ -445,6 +458,8 @@ class cEnt(tk.Entry):
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
 
+        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
+
         self.grid(**kwargs)
 
     # ------------------------
@@ -516,6 +531,8 @@ class cSpbx(tk.Spinbox):
         if Stk   is not None: kwargs['sticky']     = Stk
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
+
+        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
 
         self.grid(**kwargs)
 

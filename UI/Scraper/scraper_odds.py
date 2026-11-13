@@ -55,7 +55,7 @@ def _get_html(url:str, retry:int=3, wait:float=1.5) -> str:
         with requests.Session(impersonate="firefox") as session:
             session.headers.update(HEADERS)
             try:
-                time.sleep(random.uniform(wait,2.5))
+                time.sleep(random.uniform(wait,2.1))
                 res = session.get(url, timeout=12)
                 return res.text
             except Exception:
@@ -253,7 +253,7 @@ def _split_pages(html:str) -> dict:
 
 #------------- メイン取得関数（並列フェッチ）---------------
 def fetch_all_odds( date_str:str, venue_id:int, race_no:int, on_progress=None,
-                    pages:tuple=tuple(PAGES.keys())                            ) -> dict:
+                    pages:tuple=tuple(PAGES.keys())                            ):
 
     params = f"?rno={race_no}&jcd={venue_id:02d}&hd={date_str}"
     urls   = {key:BASE + PAGES[key] + params for key in pages}

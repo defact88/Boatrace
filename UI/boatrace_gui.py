@@ -9,7 +9,7 @@ from pathlib      import Path
 from collections  import deque
 
 import Dal as dal
-from Custum_func   import cFr, cLbl, cBtn
+from Custum_func   import cFr, cLbl, cBtn, cSrb
 from player_picker import open_player_picker
 from Screens       import ( RaceSelectScreen, DBOpsScreen, DBSchemScreen, DBQueryScreen,
                             PlayerFavorScreen )
@@ -49,7 +49,6 @@ YEL2_ON  = dict(bg=YELLOW2, fg=BLACK2, Bd=(1,SK))
 DB_PATH       = r"C:\boatrace\boatrace.db"
 DAILY_INSERT  = r"C:\boatrace\Import\Updata\daily_insert.py"
 SUMMARIZ      = r"C:\boatrace\UI\summarize_today.py"
-
 ON_LAUNCH     = {"ensure_prg":True, "summarrizer":True}
 
 # ===========  共通ヘルパー  ===========
@@ -88,7 +87,6 @@ def wid_txt(s:str) -> str:
     return hair.join(list(s))
 
 # ====================  モーダル進行ダイアログ  ======================
-# --------------------------------------------------------------------
 class ProgressDialog(tk.Toplevel):
 
     def __init__(self, parent, title="処理中", message="しばらくお待ちください..."):
@@ -128,18 +126,18 @@ class App(tk.Tk):
         self.resizable(False, False)
         self.configure(bg=MAIN_BG)
 
-        self._summ_proc   = None
-        self._ext_text    = None
-        self._ext_visible = False
-        self._log_buf     = deque(maxlen=5000)
-        self.current      = None
-        self.contanr      = cFr(self, bg=MAIN_BG) ;self.contanr.pack(fill=tk.BOTH, expand=True)
-        self.screens      = { "Main":       MainScreen(parent=self.contanr, app=self),
-                               "DBO":      DBOpsScreen(parent=self.contanr, app=self),
-                               "DBS":    DBSchemScreen(parent=self.contanr, app=self),
-                               "DBQ":    DBQueryScreen(parent=self.contanr, app=self),
-                               "RSS": RaceSelectScreen(parent=self.contanr, app=self), 
-                               "PFS":PlayerFavorScreen(parent=self.contanr, app=self), }
+        self.summ_proc   = None
+        self.ext_text    = None
+        self.ext_visible = False
+        self.log_buf     = deque(maxlen=5000)
+        self.current     = None
+        self.contanr     = cFr(self, bg=MAIN_BG) ;self.contanr.pack(fill=tk.BOTH, expand=True)
+        self.screens     = { "Main":       MainScreen(parent=self.contanr, app=self),
+                              "DBO":      DBOpsScreen(parent=self.contanr, app=self),
+                              "DBS":    DBSchemScreen(parent=self.contanr, app=self),
+                              "DBQ":    DBQueryScreen(parent=self.contanr, app=self),
+                              "RSS": RaceSelectScreen(parent=self.contanr, app=self), 
+                              "PFS":PlayerFavorScreen(parent=self.contanr, app=self), }
 
         self.show_screen("Main")
 
@@ -149,10 +147,10 @@ class App(tk.Tk):
     # --------------------------------------------
     def show_screen(self, name:str):
 
-        if self.current is not None: self.current.pack_forget()
+        if self.current: self.current.pack_forget()
 
-        scr = self.screens[name] ;scr.pack(fill=tk.BOTH, expand=True)
-        self.current = scr
+        screen = self.screens[name] ;screen.pack(fill=tk.BOTH, expand=True)
+        self.current = screen
 
         if   name == "Main": self.geometry( "600x500+120+60")
         elif name == "DBO":  self.geometry("1800x1200")
@@ -162,8 +160,8 @@ class App(tk.Tk):
         elif name == "PFS":  self.geometry("1220x1400+75+0")
         else:                self.geometry( "600x500+90+0")
 
-        if hasattr(scr, "on_show"):
-            try: scr.on_show()
+        if hasattr(screen, "on_show"):
+            try: screen.on_show()
             except Exception as e: print("[WARN] on_show failed:", e)
 
     # =========  出走表ウィンドウを開く ==========
@@ -202,59 +200,44 @@ class App(tk.Tk):
         except Exception as e:
             messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
 
-    # =============  日時更新 起動  ==============
+    # ==========  日時更新 確認/実行  ============
     def _ensure_programs_on_launch(self):
 
-        d_iso = today_iso()
-        try:
-            row = dal.fetch_one("""
-                      SELECT COUNT(1)
-                        FROM Race_programs
-                       WHERE date=?
-                      """,
-                      (d_iso,) )
-            cnt = int(row[0]) if row else 0
+        row = dal.fetch_one("""
+                  SELECT COUNT(1)
+                    FROM Race_programs
+                   WHERE date=?
+                  """,
+                  (today_iso(),) )
 
-        except Exception as e:
-            messagebox.showerror("DB接続エラー", f"Race_programs 確認時にエラー: {e}")
-            return
-
-        if cnt > 0: return
-
-        dlg      = ProgressDialog(self, title="Loading...", message=f"{d_iso} の日時更新中")
-        finished = {"done":False, "ok":False, "err":None}
-        # ----------
-        def worker():
-
-            try:
-                py   = sys.executable or "python"
-                cmd  = [py, DAILY_INSERT, "--overwrite", "--background"]
-                proc = subprocess.run( cmd,
-                                       stdout = subprocess.DEVNULL,
-                                       stderr = subprocess.DEVNULL,
-                                       stdin  = subprocess.DEVNULL,
-                                       check  = False,
-                                       cwd    = str(Path(DAILY_INSERT).parent), )
-
-                finished["ok"] = (proc.returncode == 0)
-                if not finished["ok"]:
-                    finished["err"] = f"daily_insert.py [{proc.returncode}]"
-
-            except Exception as e:
-                finished["ok"]  = False
-                finished["err"] = str(e)
-
-            finally: finished["done"] = True
+        if row and row[0] > 0: return
+        dlg    = ProgressDialog(self, title="Loading...", message=f"{today_iso()} 日時更新中")
+        result = {"finished":False, "ok":False, "err":None}
         # ----------
         def poll():
-
-            if finished["done"]:
+            if result["finished"]:
                 dlg.destroy()
-                if not finished["ok"]:
-                    messagebox.showerror( "当日データ取得エラー", finished["err"] )
+                if not result["ok"]:
+                    messagebox.showerror( "日時更新 実行エラー", result["err"] )
                 return
-
             self.after(100, poll)
+        # ----------
+        def worker():
+            cmd = [(sys.executable or "python"), DAILY_INSERT, "--overwrite", "--background"]
+            try:
+                proc = subprocess.run( cmd, stdout  = subprocess.DEVNULL,
+                                            stderr  = subprocess.DEVNULL,
+                                            stdin   = subprocess.DEVNULL,
+                                            timeout = 60,
+                                            cwd     = str(Path(DAILY_INSERT).parent), )
+                result["ok"]  = True if proc.returncode == 0 else False
+                result["err"] = f"returncode =[{proc.returncode}]" if not result["ok"] else None
+            except Exception as e:
+                result["err"] = str(e)
+            except proc.TimeoutExpired:
+                result["err"] ="timeout"
+            finally:
+                result["finished"] = True
         # ----------
         th = threading.Thread(target=worker, daemon=True)
         th.start()
@@ -265,9 +248,9 @@ class App(tk.Tk):
     def _start_summarizer_on_launch(self):
 
         try:
-            self._summ_stop = False
-            self._summ_mute = False
-            self._summ_proc = subprocess.Popen( [(sys.executable or "python"), SUMMARIZ],
+            self.summ_stop = False
+            self.summ_mute = False
+            self.summ_proc = subprocess.Popen( [(sys.executable or "python"), SUMMARIZ],
                                                  cwd           = str(Path(SUMMARIZ).parent),
                                                  stdin         = subprocess.PIPE,
                                                  stdout        = subprocess.PIPE,
@@ -287,52 +270,44 @@ class App(tk.Tk):
     # --------------------------------------------
     def _send_summarizer_command(self, cmd:dict):
 
-        if self._summ_proc and self._summ_proc.poll() is None:
+        if self.summ_proc:
             try:
-                if self._summ_proc.stdin:
-                    self._summ_proc.stdin.write(json.dumps(cmd, ensure_ascii=False) + "\n")
-                    self._summ_proc.stdin.flush()
+                if self.summ_proc.stdin:
+                    self.summ_proc.stdin.write(json.dumps(cmd, ensure_ascii=False) + "\n")
+                    self.summ_proc.stdin.flush()
             except Exception as e:
                 print(f"[WARN] _send_summarizer_command: {e}")
 
     # --------------------------------------------
     def _reader_summarizer(self):
 
-        try:
-            if not self._summ_proc or not self._summ_proc.stdout:
-                return
-            for line in iter(self._summ_proc.stdout.readline, ''):
-                cleaned = line.rstrip("\n")
-                self._log_buf.append(cleaned)
-                if self._ext_visible:
-                    self.after(0, lambda line=cleaned:self._append_ext_log(line))
-        except Exception:
-            pass
-
-        finally:
+        if self.summ_proc and self.summ_proc.stdout:
             try:
-                if self._summ_proc and self._summ_proc.stdout:
-                    self._summ_proc.stdout.close()
+                for line in iter(self.summ_proc.stdout.readline, ''):
+                    cleaned = line.rstrip("\n")
+                    self.log_buf.append(cleaned)
+                    if self.ext_visible:
+                        self.after(0, lambda line=cleaned:self._append_ext_log(line))
             except Exception:
                 pass
+            finally:
+                if self.summ_proc and self.summ_proc.stdout:
+                    self.summ_proc.stdout.close()
 
     # --------------------------------------------
     def _append_ext_log(self, line:str):
 
-        if self._ext_text is not None and self._ext_visible:
-            try:
-                self._ext_text.insert("end", line + "\n")
-                self._ext_text.see("end")
-            except Exception:
-                pass
+        if self.ext_text and self.ext_visible:
+            self.ext_text.insert("end", line + "\n")
+            self.ext_text.see("end")
 
     # --------------------------------------------
     def _on_close(self):
 
-        self._summ_stop = True
+        self.summ_stop = True
         self._send_summarizer_command({"stop":True})
 
-        try:              self.destroy()
+        try: self.destroy()
         except Exception: pass
 
 # ========================== メイン画面 ==============================
@@ -342,7 +317,9 @@ class MainScreen(tk.Frame):
     def __init__(self, parent, app:App):
         super().__init__(parent)
 
-        self.app = app
+        self.app           = app
+        self.ext_container = None
+
         fr_main  = cFr(self,   W=600, H=500)
 
         fr_titl = cFr(fr_main, W=580, H= 30, **HDR_B)
@@ -366,9 +343,9 @@ class MainScreen(tk.Frame):
         fr_body.Rconf(1, W=1) ;fr_body.Cconf(1, W=1)
         fr_body.Rconf(2, W=1)
 
-        cLbl(fr_titl,  text="  BoatRace GUI", font=(MUI,11,BD), **HDR_BF)._grid(R=0, C=0, Stk=ALL)
-        cLbl(fr_titl,  text="MAIN MENU   ",   font=(GUI,10,BD), **HDR_BF)._grid(R=0, C=1, Stk=ALL)
-        cLbl( fr_panl, text="ー Realtime summarizer ー",font=(GUI,10,BD), Anc="n"
+        cLbl(fr_titl,  text="  BoatRace GUI", font=(MUI,11,BD), **HDR_BF)._grid(R=0, C=0)
+        cLbl(fr_titl,  text="MAIN MENU   ",   font=(GUI,10,BD), **HDR_BF)._grid(R=0, C=1)
+        cLbl( fr_panl, text="ー Realtime summarizer ー", font=(GUI,10,BD), Anc="n"
              )._grid(R=0, C=1, Cspan=2, Stk="n")
 
         self.bt_boot = cBtn(fr_panl, text=" 停  止 ",  **BTN_OPT, Com=self._toggle_boot, Csr="hand2")
@@ -377,57 +354,55 @@ class MainScreen(tk.Frame):
         lb_stat1     = cLbl(fr_panl, text="--",        **STAT_OPT, py=3)
         lb_stat2     = cLbl(fr_panl, text="--",        **STAT_OPT, py=3)
 
-        self.bt_boot._grid(R=1, C=0, sticky=ALL, px=10, py=5)
-        self.bt_mute._grid(R=2, C=0, sticky=ALL, px=10, py=5)
-        lb_stat1._grid(    R=1, C=1, sticky=ALL, px=10, py=5)
-        lb_stat2._grid(    R=2, C=1, sticky=ALL, px=10, py=5)
-        self.bt_extn._grid(R=1, C=3, sticky=ALL, px=10, py=5)
+        self.bt_boot._grid(R=1, C=0, px=10, py=5)
+        self.bt_mute._grid(R=2, C=0, px=10, py=5)
+        lb_stat1._grid(    R=1, C=1, px=10, py=5)
+        lb_stat2._grid(    R=2, C=1, px=10, py=5)
+        self.bt_extn._grid(R=1, C=3, px=10, py=5)
 
-        btn_dbo = cBtn(fr_body, text="Ｄ Ｂ  参 照", Com=lambda:app.show_screen("DBO"), Csr="hand2")
-        btn_dbs = cBtn(fr_body, text="SCHEMA 編 集", Com=lambda:app.show_screen("DBS"), Csr="hand2")
-        btn_dbq = cBtn(fr_body, text="対 戦  履 歴", Com=lambda:app.show_screen("DBQ"), Csr="hand2")
-        btn_rac = cBtn(fr_body, text="レース 選 択", Com=lambda:app.show_screen("RSS"), Csr="hand2")
+        btn_dbo = cBtn(fr_body, text="Ｄ Ｂ  参 照", Com=lambda:app.show_screen("DBO"))
+        btn_dbs = cBtn(fr_body, text="SCHEMA 編 集", Com=lambda:app.show_screen("DBS"))
+        btn_dbq = cBtn(fr_body, text="対 戦  履 歴", Com=lambda:app.show_screen("DBQ"))
+        btn_rac = cBtn(fr_body, text="レース 選 択", Com=lambda:app.show_screen("RSS"))
         btn_plr = cBtn(fr_body, text="選 手  詳 細", Com=lambda a=self.app:open_player_picker(a))
-        btn_fav = cBtn(fr_body, text="注 目  選 手", Com=lambda:app.show_screen("PFS"), Csr="hand2")
+        btn_fav = cBtn(fr_body, text="注 目  選 手", Com=lambda:app.show_screen("PFS"))
 
-        btn_dbo._grid(R=0, C=0, ipady=15) ; btn_dbo._config(W=20, **BTN_OFF)
-        btn_dbs._grid(R=1, C=0, ipady=15) ; btn_dbs._config(W=20, **BTN_OFF)
-        btn_dbq._grid(R=2, C=0, ipady=15) ; btn_dbq._config(W=20, **BTN_OFF)
-        btn_rac._grid(R=0, C=1, ipady=15) ; btn_rac._config(W=20, **BTN_OFF)
-        btn_plr._grid(R=1, C=1, ipady=15) ; btn_plr._config(W=20, **BTN_OFF)
-        btn_fav._grid(R=2, C=1, ipady=15) ; btn_fav._config(W=20, **BTN_OFF)
+        btn_dbo._grid(R=0, C=0, Stk="N", ipy=15) ;btn_dbo._config(W=20, **BTN_OFF, Csr="hand2")
+        btn_dbs._grid(R=1, C=0, Stk="N", ipy=15) ;btn_dbs._config(W=20, **BTN_OFF, Csr="hand2")
+        btn_dbq._grid(R=2, C=0, Stk="N", ipy=15) ;btn_dbq._config(W=20, **BTN_OFF, Csr="hand2")
+        btn_rac._grid(R=0, C=1, Stk="N", ipy=15) ;btn_rac._config(W=20, **BTN_OFF, Csr="hand2")
+        btn_plr._grid(R=1, C=1, Stk="N", ipy=15) ;btn_plr._config(W=20, **BTN_OFF, Csr="hand2")
+        btn_fav._grid(R=2, C=1, Stk="N", ipy=15) ;btn_fav._config(W=20, **BTN_OFF, Csr="hand2")
 
-        self._lbl_monitor = [lb_stat1, lb_stat2]
+        self.lbl_monitor = [lb_stat1, lb_stat2]
         self.after(1000, self._update_monitor_state)
 
     #---------- 拡張 moni 表示/非表示 ------------
     def _toggle_ext_monitor(self):
 
-        if getattr(self, "_ext_container", None) and self.app._ext_visible:
+        if self.ext_container and self.app.ext_visible:
             self._hide_ext_monitor()
             self.bt_extn.config(text="拡張ﾓﾆﾀ   表示 ") 
         else:
             self._show_ext_monitor()
             self.bt_extn.config(text="拡張ﾓﾆﾀ 非表示") 
 
-    #---------- moni 出力ON/OFF(mute) ------------
+    #------- サマライザ出力 ON/OFF (mute) --------
     def _toggle_mute(self):
 
-        self.app._summ_mute = not getattr(self.app, "_summ_mute", False)
-        self.app._send_summarizer_command({"mute": self.app._summ_mute})
+        self.app.summ_mute = not self.app.summ_mute
+        self.app._send_summarizer_command({"mute":self.app.summ_mute})
         self._update_monitor_state()
 
     #----------  サマライザ 起動/停止 ------------
     def _toggle_boot(self):
 
-        proc = getattr(self.app, "_summ_proc", None)
-
-        if (proc is not None) and (proc.poll() is None):
-            self.app._summ_stop = True
-            self.app._send_summarizer_command({"stop": True})
+        if self.app.summ_proc:
+            self.app.summ_stop = True
+            self.app._send_summarizer_command({"stop":True})
         else:
-            self.app._summ_stop = False
-            self.app._summ_mute = False
+            self.app.summ_stop = False
+            self.app.summ_mute = False
             self.app._start_summarizer_on_launch()
 
         self._poll_monitor_state()
@@ -437,90 +412,73 @@ class MainScreen(tk.Frame):
 
         self._update_monitor_state()
 
-        proc       = getattr(self.app, "_summ_proc", None)
-        is_running = (proc is not None) and (proc.poll() is None)
-
-        if self.app._summ_stop and is_running:
+        if self.app.summ_proc and self.app.summ_stop:
             self.after(1000, self._poll_monitor_state)
 
     # --------------------------------------------
     def _update_monitor_state(self):
 
-        try:
-            proc        = getattr(self.app, "_summ_proc", None)
-            is_running  = (proc is not None) and (proc.poll() is None)
-            is_stop_req = getattr(self.app, "_summ_stop", False)
-            is_mute     = getattr(self.app, "_summ_mute", False)
+        if self.app.summ_proc:
+            txt1 = "停止要求中"      if self.app.summ_stop else "稼働中"
+            opt1 = dict(bg="yellow") if self.app.summ_stop else dict(bg="#ceffd3")
+            self.bt_boot.config(text="停 止")
+        else:
+            txt1 = "停止中"
+            opt1 = dict(bg="#dedede", fg="black")
+            self.bt_boot.config(text="起 動")
 
-            if is_running:
-                txt1 = "停止要求中" if is_stop_req else "稼働中"
-                opt1 = dict(bg="yellow") if is_stop_req else dict(bg="#ceffd3")
-                self.bt_boot.config(text="停 止")
-            else:
-                txt1 = "停止中"
-                opt1 = dict(bg="#dedede", fg="black")
-                self.bt_boot.config(text="起 動")
+        txt2 = "ON" if not self.app.summ_mute else "OFF"
+        opt2 = dict(bg="yellow") if txt2 == "OFF" else dict(bg="#ceffd3")
 
-            txt2 = "ON" if (not is_mute) else "OFF"
-            opt2 = dict(bg="yellow") if txt2 == "OFF" else dict(bg="#ceffd3")
-
-            self._lbl_monitor[0].config(text=f"{txt1}", **opt1, font=(MUI,9))
-            self._lbl_monitor[1].config(text=f"{txt2}", **opt2, font=(MUI,9))
-
-        except Exception as e:
-            print("[WARN] monitor label update:", e)
+        self.lbl_monitor[0].config(text=f"{txt1}", **opt1, font=(MUI,9))
+        self.lbl_monitor[1].config(text=f"{txt2}", **opt2, font=(MUI,9))
 
     # --------------------------------------------
     def _show_ext_monitor(self):
 
-        if not getattr(self, "_ext_container", None):
-            self._ext_container = cFr(self, W=550, H=500)
-            self._ext_container._grid(R=0, C=1)
-            self._ext_container.Pgate()
+        if not self.ext_container:
+            self.ext_container = cFr(self, W=550, H=500)
+            self.ext_container._grid(R=0, C=1)
+            self.ext_container.Pgate()
 
-            frm = cFr(self._ext_container, W=530, H=480)
-            sb  = ttk.Scrollbar(frm, orient="vertical")
-            tx  = tk.Text(frm, wrap="none",font=(MUI,11), fg="white", bg="black")
+            frm = cFr(self.ext_container, W=530, H=480)
+            sb  = cSrb(frm, orient="vertical")
+            tx  = tk.Text(frm, wrap="none", font=(MUI,11), fg="white", bg="black")
 
-            frm._grid(R=0, C=0, Stk=ALL, padx=(0, 10), pady=(0, 5)) ; frm.Pgate()
+            frm._grid(R=0, C=0, px=(0,10), py=(0,5)) ;frm.Pgate()
             tx.grid(row=0, column=0, sticky=ALL)
             sb.grid(row=0, column=1, sticky="ns")
-            frm.Rconf(0, weight=1) ; frm.Cconf(0, weight=1)
+            frm.Rconf(0, W=1) ;frm.Cconf(0, W=1)
             tx.configure(state="normal")
             tx.config(yscrollcommand=sb.set)
             sb.config(command=tx.yview)
-            self.app._ext_text = tx
+            self.app.ext_text = tx
 
             try:
-                if self.app._log_buf:
-                    tx.insert("end", "\n".join(self.app._log_buf) + "\n")
+                if self.app.log_buf:
+                    tx.insert("end", "\n".join(self.app.log_buf) + "\n")
                     tx.see("end")
             except Exception: pass
 
         else:
-            self._ext_container._grid(R=0, C=1)
-            self._ext_container.Pgate()
+            self.ext_container._grid(R=0, C=1)
+            self.ext_container.Pgate()
 
-        self.app._ext_visible = True
+        self.app.ext_visible = True
 
-        try:
-            h = max(self.app.winfo_height(), 500)
-            self.app.geometry(f"1150x{h}")
-        except Exception: pass
+        h = max(self.app.winfo_height(), 500)
+        self.app.geometry(f"1150x{h}")
 
     # --------------------------------------------
     def _hide_ext_monitor(self):
 
-        if getattr(self, "_ext_container", None):
-            try:              self._ext_container.pack_forget()
-            except Exception: pass
+        if self.ext_container:
+            self.ext_container.pack_forget()
 
-        self.app._ext_visible = False
+        self.app.ext_visible = False
 
-        try:
-            h = max(self.app.winfo_height(), 500)
-            self.app.geometry(f"600x{h}")
-        except Exception: pass
+        h = max(self.app.winfo_height(), 500)
+        self.app.geometry(f"600x{h}")
 
 # --------------------------------------------------------------------
 if __name__ == "__main__":

@@ -13,9 +13,9 @@ import tkinter as tk
 import Dal     as dal
 import os
 
-GUI, MUI   = "Yu Gothic UI", "Meiryo UI"
-GR, SD, BD = "groove", "solid", "bold"
-ALL, CT    = "nsew", "center"
+GUI, MUI, HNH, CBR = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambria"
+GR, SD, RD, RA, SK = "groove", "solid", "ridge", "raised", "sunken"
+ALL, CT ,BD        = "nsew", "center", "bold"
 
 COL_KEYS  = [ "1 コース", "2 コース", "3 コース", "4 コース", "5 コース", "6 コース" ]
 ROW_KEYS  = [ ("starts",      "出走 数"),
@@ -43,7 +43,27 @@ SRC_COL, SRS_COL = "#a463ff", "#505050"
 STC_COL, STR_COL = "#2A62FF", "#2a9a01"
 HDR_COL          = "#e0e1f4"
 
-CEL_W  = 72
+MAIN_BG = "#F0F4FA"
+HDR_BG  = "#2B4A7A"
+BTN_BG  = "#4A6A9A"
+WHITE   = "#FFFFFF"
+WHITE2  = "#ececec"
+YELL1   = "#FFD700"
+YELL2   = "#F1EE62"
+GRAY1   = "#ECECEC"
+GRAY2   = "#CFCFCF"
+BLACK1  = "#000000"
+BLACK2  = "#222222"
+BLUE    = "#0001da"
+LIT_RED = "#ff5b5b"
+PURPLE  = "#b050d0"
+
+HDR_B   = dict(bg=HDR_BG)
+HDR_BF  = dict(bg=HDR_BG, fg=WHITE)
+BTN_BF  = dict(bg=BTN_BG, fg=WHITE)
+BTN_OFF = dict(bg=BTN_BG, fg=WHITE,  Bd=(1,RA))
+
+CEL_W  = 85
 CEL_H  = 40
 TBL_W  = CEL_W  * 7 +2 -5
 TBL_H  = CEL_H  *10 +2 -5
@@ -63,7 +83,7 @@ class VenueAnalysisWindow(tk.Toplevel):
         super().__init__(master)
 
         self.title("")
-        self.geometry("920x720+1100+200")
+        self.geometry("1020x720+1100+200")
         self.resizable(False, False)
         style = ttk.Style()
         style.configure("VAS.TButton",  font=(MUI,9), anchor="center")
@@ -109,12 +129,12 @@ class VenueAnalysisWindow(tk.Toplevel):
     # ====================== UI ============================
     def _build_ui(self):
 
-        fr_root  = cFr(   self, W=900, H=720)
-        fr_body  = cFr(fr_root, W=900, H=420)
-        fr_botm  = cFr(fr_root, W=900, H=290)
+        fr_root  = cFr(   self, W=1000, H=720)
+        fr_body  = cFr(fr_root, W=1000, H=420)
+        fr_botm  = cFr(fr_root, W=1000, H=290)
 
         fr_left  = cFr(fr_body, W=380, H=420)
-        fr_right = cFr(fr_body, W=520, H=420)
+        fr_right = cFr(fr_body, W=620, H=420)
 
         fr_venu  = cFr(fr_left, W=380, H=255)
         fr_vtop  = cFr(fr_venu, W=380, H= 25)
@@ -171,11 +191,6 @@ class VenueAnalysisWindow(tk.Toplevel):
         self.lbl_range._grid(R=0, C=0, padx=(50,0), pady=(5,0), Stk="w")
 
         # 成績データ ---------
-        def _make_cell(row:int, col:int, text:str="", f:str=None, anc:str=CT, bg:str=None):
-            lbl = cLbl(self.fr_tbl, text=text, Bd=(1,GR), font=f, Anc=anc, bg=bg)
-            lbl._grid(R=row, C=col, Stk=ALL)
-            self._cells[(row, col)] = lbl
-        #-----------
         self.fr_tbl = cFr(fr_right, W=TBL_W, H=TBL_H, Bd=(1,SD))
         self.fr_tbl._grid(R=0, C=0); self.fr_tbl.Pgate()
 
@@ -184,17 +199,22 @@ class VenueAnalysisWindow(tk.Toplevel):
 
         for c in range(1, len(COL_KEYS)+1): self.fr_tbl.Cconf(c, minsize=CEL_W)
         for r in range(1, len(ROW_KEYS)+1): self.fr_tbl.Rconf(r, minsize=CEL_H)
-
+        #-----------
+        def _make_cell(row:int, col:int, text:str="", f:str=None, **kwargs):
+            lbl = cLbl(self.fr_tbl, text=text, font=f, **kwargs)
+            lbl._grid(R=row, C=col, Stk=ALL)
+            self._cells[(row, col)] = lbl
+        #-----------
         self._cells = {}
-        _make_cell(0, 0, text="", bg=HDR_COL)
+        _make_cell(0, 0, text="", **HDR_B, Bd=(1,RD))
 
         for c, cap in enumerate(COL_KEYS, start=1):
-            _make_cell(0, c, text=cap, f=(MUI,10), anc=CT, bg=HDR_COL)
+            _make_cell(0, c, text=cap, f=(MUI,9), **HDR_BF, Bd=(1,RD))
         for r, (_, cap) in enumerate(ROW_KEYS, start=1):
-            _make_cell(r, 0, text=cap, f=(MUI,10), anc=CT)
+            _make_cell(r, 0, text=cap, f=(MUI,9), **HDR_BF, Bd=(1,RD))
         for r in range(1, len(ROW_KEYS)+1):
             for c in range(1, len(COL_KEYS)+1):
-                _make_cell(r, c, text="-", f=(GUI,10), anc="e", bg="white")
+                _make_cell(r, c, text="-", f=(MUI,9), anc="e", Bd=(1,GR))
 
         # グラフ -------------
         self.fr_course = cFr(fr_grph, W= 40, H=240)

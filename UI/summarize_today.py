@@ -3,7 +3,7 @@
 
 from __future__  import annotations
 from dataclasses import dataclass, field
-from datetime    import datetime, timedelta, timezone, date
+from datetime    import datetime as dt, timedelta, timezone, date
 from typing      import Dict, List, Optional, Tuple
 from pathlib     import Path
 import sqlite3, subprocess, threading, time, sys, os, signal, argparse, re, json, ctypes
@@ -42,13 +42,13 @@ JST             = timezone(timedelta(hours=9))
 @dataclass
 class Task:
     kind:        str
-    run_at:      datetime
+    run_at:      dt
     d:           date
     venue_id:    int
     race_no:     int
     tries:       int                = 0
     last_error:  Optional[str]      = None
-    next_try_at: Optional[datetime] = None                        # 次回再試行時刻
+    next_try_at: Optional[dt] = None                        # 次回再試行時刻
     disabled:    bool               = False                       # RETRY_NUM 回連続失敗で無効化
     inflight:    bool               = False                       # 起動中
     meta:        Dict               = field(default_factory=dict) # 内部用メモ
@@ -337,7 +337,7 @@ class SummarizeTodayInfo:
             if self.monitor: self._log("[SummarizeTodayInfo loop] is stopped")
 
     # ------------------------------------------------------
-    def _collect_due(self, now:datetime) -> List[Task]:
+    def _collect_due(self, now:dt) -> List[Task]:
 
         due:List[Task] = []
 
@@ -357,7 +357,7 @@ class SummarizeTodayInfo:
         return due
 
     # ------------------------------------------------------
-    def _collect_one_late(self, now:datetime) -> Optional[Task]:
+    def _collect_one_late(self, now:dt) -> Optional[Task]:
 
         late_due:List[Task] = []
 
@@ -382,7 +382,7 @@ class SummarizeTodayInfo:
         return late_due[0]
 
     # ------------------------------------------------------
-    def _run_task_body(self, t:Task, now:datetime):
+    def _run_task_body(self, t:Task, now:dt):
 
         try:
             if self._stop:
@@ -494,7 +494,7 @@ class SummarizeTodayInfo:
         self._log(f"[cancel] {d} {VENUES[t.venue_id-1]} r>={from_rno} disabled={n}")
 
     # ------------------------------------------------------
-    def _calc_odds_interval(self, t:Task, now:datetime) -> int:
+    def _calc_odds_interval(self, t:Task, now:dt) -> int:
 
         remain = (t.meta["deadline"] -now).total_seconds()
 
@@ -798,11 +798,11 @@ class SummarizeTodayInfo:
         return conn
 
     # ------------------------------------------------------
-    def _parse_deadline(self, s:Optional[str]) -> Optional[datetime]:
+    def _parse_deadline(self, s:Optional[str]) -> Optional[dt]:
 
         if not s: return None
         try:
-            d_t = datetime.strptime(s, "%Y-%m-%d %H:%M")
+            d_t = dt.strptime(s, "%Y-%m-%d %H:%M")
             return d_t.replace(tzinfo=JST)
 
         except Exception:
@@ -825,7 +825,7 @@ class SummarizeTodayInfo:
             return cur.fetchone() is not None
 
     # ------------------------------------------------------
-    def _venue_finished(self, d:date, venue_id:int, now:datetime) -> bool:
+    def _venue_finished(self, d:date, venue_id:int, now:dt) -> bool:
 
         sql = """
               SELECT MAX(deadline_vote)
@@ -853,22 +853,22 @@ class SummarizeTodayInfo:
         return False
 
     # ------------------------------------------------------
-    def _now(self) -> datetime:
+    def _now(self) -> dt:
 
         jst = timezone(timedelta(hours=9), name="JST")
 
         if getattr(self, "_sim_date", None) is not None:
-            t = datetime.now(jst).time()
-            return datetime.combine(self._sim_date, t).replace(tzinfo=jst)
+            t = dt.now(jst).time()
+            return dt.combine(self._sim_date, t).replace(tzinfo=jst)
 
-        return datetime.now(jst)
+        return dt.now(jst)
 
     # ----------------------- ログ -------------------------
     def _log(self, s:str, mute:bool=False):
 
         if not self.monitor and not mute: return
-        try:              t = datetime.now(JST).strftime("%H:%M:%S")
-        except Exception: t = "--:--:--"
+
+        t = dt.now(JST).strftime("%H:%M:%S")
 
         print(f"[{t}] {s}", flush=True)
 
@@ -917,10 +917,10 @@ def main():
         app = SummarizeTodayInfo(DB_PATH, monitor=True)
 
         if args.date:
-            d = datetime.strptime(args.date, "%Y-%m-%d").date()
+            d = dt.strptime(args.date, "%Y-%m-%d").date()
             app._sim_date = d
         else:
-            d = datetime.now(JST).date()
+            d = dt.now(JST).date()
 
         print(f"[init] schedule date {d}")
 
@@ -964,7 +964,7 @@ def _acquire_singleton_lock() -> bool:
 # ----------------------------
 def _release_singleton_lock():
 
-    try:              os.remove(LOCK_PATH)
+    try: os.remove(LOCK_PATH)
     except Exception: pass
 
 #-----------------------------------------------------------
@@ -972,12 +972,12 @@ def _install_signal_handlers(app:"SummarizeTodayInfo"):
 
     #-----
     def _stop(_sig, _frm):
-        try:              app.stop()
+        try: app.stop()
         except Exception: pass
     #-----
     for sig in (getattr(signal, "SIGBREAK", None), signal.SIGINT, signal.SIGTERM):
         if sig: 
-            try:              signal.signal(sig, _stop)
+            try: signal.signal(sig, _stop)
             except Exception: pass
 
 #=====================================================================

@@ -416,7 +416,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
 
         self.canvas = cCvs(bdy,    W=352, H=665)
         self.scrbar = cSrb(bdy, orient="vertical", Com=self.canvas.yview)
-        self.body   = cFr(self.canvas, W=352, H=665, bg="#1F1F1F")
+        self.body   = cFr(self.canvas, bg="#1F1F1F")
 
         self.canvas._config(YscrCom=self.scrbar.set)
 
@@ -453,7 +453,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
 
         self.ach_canvas = cCvs(fr_ach_body, W=376, H=198, HLth=0)
         self.ach_scrbar = cSrb(fr_ach_body, orient="vertical", Com=self.ach_canvas.yview)
-        self.ach_list   = cFr(self.ach_canvas, W=376, H=198)
+        self.ach_list   = cFr(self.ach_canvas)
 
         self.ach_canvas._config(YscrCom=self.ach_scrbar.set)
 
