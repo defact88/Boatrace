@@ -314,24 +314,24 @@ class OddsWindow(tk.Tk):
         opt2 = dict(bg=HDR_BG,    fg="#FFD700", font=(MUI,10))
         opt3 = dict(bg="#E06020", fg="white",   font=(MUI,10), Bd=(1,RA))
 
-        fr1 = cFr(fr_ctrl, W=398, H=40, bg=HDR_BG) ;fr1._grid(R=0, C=0, py=(5,0))
+        fr1 = cFr(fr_ctrl, W=398, H=41, bg=HDR_BG) ;fr1._grid(R=0, C=0,       py=(8,0))
         fr2 = cFr(fr_ctrl, W=398, H=35, bg=HDR_BG) ;fr2._grid(R=1, C=0, px=5, py=6)
-        fr3 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr3._grid(R=2, C=0, py=2)
-        fr4 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr4._grid(R=3, C=0, py=2)
-        fr5 = cFr(fr_ctrl, W=398, H=30, bg=HDR_BG) ;fr5._grid(R=4, C=0, px=6, py=2)
-        fr6 = cFr(fr_ctrl, W=398, H=34, bg=HDR_BG) ;fr6._grid(R=5, C=0, px=6, py=2)
-        fr7 = cFr(fr_ctrl, W=398, H=34, bg=HDR_BG) ;fr7._grid(R=6, C=0, px=6, py=2)
-        fr8 = cFr(fr_ctrl, W=398, H=35, bg=HDR_BG) ;fr8._grid(R=7, C=0, px=6, py=2)
+        fr3 = cFr(fr_ctrl, W=398, H=31, bg=HDR_BG) ;fr3._grid(R=2, C=0, px=6, py=2)
+        fr4 = cFr(fr_ctrl, W=398, H=31, bg=HDR_BG) ;fr4._grid(R=3, C=0, px=6, py=(2,8))
+        fr5 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr5._grid(R=4, C=0, px=6, py=(4,0))
+        fr6 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr6._grid(R=5, C=0, px=6, py=(0,2))
+        fr7 = cFr(fr_ctrl, W=398, H=33, bg=HDR_BG) ;fr7._grid(R=6, C=0, px=6, py=2)
+        fr8 = cFr(fr_ctrl, W=398, H=33, bg=HDR_BG) ;fr8._grid(R=7, C=0, px=6, py=2)
 
         self.ent_equal_bet = cEnt(fr3, W= 8, Jst="right", Txtv=tk.IntVar(value=1), font=(MUI,9))
         self.ent_equal_div = cEnt(fr4, W= 8, Jst="right",          font=(MUI,9))
-        self.total_bet     = cLbl(fr5, W= 7, text="",      **opt1, font=(MUI,10))
-        self.low_divid     = cLbl(fr6, W=10, text="",      **opt1, font=(MUI,10))
-        self.high_divid    = cLbl(fr6, W=10, text="",      **opt1, font=(MUI,10))
-        self.low_marjin    = cLbl(fr7, W=10, text="",      **opt1, font=(MUI,10))
-        self.high_marjin   = cLbl(fr7, W=10, text="",      **opt1, font=(MUI,10))
-        self.lbl_count     = cLbl(fr8, W= 4, text="0 点",  **opt1, font=(MUI,10))
-        self.lbl_synth     = cLbl(fr8, W= 5, text="- -.-", **opt1, font=(MUI,11))
+        self.low_divid     = cLbl(fr5, W=10, text="",      **opt1, font=(MUI,10))
+        self.high_divid    = cLbl(fr5, W=10, text="",      **opt1, font=(MUI,10))
+        self.low_marjin    = cLbl(fr6, W=10, text="",      **opt1, font=(MUI,10))
+        self.high_marjin   = cLbl(fr6, W=10, text="",      **opt1, font=(MUI,10))
+        self.lbl_count     = cLbl(fr7, W= 4, text="0 点",  **opt1, font=(MUI,10))
+        self.lbl_synth     = cLbl(fr7, W= 5, text="- -.-", **opt1, font=(MUI,11))
+        self.total_bet     = cLbl(fr8, W= 7, text="",      **opt1, font=(MUI,10))
 
         self.ent_equal_div.insert(1, "")
 
@@ -361,34 +361,34 @@ class OddsWindow(tk.Tk):
         self.ent_equal_bet._grid(                   R=0, C=1, px=3, py=6)
         cLbl(fr3,  text="00 円",      **base)._grid(R=0, C=2)
         cBtn( fr3, W=8, text="配分実行", **opt3, Com=self._exec_equal_bet
-             )._grid(                               R=0, C=3, px=(50,0), py=3)
+             )._grid(                               R=0, C=3, px=(45,0), py=3)
 
         cLbl(fr4,  text="均等 配分",  **base)._grid(R=0, C=0, px=25)
         self.ent_equal_div._grid(                   R=0, C=1, px=3, py=6)
         cLbl(fr4,  text="00 円",      **base)._grid(R=0, C=2, Stk="w")
         cBtn( fr4, W=8, text="配分実行", **opt3, Com=self._exec_equal_divide
-             )._grid(                               R=0, C=3, px=(50,0), py=3)
+             )._grid(                               R=0, C=3, px=(45,0), py=3)
 
-        cLbl(fr5, text="ベット 総額:",**opt2)._grid(R=0, C=0, px=1)
-        self.total_bet._grid(                       R=0, C=1, px=(25,0), py=(2,0))
-
-        cLbl(fr6, text="期待 配当 :", **base)._grid(R=0, C=0, px=8)
+        cLbl(fr5, text="期待 配当 :", **base)._grid(R=0, C=0, px=8)
         self.low_divid._grid(                       R=0, C=1)
-        cLbl( fr6, text="～",         **base)._grid(R=0, C=2)
+        cLbl( fr5, text="～",         **base)._grid(R=0, C=2)
         self.high_divid._grid(                      R=0, C=3)
 
-        cLbl(fr7, text="期待 収支 :", **base)._grid(R=0, C=0, px=8)
+        cLbl(fr6, text="期待 収支 :", **base)._grid(R=0, C=0, px=8)
         self.low_marjin._grid(                      R=0, C=1)
-        cLbl(fr7, text="～",          **base)._grid(R=0, C=2)
+        cLbl(fr6, text="～",          **base)._grid(R=0, C=2)
         self.high_marjin._grid(                     R=0, C=3)
 
-        cLbl(fr8, text="ベット:",     **opt2)._grid(R=0, C=0, px=(0,10))
+        cLbl(fr7, text="ベット総数:", **opt2)._grid(R=0, C=0, px=( 0,30))
         self.lbl_count._grid(                       R=0, C=1)
-        cLbl(fr8, text="合成オッズ:", **opt2)._grid(R=0, C=2, px=(30,10))
+        cLbl(fr7, text="合成オッズ:", **opt2)._grid(R=0, C=2, px=(30,10))
         self.lbl_synth._grid(                       R=0, C=3)
 
-        cBtn( fr8, W=7, text="クリア", font=(MUI,9), bg="#666688", fg="white", Bd=(1,RA),
-              Com=self._clear_alloc)._grid(         R=0, C=4, px=(15,5), py=3)
+        cLbl(fr8, text="ベット 総額:",**opt2)._grid(R=0, C=0, px=(0,10))
+        self.total_bet._grid(                       R=0, C=1)
+
+        cBtn( fr8, W=8, text="クリア", font=(MUI,9), bg="#666688", fg="white", Bd=(1,RA),
+              Com=self._clear_alloc)._grid(         R=0, C=3, px=(110,0))
 
         # 選択ベット一覧テーブル
         tbl_hdr = cFr(fr_table, W=545, H= 24, bg=HDR_BG)    ;tbl_hdr._grid(R=0, C=0)
@@ -682,11 +682,11 @@ class OddsWindow(tk.Tk):
     #================= オッズグリッド構築 ==================
     def _build_all_grids(self):  # W=1150, H=1035
 
-        blk1 = cFr(self.grid_frame, W=700, H=635, bg=PANEL_BG, Bd=(1,GR))
-        blk2 = cFr(self.grid_frame, bg=PANEL_BG, Bd=(1,GR))
-        blkR = cFr(self.grid_frame, bg=PANEL_BG)
-        blk3 = cFr(blkR, bg=PANEL_BG, Bd=(1,GR))
-        blk4 = cFr(blkR, bg=PANEL_BG, Bd=(1,GR))
+        blk1 = cFr(self.grid_frame, W=782, H=662, bg=PANEL_BG)
+        blk2 = cFr(self.grid_frame, W=803, H=365, bg=PANEL_BG, Bd=(1,GR))
+        blkR = cFr(self.grid_frame, W=325, H=935, bg=PANEL_BG)
+        blk3 = cFr(blkR, W=155, H=935, bg=PANEL_BG, Bd=(1,GR))
+        blk4 = cFr(blkR, W=155, H=935, bg=PANEL_BG, Bd=(1,GR))
 
         blk1._grid(R=0, C=0,          px=(23,4), py=(4,6))
         blk2._grid(R=1, C=0,          px=4, py=0)
@@ -717,8 +717,8 @@ class OddsWindow(tk.Tk):
     #---------------- ブロック共通フレーム -----------------
     def _block_header(self, parent, title:str) -> cFr:
 
-        hdr = cFr(parent, bg=HDR_BG, py=1) ;hdr._pack(fill="x")
-        cLbl(hdr, text=title, **HDR_BF, font=(MUI,8), py=1)._pack(side="top")
+        hdr = cFr(parent, H=20, bg=HDR_BG) ;hdr._grid(R=0, C=0)
+        cLbl(hdr, text=title, **HDR_BF, font=(MUI,8))._grid(R=0, C=0)
 
         return parent
 
@@ -726,41 +726,39 @@ class OddsWindow(tk.Tk):
     def _build_3T(self, parent):
 
         self._block_header(parent, "3連単")
-        fr = cFr(parent, bg=PANEL_BG) ;fr._pack(px=0, py=1)
+        fr = cFr(parent, W=782, H=642, Bd=(1,GR)) ;fr._grid(R=1, C=0)
+        boats = [1,2,3,4,5,6]
 
-        boats = [1, 2, 3, 4, 5, 6]
+        for col, b1 in enumerate(boats):
 
-        for col, num1 in enumerate(boats):
+            nfr = cFr(fr, W=130, H=40,  Bd=(1,GR))  ;nfr._grid(R=0, C=col)
+            fr1 = cFr(fr, W=130, H=600, Bd=(1,GR)) ;fr1._grid(R=1, C=col)
 
-            hf = cFr(fr, W=100, H=40, bg=FRM_COLS[num1]["bg"])
-            hf._grid(R=0, C=col*3, Cspan=3)
+            nfr.Rconf(0, Min=20) ;nfr.Cconf(0, Min=130)
+            nfr.Rconf(1, Min=20)
 
-            cLbl(hf, text=str(num1), font=(MUI,8,BD), **FRM_COLS[num1])._grid(R=0, C=0, px=(15,0))
-            nlbl = cLbl(hf, text=self.players[num1], font=(MUI,9), **FRM_COLS[num1])
-            nlbl._grid(R=1, C=0, px=(25,0))
-            self.name_labels[num1] = nlbl
+            cLbl(nfr, text=str(b1), font=(MUI,8,BD), **FRM_COLS[b1])._grid(R=0, C=0)
+            nlbl = cLbl(nfr, text=self.players[b1], font=(MUI,9), **FRM_COLS[b1])
+            nlbl._grid(R=1, C=0)
+            self.name_labels[b1] = nlbl
 
-            row     = 2
-            boats_2 = [r for r in boats if r != num1]
+            boats2 = [b for b in boats if b !=b1]
+            for r, b2 in enumerate(boats2):
 
-            for num2 in boats_2:
-                fr2 = cFr(fr, W=20, H=120, bg=FRM_COLS[num2]["bg"], Bd=(1,GR))
-                fr2._grid(R=row, C=col*3, Rspan=4)
-                cLbl(fr2, text=str(num2), font=(MUI,9,BD), **FRM_COLS[num2])._grid()
+                fr2 = cFr(fr1, W=130, H=120) ;fr2._grid(R=r, C=0)
+                fr2.Cconf(0, Min=20) ;fr2.Cconf(1, Min=20) ;fr2.Cconf(2, Min=90)
 
-                boats_3 = [r for r in boats_2 if r != num2]
+                boats3 = [b for b in boats2 if b !=b2]
+                for r2, b3 in enumerate(boats3):
 
-                for num3 in boats_3:
-                    fr3 = cFr(fr, W=20, H=ROW_H, bg=FRM_COLS[num3]["bg"], Bd=(1,GR))
-                    fr3._grid(R=row, C=col*3 +1)
-                    cLbl(fr3, text=str(num3), font=(MUI,9,BD), **FRM_COLS[num3])._grid()
+                    fr2.Rconf(r2, Min=ROW_H)
+                    cLbl(fr2, text=b3, font=(MUI,9,BD), **FRM_COLS[b3])._grid(R=r2, C=1)
+                    if r2 == 3:
+                        cLbl(fr2, text=b2, font=(MUI,9,BD), **FRM_COLS[b2])._grid(R=0, C=0, Rspan=4)
+                    key   = (b1, b2, b3)
+                    label = f"{b1}ー{b2}ー{b3}"
 
-                    key   = (num1, num2, num3)
-                    label = f"{num1}ー{num2}ー{num3}"
-
-                    self._grid_data_cell(fr, "3T", 90, ROW_H, row, col*3+2, key, label, 1)
-
-                    row += 1
+                    self._grid_data_cell(fr2, "3T", 90, 30, r2, 2, key, label, 1)
 
     #------------------------ 3連複 ------------------------
     def _build_3F_KK(self, parent):
@@ -769,7 +767,7 @@ class OddsWindow(tk.Tk):
         boats_3 = [3, 4, 5, 6]
 
         self._block_header(parent, "3連複 / 拡連複")
-        fr = cFr(parent, bg=PANEL_BG) ;fr._pack(px=0, py=1)
+        fr = cFr(parent, W=803, H=365, bg=PANEL_BG, Bd=(1,GR)) ;fr._grid(R=1, C=0)
 
         ii  = 4
         b_2 = boats_2[:]
