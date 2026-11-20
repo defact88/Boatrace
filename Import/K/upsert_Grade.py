@@ -11,7 +11,7 @@ from curl_cffi      import requests
 import Dal as dal
 
 DB       = r"C:\boatrace\boatrace.db"
-LOG_PATH = Path(r"C:\boatrace\Archive\logs\daily_insert\Grade")
+LOG_PATH = Path(r"C:\boatrace\Archive\logs\daily_update\Grade")
 
 HEADERS  = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:142.0) Gecko/20100101 Firefox/142.0",
              "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",

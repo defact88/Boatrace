@@ -138,10 +138,13 @@ def wid_txt(s:str) -> str:
 # ----------------------------
 def convert_rank(rank:int|str, final:int, prefinal:int):
 
-    if final:      return FINAL_RNK[rank]
-    elif prefinal: return PREFINAL_RNK[rank]
+    if final:
+        font = (MUI,12,BD) if rank not in ("F","L","S","K") else (MUI,10,BD)
+        return dict(text=FINAL_RNK[rank], font=font)
+    elif prefinal:
+        return dict(text=PREFINAL_RNK[rank], font=(GUI,9,BD)) 
     else:
-        return rank
+        return dict(text=rank, font=(GUI,9,BD)) 
 
 #===============================================================================
 class PlayerAnalysisWindow(tk.Toplevel):
@@ -152,7 +155,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
         self.title("")
         self.geometry("1201x970+85+94")
         self.resizable(False, False)
-
+        self.parent     = parent
         self.date_from  = date.today()
         self.date_to    = date.today()
 
@@ -674,7 +677,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
         fr  = cFr(self.bar, W=240, H=252) ;fr._grid( R=0, C=1)
         lb2 = cFr(self.bar, W= 30, H=252) ;lb2._grid(R=0, C=2)
 
-        framing_graph(self, fr, [1,2,3,4,5,6], rows1=row, W=240, H=246)
+        framing_graph(self.parent, fr, [1,2,3,4,5,6], rows1=row, W=240, H=246)
 
         for ln in range(6):
             cnt     = row[ln+1]["cnt"]
@@ -784,11 +787,12 @@ class PlayerAnalysisWindow(tk.Toplevel):
             self.year_idx    = 0
             self.series_rows = self.query._pack(by_series=True, for_index=True)
             if not self.series_rows:
-                self.canvas.configure(scrollregion=self.canvas.bbox("all")) ; return
+                self.canvas.configure(scrollregion=self.canvas.bbox("all")) ;return
 
             for year in reversed(self.series_rows.keys()): self.s_years.append(year)
 
             active_year = self.s_years[0]
+
         else: active_year = self.s_years[self.year_idx]
 
         self._apply_series_year_state()
@@ -806,28 +810,24 @@ class PlayerAnalysisWindow(tk.Toplevel):
             fr_titl = cFr(fr_grid,   W=300, H=  20, **TITLE_B)
             fr_cell = cFr(fr_grid,   W=350, H= 120)
 
-            fr_grid._grid(R=r, C=0,          Stk=ALL, py=3    )
-            fr_term._grid(R=0, C=0, Cspan=2, Stk=ALL, py=1    )
-            fr_grde._grid(R=1, C=0,          Stk=ALL, py=3    )
-            fr_titl._grid(R=1, C=1,          Stk=ALL, py=(0,7))
-            fr_cell._grid(R=2, C=0, Cspan=2, Stk=ALL          )
+            fr_grid._grid(R=r, C=0,          py=3    )
+            fr_term._grid(R=0, C=0, Cspan=2, py=1    )
+            fr_grde._grid(R=1, C=0,          py=3    )
+            fr_titl._grid(R=1, C=1,          py=(0,7))
+            fr_cell._grid(R=2, C=0, Cspan=2          )
 
-            fr_grde.Rconf(0, W=1) ; fr_grde.Cconf(0, W=1)
-            fr_term.Rconf(0, W=1) ; fr_term.Cconf(0, W=1)
-            fr_titl.Rconf(0, W=1) ; fr_titl.Cconf(0, W=1)
+            fr_grde.Rconf(0, W=1) ;fr_grde.Cconf(0, W=1)
+            fr_term.Rconf(0, W=1) ;fr_term.Cconf(0, W=1)
+            fr_titl.Rconf(0, W=1) ;fr_titl.Cconf(0, W=1)
 
-            term  = self._to_range(d_min, d_max)
+            term = self._to_range(d_min, d_max)
 
-            cLbl(fr_term, text=term, **TITLE_BF, font=(MUI,8))._grid(R=0, C=0, Stk=ALL)
+            cLbl(fr_term, text=term, **TITLE_BF, font=(MUI,8))._grid(R=0, C=0)
             cLbl( fr_term, W=6, text=wid_txt(VENUES[v_id-1]), font=(MUI,8), **HDR_BF, Bd=(1,RD), px=7
-                 )._grid(R=0, C=1, px=(67,0), Stk=ALL)
-            cLbl(fr_grde, **GOPT[grade], Anc= CT, Bd=(2,RA))._grid(R=0, C=0, Stk=ALL)
+                 )._grid(R=0, C=1, px=(67,0))
+            cLbl(fr_grde, **GOPT[grade], Bd=(2,RA))._grid(R=0, C=0)
             cLbl( fr_titl, text=title, Anc="w", **GTITLE[grade]
-                 )._grid(R=0, C=0, px=(13,0), py=(6,0), Stk=ALL)
-
-            #self.bg.bind_widget(lbl, "bg")
-            #self.fg.bind_widget(lbl, "fg")
-            #MyColor.activate_all(self, {"背景色 (bg)":self.bg, "文字色 (fg)":self.fg})
+                 )._grid(R=0, C=0, px=(13,0), py=(6,0))
 
             for col, item in enumerate(slots):
                 d     = item['date'].strip()
@@ -836,26 +836,23 @@ class PlayerAnalysisWindow(tk.Toplevel):
                 cour  = item["cour"]
                 s_adj = float(abs(item['s_adj'])) if item['s_adj'] else None
                 slit  = f"{s_adj:.2f}"[1:] if s_adj else ""
-                rank  = convert_rank(item["finish"], item["final"], item["prefnl"])
-                fcol  = ("red" if item["finish"] in ("F","L","S","K") else "black")
+                rnk   = convert_rank(item["finish"], item["final"], item["prefnl"])
+                fg2   = ("red" if item["finish"] == "F"               else "black")
+                fg3   = ("red" if item["finish"] in ("F","L","S","K") else "black")
                 bg    = YELL1 if cour == self.course else "white"
-                py    = 0
-
                 fr_cell.Cconf(col, Min=25)
 
-                for row in range(4):
+                for r in range(4):
+                    fr_cell.Rconf(r, Min=30)
+
+                    py  = (0,2) if item["final"] and r == 3 else 0
                     opt = { 0:dict(text=r_no,                    font=(GUI,8   ), Bd=(1,GR)),
                             1:dict(text=cour, **FRM_COLOR[frn],  font=(GUI,9,BD), Bd=(2,RD)),
-                            2:dict(text=slit, fg=fcol, bg=WHITE, font=(MUI,8   ), Bd=(1,GR)),
-                            3:dict(text=rank, fg=fcol, bg=bg,    font=(GUI,9,BD), Bd=(1,GR)), }
-                    if item["final"]:  opt[3]["font"] = (MUI,12,BD) ;py=(0,2)
-                    if item["prefnl"]: opt[3]["font"] = (GUI,9,BD)
+                            2:dict(text=slit, fg=fg2, bg=WHITE,  font=(MUI,8   ), Bd=(1,GR)),
+                            3:dict(**rnk,     fg=fg3, bg=bg,                      Bd=(1,GR)), }
 
-                    fr_cell.Rconf(row, Min=30)
-
-                    lbl = cLbl(fr_cell, **opt[row], Anc=CT)
-                    lbl._grid(R=row, C=col, Stk=ALL, py=py)
-                    if row == 3 and rank:
+                    lbl = cLbl(fr_cell, **opt[r]) ;lbl._grid(R=r, C=col, py=py)
+                    if r == 3 and item["finish"]:
                         lbl.bind("<Button-1>", lambda e, d=d, v=v_id, r=item['r_no']:brouse_replay(d,v,r))
                         lbl._config(Csr="hand2")
 

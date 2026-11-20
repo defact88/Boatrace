@@ -3,7 +3,7 @@
 
 実行: C:\boatrace\UI\boatrace_gui.py
 
-起動直後：当日Race_programsが無ければdaily_insert.pyをｻﾌﾞﾌﾟﾛｾｽ実行(モーダル待機)
+起動直後：当日Race_programsが無ければdaily_update.pyをｻﾌﾞﾌﾟﾛｾｽ実行(モーダル待機)
           summarize_today_info.pyを起動し、各ｻﾌﾞﾌﾟﾛｾｽの実行・当日情報の更新を管理
 
 2) ディレクトリ構成
@@ -94,7 +94,7 @@ boatrace/
       DL_player_img.py               # 公式ﾍﾟｰｼﾞから選手画像の取得ﾌﾟﾛｾｽ
       insert_newcomer.py             # 期始めﾃﾞﾋﾞｭｰ選手ﾃﾞｰﾀ(正式FAN_TEXT公開までの間)の仮取得/挿入
     Updata/
-      daily_insert.py                # 日時更新(前日Kﾌｧｲﾙ/当日Bﾌｧｲﾙのｲﾝﾎﾟｰﾄ, 前日直線情報ﾃﾞｰﾀ/ｵｯｽﾞﾃﾞｰﾀの補填)
+      daily_update.py                # 日時更新(前日Kﾌｧｲﾙ/当日Bﾌｧｲﾙのｲﾝﾎﾟｰﾄ, 前日直線情報ﾃﾞｰﾀ/ｵｯｽﾞﾃﾞｰﾀの補填)
       ETL_odds_data.py               # ｵｯｽﾞﾃﾞｰﾀ(Odds)を指定期間で一括取得
       ETL_Before_info.py             # 展示航走/直線情報(Before_info)を指定期間で一括取得
       update_FLstate.py              # Race_entriesからPlayers.flying_st, late_st(今期ﾌﾗｲﾝｸﾞ,出遅れ)ﾃﾞｰﾀ算出/挿入ﾌﾟﾛｾｽ
@@ -149,7 +149,7 @@ DB書込み: Data Access Layer(Dal.py)を使用
 
 GUI起動 → App.screens 登録
 起動時に当日 Race_programs 有無チェック
-無ければ daily_insert.py --date YYYY-MM-DD を実行（モーダル待機）
+無ければ daily_update.py --date YYYY-MM-DD を実行（モーダル待機）
 外部ﾌﾟﾛｾｽsummarize_today_info.pyの起動→メイン画面へ実行ログのミラーリング
 レース選択 → 出走表画面（RaceWindow）を開く
 

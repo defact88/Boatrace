@@ -29,29 +29,55 @@ CHANGE_INTERVAL = 300  #   変更: n秒 間隔で巡回
 CANCEL_INTERVAL = 15   #   中止: n分 間隔で巡回
 OFFSET_BEFORE   = 12   #   展示:   前レース締切から n分後 に実行
 OFFSET_RESULT   = 20   #   結果: 当該レース締切から n分後 に実行
+OFFSET_ODDS     = 5    # オッズ: 当該レース締切から n分後 に実行
 RETRY_BEF       = 60   #   展示: 未反映なら n秒後に再試行
 OFFSET_ORI      = 17   # オリ展: 前レース締切から n分後 に実行
 OFFSET_ORI_1R   = 10   # オリ展: 1R は締切の n分前 に実行
 RETRY_ORI       = 60   # オリ展: 未反映なら n秒後に再試行
 RETRY_RES       = 180  #   結果: 未反映なら n秒後に再試行
 RETRY_NUM       = 10   #   展示/結果: リトライ回数
-ODDS_SET_SIZE   = 212  #   オッズ総数(3T:120 + 3F:20 + 2T:30 + 2F:15 + KK:15 + TT:6 + FF:6)
 JST             = timezone(timedelta(hours=9))
+
+# ===========  共通ヘルパー  ===========
+def today_iso() -> str:
+
+    JST = timezone(timedelta(hours=9))
+
+    return dt.now(JST).date().strftime("%Y-%m-%d")
+
+# ------------------
+def to_str(x, md:bool=False) -> str:
+
+    if md:
+        if isinstance(x,  str): return to_date(x).strftime("%m-%d")
+        if isinstance(x, date): return x.strftime("%m-%d")
+    if isinstance(x,  str): return x
+    if isinstance(x, date): return x.strftime("%Y-%m-%d")
+
+    raise ValueError("str conv error")
+
+# ------------------
+def to_date(x) -> date:
+
+    if isinstance(x, date): return x
+    if isinstance(x,  str): return date.fromisoformat(x)
+
+    raise ValueError("date conv error")
 
 # ---- タスク定義 --------------------------------
 @dataclass
 class Task:
     kind:        str
     run_at:      dt
-    d:           date
+    d:           str
     venue_id:    int
     race_no:     int
-    tries:       int                = 0
-    last_error:  Optional[str]      = None
-    next_try_at: Optional[dt] = None                        # 次回再試行時刻
-    disabled:    bool               = False                       # RETRY_NUM 回連続失敗で無効化
-    inflight:    bool               = False                       # 起動中
-    meta:        Dict               = field(default_factory=dict) # 内部用メモ
+    tries:       int           = 0
+    last_error:  Optional[str] = None
+    next_try_at: Optional[dt]  = None                        # 次回再試行時刻
+    disabled:    bool          = False                       # RETRY_NUM 回 連続失敗で無効化
+    inflight:    bool          = False                       # 起動中
+    meta:        Dict          = field(default_factory=dict) # 内部用メモ
 
 # ========================= 本体クラス ===============================
 class SummarizeTodayInfo:
@@ -76,11 +102,11 @@ class SummarizeTodayInfo:
         self._threads.add(th)
 
     # ---------------------- 公開 API ----------------------
-    def build_schedule_for_date(self, d:date):
+    def build_schedule_for_date(self, d:str):
 
         now  = self._now()
         cur  = self.conn.cursor()
-        rows = cur.execute( """
+        rows = dal.fetch_all( """
                             SELECT venue_id, race_no,
                                    MIN(deadline_vote) AS dl, 
                                    MIN(series_title)  AS series_title,
@@ -92,7 +118,7 @@ class SummarizeTodayInfo:
                           GROUP BY venue_id, race_no
                           ORDER BY venue_id, race_no
                             """, 
-                            (d.strftime("%Y-%m-%d"),)                  ).fetchall()
+                            (d,) )
 
         by_v = {}
 
@@ -146,8 +172,7 @@ class SummarizeTodayInfo:
                         late_tasks.append( Task( kind="odds", run_at=now, d=d, venue_id=v_id,
                                                  race_no=rno, meta={"deadline":deadline, "prio":0} ) )
                     else:
-                        if remain > 1200: run_o = deadline -timedelta(minutes=20)
-                        else:             run_o =      now +timedelta(seconds=10)
+                        run_o = deadline +timedelta(minutes=OFFSET_ODDS)
                         new_tasks.append( Task( kind="odds", run_at=run_o, d=d, venue_id=v_id,
                                                 race_no=rno, meta={"deadline":deadline, "prio":1} ) )
                 #-------------
@@ -179,10 +204,11 @@ class SummarizeTodayInfo:
             ot = sum(1 for t in new_tasks if t.kind == "oriten")
 
             print( f" Total tasks={len(new_tasks)}:\n"
-                   f" before={bc} / result={rc} / change={cc} / cancel={kc} / odds={oc} / oriten={ot}" )
+                   f" change={cc} / cancel={kc} / \n"
+                   f" before={bc} / result={rc} / odds={oc} / oriten={ot}" )
 
     # ------------------------------------------------------
-    def _rebuild_schedule_for_venue(self, d:date, v_id:int):
+    def _rebuild_schedule_for_venue(self, d:str, v_id:int):
 
         now  = self._now()
         cur  = self.conn.cursor()
@@ -194,7 +220,7 @@ class SummarizeTodayInfo:
                           GROUP BY race_no
                           ORDER BY race_no
                             """,
-                            (d.strftime("%Y-%m-%d"), v_id)            ).fetchall()
+                            (d, v_id) ).fetchall()
 
         if not rows: return
 
@@ -251,12 +277,11 @@ class SummarizeTodayInfo:
             #-----------------
             if not self._exists_odds(d, v_id, rno) and not self._has_task("odds", d, v_id, rno):
 
-                if remain <= 0:
+                if remain <= remain:
                     late_tasks.append( Task( kind="odds", run_at=now, d=d, venue_id=v_id,
                                              race_no=rno, meta={"deadline":deadline, "prio":0} ) )
                 else:
-                    if remain > 1200: run_o = deadline -timedelta(minutes=20)
-                    else:             run_o =      now +timedelta(seconds=10)
+                    run_o = deadline +timedelta(minutes=OFFSET_ODDS)
                     new_tasks.append( Task( kind="odds", run_at=run_o, d=d, venue_id=v_id,
                                            race_no=rno, meta={"deadline":deadline, "prio":1} ) )
             #-----------------
@@ -406,7 +431,7 @@ class SummarizeTodayInfo:
                     if not ok:
                         t.next_try_at = now + timedelta(seconds=RETRY_BEF)
                         print( f"[    info    ] 【 before 】[{VENUES[t.venue_id-1]} {t.race_no:02}R]"
-                               f"  retry at [{t.next_try_at.strftime('%H:%M:%S')}]"                   )
+                               f"  retry at [{to_date(t.next_try_at).strftime('%H:%M:%S')}]"                   )
                 #-------------
                 elif t.kind == "oriten":
                     if self._is_cancelled(t.d, t.venue_id, t.race_no):
@@ -418,7 +443,7 @@ class SummarizeTodayInfo:
                     if not ok:
                         t.next_try_at = now + timedelta(seconds=RETRY_ORI)
                         print( f"[    info    ] 【 oriten  】[{VENUES[t.venue_id-1]} {t.race_no:02}R]"
-                               f"  retry at [{t.next_try_at.strftime('%H:%M:%S')}]"                   )
+                               f"  retry at [{to_date(t.next_try_at).strftime('%H:%M:%S')}]"                   )
                 #-------------
                 elif t.kind == "result":
                     if self._is_cancelled(t.d, t.venue_id, t.race_no):
@@ -429,8 +454,8 @@ class SummarizeTodayInfo:
                     ok = self._exec_result(t)
                     if not ok: 
                         t.next_try_at = now + timedelta(seconds=RETRY_RES)
-                        print( f"[    info    ] 【 result  】[{VENUES[t.venue_id-1]}{t.race_no:02}R]"
-                               f"  retry at [{t.next_try_at.strftime('%H:%M:%S')}]"                )
+                        print( f"[    info    ] 【 result  】[{VENUES[t.venue_id-1]} {t.race_no:02}R]"
+                               f"  retry at [{to_date(t.next_try_at).strftime('%H:%M:%S')}]"                )
                 #-------------
                 elif t.kind == "odds":
                     if self._is_cancelled(t.d, t.venue_id, t.race_no):
@@ -443,7 +468,7 @@ class SummarizeTodayInfo:
                         interval = self._calc_odds_interval(t, now)
                         t.next_try_at = now + timedelta(seconds=interval)
                         print( f"[    info    ] 【  oddｓ 】[{VENUES[t.venue_id-1]}"
-                               f" {t.race_no:02}R] retry at [{t.next_try_at.strftime('%H:%M:%S')}]" )
+                               f" {t.race_no:02}R] retry at [{to_date(t.next_try_at).strftime('%H:%M:%S')}]" )
                 #-------------
                 elif t.kind == "change":
                     if self._venue_finished(t.d, t.venue_id, now):
@@ -533,7 +558,7 @@ class SummarizeTodayInfo:
         task_name = f"【 before 】[{VENUES[t.venue_id-1]} {t.race_no:02}R] "
         self._log(f"{task_name} start")
 
-        rc, out, err = self._call_py( SP_BEFORE, [  "--date", t.d.strftime("%Y-%m-%d"),
+        rc, out, err = self._call_py( SP_BEFORE, [  "--date",  t.d,
                                                     "--venue", str(t.venue_id),
                                                      "--race", str(t.race_no),           ] )
 
@@ -553,7 +578,7 @@ class SummarizeTodayInfo:
         task_name = f"【 oriten  】[{VENUES[t.venue_id-1]} {t.race_no:02}R] "
         self._log(f"{task_name} start")
 
-        rc, out, err = self._call_py( SP_ORI, [  "--date", t.d.strftime("%Y-%m-%d"),
+        rc, out, err = self._call_py( SP_ORI, [  "--date", t.d,
                                                 "--venue", str(t.venue_id),
                                                  "--race", str(t.race_no),           ] )
 
@@ -578,7 +603,7 @@ class SummarizeTodayInfo:
         task_name = f"【 result  】[{VENUES[t.venue_id-1]} {t.race_no:02}R] "
         self._log(f"{task_name} start")
 
-        rc, out, err = self._call_py( SP_RESULT, [  "--date", t.d.strftime("%Y-%m-%d"),
+        rc, out, err = self._call_py( SP_RESULT, [  "--date", t.d,
                                                    "--venue", str(t.venue_id),
                                                     "--race", str(t.race_no),           ] )
 
@@ -594,10 +619,10 @@ class SummarizeTodayInfo:
     # ------------------------------------------------------
     def _exec_change(self, t:Task) -> bool:
 
-        task_name = f"【change 】[{VENUES[t.venue_id-1]}      ] "
+        task_name = f"【change 】[　 {VENUES[t.venue_id-1]} 　] "
         self._log(f"{task_name} start")
 
-        _args = ["A", "--date", t.d.strftime("%Y-%m-%d"), "--venue", str(t.venue_id)]
+        _args = ["A", "--date", t.d, "--venue", str(t.venue_id)]
 
         if not t.meta.get("first_done"):
             _args.append("--first")
@@ -636,9 +661,9 @@ class SummarizeTodayInfo:
     # ------------------------------------------------------
     def _exec_cancel(self, t:Task):
 
-        task_name = f"【 cancel 】[    {t.d.strftime('%m-%d')}   ] "
+        task_name = f"【 cancel 】[    {to_str(t.d, md=True)}   ] "
         self._log(f"{task_name} start")
-        rc, out, err = self._call_py( SP_INFO, ["B", "--date", t.d.strftime("%Y-%m-%d"),] )
+        rc, out, err = self._call_py( SP_INFO, ["B", "--date", t.d,] )
         if rc != 0:
             self._log(f"{task_name} DB update fail")
             self._log(f"{task_name} {(err.strip() or out.strip() or f'ExitCode={rc}')}")
@@ -671,7 +696,7 @@ class SummarizeTodayInfo:
         self._log(f"{task_name} called")
 
         try:
-            data = fetch_all_odds( t.d.strftime("%Y%m%d"), t.venue_id, t.race_no,
+            data = fetch_all_odds( to_date(t.d).strftime("%Y%m%d"), t.venue_id, t.race_no,
                                      pages=("3T","3F","2T_2F","KK","TT_FF")       )
         except Exception as e:
             self._log(f"{task_name} fetch_odds error: {e}")
@@ -699,34 +724,33 @@ class SummarizeTodayInfo:
         else: return False
 
     # -------------------- 反映確認 ------------------------
-    def _exists_before(self, d:date, venue_id:int, race_no:int) -> bool:
+    def _exists_before(self, d:str, venue_id:int, race_no:int) -> bool:
 
         if self._is_cancelled(d, venue_id, race_no):
             return True
 
-        with self._connect_ro() as conn:
-            row = conn.execute("""
-                SELECT SUM( CASE WHEN be.entry_id   IS     NULL THEN 1
-                                 WHEN be.is_absent   =        1 THEN 0
-                                 WHEN be.course     IS NOT NULL
-                                  AND be.exhibition IS NOT NULL
-                                  AND be.slit_ADJ   IS NOT NULL THEN 0
-                                 ELSE 1
-                             END                                        ) AS ng_count
-                  FROM Race_programs rp
-             LEFT JOIN Before_info   be ON be.entry_id = rp.entry_id
-                 WHERE     rp.date= ?
-                   AND rp.venue_id= ?
-                   AND  rp.race_no= ?
-                """,
-               (d.strftime("%Y-%m-%d"), venue_id, race_no)).fetchone()
+        row = dal.fetch_one("""
+            SELECT SUM( CASE WHEN be.entry_id   IS     NULL THEN 1
+                             WHEN be.is_absent   =        1 THEN 0
+                             WHEN be.course     IS NOT NULL
+                              AND be.exhibition IS NOT NULL
+                              AND be.slit_ADJ   IS NOT NULL THEN 0
+                             ELSE 1
+                         END                                        ) AS ng_count
+              FROM Race_programs rp
+         LEFT JOIN Before_info   be ON be.entry_id = rp.entry_id
+             WHERE     rp.date= ?
+               AND rp.venue_id= ?
+               AND  rp.race_no= ?
+            """,
+           (d, venue_id, race_no))
 
         ng = int((row[0] if row else 0) or 0)
 
         return (ng == 0)
 
     # ------------------------------------------------------
-    def _exists_result(self, d:date, venue_id:int, race_no:int) -> bool:
+    def _exists_result(self, d:str, venue_id:int, race_no:int) -> bool:
 
         if self._is_cancelled(d, venue_id, race_no):
             return True
@@ -734,68 +758,56 @@ class SummarizeTodayInfo:
         sql = """
             SELECT COUNT(*)
               FROM Race_entries
-             WHERE date=? AND venue_id=? AND race_no=?
+             WHERE date=     ?
+               AND venue_id= ?
+               AND race_no=  ?
                AND ( finish_rank IS NOT NULL OR
                       fault_code IN ('F', 'L', 'S', 'K') )
               """
-
-        with self._connect_ro() as conn:
-            cur = conn.cursor()
-            cur.execute(sql, (d.strftime("%Y-%m-%d"), venue_id, race_no))
-            row = cur.fetchone()
-
+        row = dal.fetch_one(sql, (d, venue_id, race_no))
+ 
         return 1 if row[0] == 6 else 0
 
     # ------------------------------------------------------
-    def _exists_odds(self, d:date, venue_id:int, race_no:int) -> dict:
+    def _exists_odds(self, d:str, venue_id:int, race_no:int) -> dict:
 
         if self._is_cancelled(d, venue_id, race_no):
             return True
 
-        cnt   = 0
-        with self._connect_ro() as conn:
-            cur = conn.cursor()
-            for bt in ("3T", "3F", "2T", "2F", "TT", "FF", "KK"):
-                sql = f"""
-                    SELECT COUNT(*)
-                      FROM Odds_{bt}
-                     WHERE date=? AND venue_id=? AND race_no=?
-                       """
+        id  = int(f"{to_date(d).strftime('%Y%m%d')}{venue_id:02d}{race_no:02d}")
+        cnt = 0
 
-                cur.execute(sql, (d.strftime("%Y-%m-%d"), venue_id, race_no))
-                cnt += cur.fetchone()[0]
+        for bt in ("3T", "3F", "2T", "2F", "TT", "FF", "KK"):
+            sql = f"""
+                SELECT EXISTS( SELECT COUNT(1)
+                                 FROM Odds_{bt}
+                                WHERE race_id=?
+                                LIMIT 1           )
+                   """
+            cnt += dal.fetch_one(sql, (id,))[0]
 
         if cnt == 7: return True
         else:        return False
 
     # ------------------------------------------------------
-    def _exists_oriten(self, d:date, venue_id:int, race_no:int) -> bool:
+    def _exists_oriten(self, d:str, venue_id:int, race_no:int) -> bool:
 
         if self._is_cancelled(d, venue_id, race_no):
             return True
 
-        with self._connect_ro() as conn:
-            row = conn.execute("""
-                SELECT SUM( CASE WHEN o.entry_id  IS NOT NULL THEN 0
-                                 WHEN be.is_absent     = 1    THEN 0
-                                 ELSE 1
-                             END                                     )
-                  FROM Race_programs rp
-             LEFT JOIN Oriten        o  ON o.entry_id  = rp.entry_id
-             LEFT JOIN Before_info   be ON be.entry_id = rp.entry_id
-                 WHERE rp.date= ? AND rp.venue_id= ? AND rp.race_no= ?
-                """,
-                (d.strftime("%Y-%m-%d"), venue_id, race_no)).fetchone()
+        row = dal.fetch_one("""
+            SELECT SUM( CASE WHEN o.entry_id  IS NOT NULL THEN 0
+                             WHEN be.is_absent     = 1    THEN 0
+                             ELSE 1
+                         END                                     )
+              FROM Race_programs rp
+         LEFT JOIN Oriten        o  ON o.entry_id  = rp.entry_id
+         LEFT JOIN Before_info   be ON be.entry_id = rp.entry_id
+             WHERE rp.date= ? AND rp.venue_id= ? AND rp.race_no= ?
+            """,
+            (d, venue_id, race_no))
 
         return int((row[0] if row else 0) or 0) == 0
-
-    # ユーティリティ ---------------------------------------
-    def _connect_ro(self) -> sqlite3.Connection:
-
-        conn = sqlite3.connect(self.db_path, check_same_thread=False)
-        conn.row_factory = sqlite3.Row
-
-        return conn
 
     # ------------------------------------------------------
     def _parse_deadline(self, s:Optional[str]) -> Optional[dt]:
@@ -809,9 +821,8 @@ class SummarizeTodayInfo:
             return None
 
     # ------------------------------------------------------
-    def _is_cancelled(self, d:date, venue_id:int, race_no:int) -> bool:
+    def _is_cancelled(self, d:str, venue_id:int, race_no:int) -> bool:
 
-        d_iso = d.strftime("%Y-%m-%d") if hasattr(d, "strftime") else str(d)
         sql = """
             SELECT 1
               FROM Races
@@ -819,13 +830,12 @@ class SummarizeTodayInfo:
                AND status='cancelled'
              LIMIT 1
         """
-        with self._connect_ro() as conn:
-            cur = conn.execute(sql, (d_iso, venue_id, race_no))
+        row = dal.fetch_one(sql, (d, venue_id, race_no))
 
-            return cur.fetchone() is not None
+        return  row is not None
 
     # ------------------------------------------------------
-    def _venue_finished(self, d:date, venue_id:int, now:dt) -> bool:
+    def _venue_finished(self, d:str, venue_id:int, now:dt) -> bool:
 
         sql = """
               SELECT MAX(deadline_vote)
@@ -834,15 +844,13 @@ class SummarizeTodayInfo:
                  AND venue_id= ?
               """
 
-        with self._connect_ro() as conn:
-            cur = conn.execute(sql, (d.strftime("%Y-%m-%d"), venue_id))
-            s   = cur.fetchone()[0]
+        s = dal.fetch_one(sql, (d, venue_id))[0]
         last = self._parse_deadline(s) if s else None
 
         return bool(last and now >= last)
 
     # ------------------------------------------------------
-    def _has_task(self, kind:str, d:date, vid:int, rno:int) -> bool:
+    def _has_task(self, kind:str, d:str, vid:int, rno:int) -> bool:
 
         with self._lock:
             for t in self.tasks:
@@ -917,10 +925,10 @@ def main():
         app = SummarizeTodayInfo(DB_PATH, monitor=True)
 
         if args.date:
-            d = dt.strptime(args.date, "%Y-%m-%d").date()
+            d = to_str(args.date)
             app._sim_date = d
         else:
-            d = dt.now(JST).date()
+            d = today_iso()
 
         print(f"[init] schedule date {d}")
 

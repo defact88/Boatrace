@@ -327,6 +327,22 @@ CREATE INDEX IF NOT EXISTS oriten_d_v_r
                         ON Oriten(date, venue_id, race_no);
 
 /*-------------------------------------------------------------------------------------*/
+CREATE TABLE Bet_record(
+
+  date      DATE    NOT NULL,
+  venue_id  INTEGER NOT NULL,
+  race_no   INTEGER NOT NULL,
+  race_id   INTEGER NOT NULL,
+  bet_no    INTEGER NOT NULL,
+  bet_id    INTEGER NOT NULL PRIMARY KEY,
+  bet_type  TEXT    NOT NULL,
+  combo     INTEGER NOT NULL,
+  bet       INTEGER NOT NULL,
+
+  CHECK(bet_type IN ('3T','3F','2T','2F','TT','FF','KK'))
+);
+
+/*-------------------------------------------------------------------------------------*/
 CREATE TABLE IF NOT EXISTS Motor_Achievements(
 
   motor_id INTEGER PRIMARY KEY,

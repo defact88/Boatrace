@@ -50,14 +50,14 @@ def build_main_placeholder(self, parent:tk.Frame):
         row  = (ln -1)
         Lane = cFr(parent, W=1200, H=167) ;Lane._grid(R=row, C=0)
 
-        Lane.Cconf(0, W=0, minsize= 413)
-        Lane.Cconf(1, W=1, minsize= 358)
-        Lane.Cconf(2, W=0, minsize= 433)
-        Lane.Rconf(0, W=1)
+        Lane.Cconf(0, Min= 411)
+        Lane.Cconf(1, Min= 356)
+        Lane.Cconf(2, Min= 433)
+        Lane.Rconf(0, Min= 167)
+
+        fr_left = cFr(Lane, W=409, H=167, Bd=(1,SD)) ;fr_left._grid(R=0, C=0) ;fr_left.Pgate()
 
         # left: 選手基本データ =========
-        fr_left = cFr(Lane,   W=409, H=167, Bd=(1,SD)) ;fr_left.place(x=0, y=0)
-
         fr_A   = cFr(fr_left, W= 22, H=165, Bd=(1,GR)) ;fr_A._grid(  R=0, C=0)
         fr_B   = cFr(fr_left, W=112, H=165, Bd=(1,GR)) ;fr_B._grid(  R=0, C=1)
         fr_C   = cFr(fr_left, W=182, H=165, Bd=(1,GR)) ;fr_C._grid(  R=0, C=2)
@@ -92,20 +92,20 @@ def build_main_placeholder(self, parent:tk.Frame):
         fr_E4.Rconf(0, W=1) ;fr_E4.Cconf(0, W=1)
         fr_E5.Rconf(0, W=1) ;fr_E5.Cconf(0, W=1)
 
-        lb_frno  = cLbl(fr_A,  Anc=CT, font=(GUI,13,  )            )
-        lb_photo = cLbl(fr_B,                                        Csr="hand2")
-        lb_name  = cLbl(fr_C2, Anc=CT, font=(GUI,13,BD), bg="white")
-        lb_rate1 = cLbl(fr_D1, Anc=CT, font=(MUI, 8,BD))
-        lb_rate2 = cLbl(fr_D2, Anc=CT, font=(MUI, 8,BD))
-        lb_rate3 = cLbl(fr_D3, Anc=CT, font=(MUI, 8,BD))
-        lb_late  = cLbl(fr_D4, Anc=CT, font=(GUI, 7   ), bg="white")
-        lb_flyg  = cLbl(fr_D4, Anc="w",font=(MUI, 7,  ), bg="white")
-        lb_stav  = cLbl(fr_D5, Anc=CT, font=(MUI, 8,BD), bg="white")
-        lb_mo_r1 = cLbl(fr_E1, Anc=CT, font=(MUI, 8))
-        lb_mo_r2 = cLbl(fr_E2, Anc=CT, font=(MUI, 8))
-        lb_mo_r3 = cLbl(fr_E3, Anc=CT, font=(MUI, 8))
-        lb_mo_av = cLbl(fr_E4, Anc=CT, font=(MUI, 8,BD), bg="white", Csr="hand2")
-        lb_bo_av = cLbl(fr_E5, Anc=CT, font=(MUI, 8   ), bg="white")
+        lb_frno  = cLbl(fr_A, font=(GUI,13))
+        lb_photo = cLbl(fr_B,                                     Csr="hand2")
+        lb_name  = cLbl(fr_C2, font=(GUI,13,BD),       bg="white")
+        lb_rate1 = cLbl(fr_D1, font=(MUI, 8,BD))
+        lb_rate2 = cLbl(fr_D2, font=(MUI, 8,BD))
+        lb_rate3 = cLbl(fr_D3, font=(MUI, 8,BD))
+        lb_late  = cLbl(fr_D4, font=(GUI, 7),          bg="white")
+        lb_flyg  = cLbl(fr_D4, font=(MUI, 7), Anc="w", bg="white")
+        lb_stav  = cLbl(fr_D5, font=(MUI, 8,BD),       bg="white")
+        lb_mo_r1 = cLbl(fr_E1, font=(MUI, 8,BD))
+        lb_mo_r2 = cLbl(fr_E2, font=(MUI, 8,BD))
+        lb_mo_r3 = cLbl(fr_E3, font=(MUI, 8,BD))
+        lb_mo_av = cLbl(fr_E4, font=(MUI, 8,BD),       bg="white", Csr="hand2")
+        lb_bo_av = cLbl(fr_E5, font=(MUI, 8),          bg="white")
 
         cv1 = cCvs(fr_C1, W=182, H=32, **HDR_B,    HLth=0) ;cv1.place(x=0, y= 0)
         cv2 = cCvs(fr_C2, W=182, H=30, bg="white", HLth=0) ;cv2.place(x=0, y= 0)
@@ -127,8 +127,9 @@ def build_main_placeholder(self, parent:tk.Frame):
         lb_bo_av._grid()
 
         # center: center_widgets =======
-        fr_center = cFr(Lane, W=358, H=167, Bd=(1,SD))
-        fr_center.place(x=408, y=0) ;fr_center.grid_propagate(False)
+
+        fr_center = cFr(Lane, W=362, H=169, Bd=(1,SD))
+        fr_center.place(x=407, y=-2) ;fr_center.Pgate()
 
         self.widgets_main[ln] = { "Lane":Lane, "absent_fr":fr_C2,
            "frno":lb_frno,    "name":lb_name,  "photo":lb_photo,  "stav":lb_stav,
@@ -138,44 +139,46 @@ def build_main_placeholder(self, parent:tk.Frame):
             "cv1":cv1,         "cv2":cv2,        "cv3":cv3,     "fr_Ctr":fr_center, }
 
         # right: 節間成績/2走ｲﾝﾃﾞｯｸｽ ===
+
         R_hdr:list[tk.Label]       = []
         R_bdy:list[list[tk.Label]] = []
         R_idx:list[tk.Label]       = []
 
-        fr_right = cFr(Lane, W=435, H=167, Bd=(1,SD))
-        fr_right.place(x=764, y=0)
+        fr_right = cFr(Lane, W=433, H=165, Bd=(1,SD))
+        fr_right._grid(R=0, C=2) ;fr_right.Pgate()
 
-        fr_right.Rconf(0, Min=29)
-        fr_right.Rconf(1, Min=29)
-        fr_right.Rconf(2, Min=33)
-        fr_right.Rconf(3, Min=37)
-        fr_right.Rconf(4, Min=37)
+        fr_right.Rconf(0, Min=25)
+        fr_right.Rconf(1, Min=25)
+        fr_right.Rconf(2, Min=28)
+        fr_right.Rconf(3, Min=29)
+        fr_right.Rconf(4, Min=29)
+        fr_right.Rconf(5, Min=27)
+
         for c in range(14): fr_right.Cconf(c, Min=29)
         fr_right.Cconf(14, Min=27)
 
         for i in range(7):
-            hedr = cLbl(fr_right, text="", font=(GUI,8,BD), bg=BLANK_COL, Bd=(1,RD))
-            hedr._grid(R=0, C=i*2, Cspan=2, Stk=ALL)
+            hedr = cLbl(fr_right, font=(GUI,8,BD), bg=BLANK_COL, Bd=(1,RD))
+            hedr._grid(R=0, C=i*2, Cspan=2)
             R_hdr.append(hedr)
 
         for col in range(14):
             cells = []
-            for row in range(1, 5):
-                pad = dict(px=(1,1), py=(3,3)) if row == 2 else dict(px=(0,0), py=(0,0))
-                cell = cLbl(fr_right, text="", bg=MAIN_BG, Bd=(1,GR), Anc=CT)
-                cell._grid(R=row, C=col, Stk=ALL)
+            for row in range(1,6):
+                cell = cLbl(fr_right, bg=MAIN_BG, Bd=(1,GR))
+                cell._grid(R=row, C=col)
                 cells.append(cell)
             R_bdy.append(cells)
 
-        fr_idx = cFr(fr_right, W=27, H=93, Bd=(1,RD), **HDR_B, py=30)
-        fr_idx._grid(R=0, C=14, Rspan=5, Stk=ALL) ;fr_idx.Pgate()
+        fr_idx = cFr(fr_right, W=25, H=93, Bd=(1,RD), **HDR_B, py=24)
+        fr_idx._grid(R=0, C=14, Rspan=6) ;fr_idx.Pgate()
+        fr_idx.Cconf(0, Min=27)
 
         for r in range(3):
             fr_idx.Rconf(r, Min=31)
             inr = cLbl(fr_idx, text="", **HDR_7, py=1)
-            inr._grid(R=r, C=0, Stk=ALL, px=(3,0), py=4)
+            inr._grid(R=r, C=0, px=2, py=4)
             R_idx.append(inr)
-        fr_idx.Cconf(0, Min=24)
 
         self.widgets_idx[ln] = {"R_hdr":R_hdr, "R_bdy":R_bdy, "R_idx":R_idx}
 
@@ -191,8 +194,8 @@ def build_sub_placeholder(self, parent:tk.Frame): #  1188  318
 
     fr_Hedr  = cFr(parent, W=1200, H= 50)
     fr_body  = cFr(parent, W=1200, H=266)
-    fr_Hedr._grid(R=0, C=0, pady=(0,2))
-    fr_body._grid(R=2, C=0            )
+    fr_Hedr._grid(R=0, C=0, py=(0,2))
+    fr_body._grid(R=2, C=0          )
 
     # Frame header================================
     fr_hdrL = cFr(fr_Hedr, W=913, H= 50, Bd=(1,SD))
@@ -237,58 +240,58 @@ def build_sub_placeholder(self, parent:tk.Frame): #  1188  318
 
     lb_venue = cTxt(fr_venu, font=(MUI,9,BD),W=2, fg="yellow", **HDR_B, Bd=(2,RA), Csr="hand2", py=2)
     lb_venue.bind("<Button-1>",lambda e:self.app.open_v_analys(self.venue_id))
-    lb_venue._grid(R=0, C=0, Stk=ALL)
+    lb_venue._grid(R=0, C=0)
 
-    cLbl(fr_updt, text="モーター更新後", **HDR_7)._grid(R=0, C=0, Stk=ALL, px=(0,0), py=(2,0))
-    cLbl(fr_updt, text=" ボート 更新後", **HDR_7)._grid(R=1, C=0, Stk=ALL, px=(3,0), py=(0,3))
-    lb_upd_m = cLbl(fr_updt, **HDR_8)   ;lb_upd_m._grid(R=0, C=1, Stk=ALL, px=(0,5), py=(2,0))
-    lb_upd_b = cLbl(fr_updt, **HDR_8)   ;lb_upd_b._grid(R=1, C=1, Stk=ALL, px=(0,5), py=(0,2))
-    cLbl(fr_clok, text="締 切",          **HDR_7)._grid(R=0, C=0, Stk=ALL, px=(4,0), py=(2,2))
-    cLbl(fr_clok, text="現 在",          **HDR_7)._grid(R=1, C=0, Stk=ALL, px=(4,0), py=(0,4))
-    lb_deadl = cLbl(fr_clok, **HDR_8)   ;lb_deadl._grid(R=0, C=1, Stk=ALL, px=(3,0), py=(2,0))
-    lb_now   = cLbl(fr_clok, **HDR_8)   ;lb_now._grid(  R=1, C=1, Stk=ALL, px=(3,0), py=(0,2))
+    cLbl(fr_updt, text="モーター更新後", **HDR_7)._grid(R=0, C=0, px=(0,0), py=(2,0))
+    cLbl(fr_updt, text=" ボート 更新後", **HDR_7)._grid(R=1, C=0, px=(3,0), py=(0,3))
+    lb_upd_m = cLbl(fr_updt, **HDR_8)   ;lb_upd_m._grid(R=0, C=1, px=(0,5), py=(2,0))
+    lb_upd_b = cLbl(fr_updt, **HDR_8)   ;lb_upd_b._grid(R=1, C=1, px=(0,5), py=(0,2))
+    cLbl(fr_clok, text="締 切",          **HDR_7)._grid(R=0, C=0, px=(4,0), py=(2,2))
+    cLbl(fr_clok, text="現 在",          **HDR_7)._grid(R=1, C=0, px=(4,0), py=(0,4))
+    lb_deadl = cLbl(fr_clok, **HDR_8)   ;lb_deadl._grid(R=0, C=1, px=(3,0), py=(2,0))
+    lb_now   = cLbl(fr_clok, **HDR_8)   ;lb_now._grid(  R=1, C=1, px=(3,0), py=(0,2))
 
-    lb_last  = cLbl(fr_last, Anc=CT, bg="#142e43", fg=WHITE, Bd=(2,SK))
-    lb_last._grid( R=0, C=0, Stk=ALL, px=5, py=8)
+    lb_last  = cLbl(fr_last, bg="#142e43", fg=WHITE, Bd=(2,SK))
+    lb_last._grid(R=0, C=0, px=5, py=8)
 
-    lb_stab = cLbl(fr_info, font=(MUI,8), Bd=(2,SK)) ;lb_stab._grid(R=0, C=0, Stk=ALL, py=1)
-    lb_shlp = cLbl(fr_info, font=(MUI,8), Bd=(2,SK)) ;lb_shlp._grid(R=0, C=1, Stk=ALL, px=2, py=1)
+    lb_stab = cLbl(fr_info, font=(MUI,8), Bd=(2,SK)) ;lb_stab._grid(R=0, C=0, py=1)
+    lb_shlp = cLbl(fr_info, font=(MUI,8), Bd=(2,SK)) ;lb_shlp._grid(R=0, C=1, px=2, py=1)
 
     self.bt_befr = cBtn(fr_btnf, W=5, text=f"展 示", font=(MUI,8,BD), Csr="hand2")
     self.bt_rslt = cBtn(fr_btnf, W=5, text=f"結 果", font=(MUI,8,BD), Csr="hand2") 
     self.bt_befr._config(Com=lambda:_toggle_btn(self, "figB_result", False))
     self.bt_rslt._config(Com=lambda:_toggle_btn(self, "figB_result", True ))
-    self.bt_befr._grid(R=0, C=0, Stk=ALL, px=(1,5), py=(1,1))
-    self.bt_rslt._grid(R=1, C=0, Stk=ALL, px=(1,5), py=(1,1))
-    lb_wspd = cLbl(fr_para, font=(MUI,8,BD), **HDR_BF) ;lb_wspd._grid(R=0, C=0, Stk=ALL)
-    lb_wave = cLbl(fr_para, font=(MUI,8,BD), **HDR_BF) ;lb_wave._grid(R=1, C=0, Stk=ALL, py=(0,3))
+    self.bt_befr._grid(R=0, C=0, px=(1,5), py=(1,1))
+    self.bt_rslt._grid(R=1, C=0, px=(1,5), py=(1,1))
+    lb_wspd = cLbl(fr_para, font=(MUI,8,BD), **HDR_BF) ;lb_wspd._grid(R=0, C=0)
+    lb_wave = cLbl(fr_para, font=(MUI,8,BD), **HDR_BF) ;lb_wave._grid(R=1, C=0, py=(0,3))
 
-    self.bt_rst = cBtn(fr_pnlB, W= 7, font=(MUI,8,BD), Csr="hand2", text="Reset", Bd=(1,RA), bg="#bbe0fc")
-    self.bt_fly = cBtn(fr_pnlB, W= 6, font=(MUI,8,BD), Csr="hand2", text="Flying")
-    self.bt_nfl = cBtn(fr_pnlB, W= 7, font=(MUI,8,BD), Csr="hand2", text="！Flying")
-    self.bt_exE = cBtn(fr_pnlB, W= 9, font=(GUI,8,BD), Csr="hand2", text="！江戸川", py=3)
-    self.bt_grd = cBtn(fr_pnlB, W= 8, font=(MUI,8,BD), Csr="hand2", text="一般 除外")
-    self.bt_mrk = cBtn(fr_pnlB, W= 7, font=(MUI,8,BD), Csr="hand2", text=" マーク ")
-    self.bt_ort = cBtn(fr_pnlB, W= 9, font=(GUI,8,BD), Csr="hand2", text="オ リ 展")
-    self.bt_prt = cBtn(fr_pnlB, W= 9, font=(GUI,8,BD), Csr="hand2", text="交換 部品")
+    self.bt_rst = cBtn(fr_pnlB, W= 7, font=(MUI,8,BD), text="Reset", Bd=(1,RA), bg="#bbe0fc")
+    self.bt_exE = cBtn(fr_pnlB, W= 8, font=(GUI,8,BD), text="！江戸川", py=3)
+    self.bt_fly = cBtn(fr_pnlB, W= 7, font=(MUI,8,BD), text="Flying")
+    self.bt_nfl = cBtn(fr_pnlB, W= 7, font=(MUI,8,BD), text="！Flying")
+    self.bt_grd = cBtn(fr_pnlB, W= 8, font=(MUI,8,BD), text="一般 除外")
+    self.bt_mrk = cBtn(fr_pnlB, W= 7, font=(MUI,8,BD), text=" マーク ")
+    self.bt_ort = cBtn(fr_pnlB, W= 9, font=(GUI,8,BD), text="オ リ 展")
+    self.bt_prt = cBtn(fr_pnlB, W= 9, font=(GUI,8,BD), text="交換 部品")
 
-    self.bt_rst.config(command=reset_figure)
-    self.bt_fly.config(command=lambda:_switch_btn(self, self.bt_fly, "flying"))
-    self.bt_nfl.config(command=lambda:_switch_btn(self, self.bt_nfl, "not_flying"))
-    self.bt_exE.config(command=lambda:_switch_btn(self, self.bt_exE, "exclude_edo"))
-    self.bt_grd.config(command=lambda:_switch_btn(self, self.bt_grd, "limited_grade"))
-    self.bt_mrk.config(command=lambda:_switch_btn(self, self.bt_mrk, "on_mark"))
-    self.bt_ort.config(command=lambda:_toggle_btn(self, "disp_oriten", True )) 
-    self.bt_prt.config(command=lambda:_toggle_btn(self, "disp_oriten", False))
+    self.bt_rst._config(Csr="hand2", Com=reset_figure)
+    self.bt_exE._config(Csr="hand2", Com=lambda:_switch_btn(self, self.bt_exE, "exclude_edo"))
+    self.bt_fly._config(Csr="hand2", Com=lambda:_switch_btn(self, self.bt_fly, "flying"))
+    self.bt_nfl._config(Csr="hand2", Com=lambda:_switch_btn(self, self.bt_nfl, "not_flying"))
+    self.bt_grd._config(Csr="hand2", Com=lambda:_switch_btn(self, self.bt_grd, "limited_grade"))
+    self.bt_mrk._config(Csr="hand2", Com=lambda:_switch_btn(self, self.bt_mrk, "on_mark"))
+    self.bt_ort._config(Csr="hand2", Com=lambda:_toggle_btn(self, "disp_oriten", True )) 
+    self.bt_prt._config(Csr="hand2", Com=lambda:_toggle_btn(self, "disp_oriten", False))
 
-    self.bt_rst._grid(R=0, C=0, Stk=ALL, py=(0,2))
-    self.bt_fly._grid(R=0, C=1, Stk=ALL, py=(0,2), px=(5,0))
-    self.bt_nfl._grid(R=0, C=2, Stk=ALL, py=(0,2))
-    self.bt_exE._grid(R=0, C=3, Stk=ALL, py=(0,2))
-    self.bt_grd._grid(R=0, C=4, Stk=ALL, py=(0,2))
-    self.bt_mrk._grid(R=0, C=5, Stk=ALL, py=(0,2), px=(0,10))
-    self.bt_ort._grid(R=0, C=6, Stk=ALL, py=(0,2))
-    self.bt_prt._grid(R=0, C=7, Stk=ALL, py=(0,2))
+    self.bt_rst._grid(R=0, C=0, py=(0,2))
+    self.bt_exE._grid(R=0, C=1, py=(0,2), px=(5,0))
+    self.bt_fly._grid(R=0, C=2, py=(0,2))
+    self.bt_nfl._grid(R=0, C=3, py=(0,2))
+    self.bt_grd._grid(R=0, C=4, py=(0,2))
+    self.bt_mrk._grid(R=0, C=5, py=(0,2), px=(0,10))
+    self.bt_ort._grid(R=0, C=6, py=(0,2))
+    self.bt_prt._grid(R=0, C=7, py=(0,2))
 
     _config_btn(self, self.flying,        self.bt_fly, None, (1,GR), HL_GRN)
     _config_btn(self, self.not_flying,    self.bt_nfl, None, (1,GR), HL_GRN)
@@ -330,29 +333,29 @@ def build_sub_placeholder(self, parent:tk.Frame): #  1188  318
         fr_repr.Rconf(2, W=1)
 
         # Label body=====
-        lb_frno = cLbl(fr_lanA, Anc=CT,  font=(MUI, 9   ), Csr="hand2",          Bd=(1,RD))
-        lb_name = cLbl(fr_lanB, Anc=CT,  font=(GUI,11,BD), bg="white",           Bd=(1,RD))
-        lb_flyg = cLbl(fr_lanC, Anc=CT,  font=(MUI, 9,BD), bg="white", fg="red", Bd=(1,RD))
-        lb_tilt = cLbl(fr_lanD, Anc=CT,  font=(MUI, 7,BD), **HDR_BF,             Bd=(1,RD))
-        lb_exhi = cLbl(fr_exhi, Anc=CT,  font=(MUI, 8,BD), bg=WATER_COL                   )
-        lb_cnt  = cLbl(fr_lanF, Anc="w", font=(MUI, 7,BD), **HDR_BF,             Bd=(1,RD))
+        lb_frno = cLbl(fr_lanA, font=(MUI, 9   ), Csr="hand2",          Bd=(1,RD))
+        lb_name = cLbl(fr_lanB, font=(GUI,11,BD), bg="white",           Bd=(1,RD))
+        lb_flyg = cLbl(fr_lanC, font=(MUI, 9,BD), bg="white", fg="red", Bd=(1,RD))
+        lb_tilt = cLbl(fr_lanD, font=(MUI, 7,BD), **HDR_BF,             Bd=(1,RD))
+        lb_exhi = cLbl(fr_exhi, font=(MUI, 8,BD), bg=WATER_COL                   )
+        lb_cnt  = cLbl(fr_lanF, Anc="w",font=(MUI, 7,BD), **HDR_BF,     Bd=(1,RD))
         canvas  = cCvs(fr_repr, W=143, H=44, bg="white", HLth=0)
 
-        lb_frno._grid(Stk=ALL)
-        lb_name._grid(Stk=ALL)
-        lb_flyg._grid(Stk=ALL)
-        lb_tilt._grid(Stk=ALL)
-        lb_exhi._grid(Stk=ALL)
-        lb_cnt._grid( Stk=ALL)
-        canvas._grid( Stk=ALL)
+        lb_frno._grid()
+        lb_name._grid()
+        lb_flyg._grid()
+        lb_tilt._grid()
+        lb_exhi._grid()
+        lb_cnt._grid()
+        canvas._grid()
 
-        bt_sbj = cBtn( fr_botn, font=(MUI,8,BD), Rel=RA, bg="#4870b0", Csr="hand2",
+        bt_sbj = cBtn( fr_botn, font=(MUI,8,BD), bg="#4870b0", Csr="hand2", Rel=RA,
                                       Com=lambda l=ln:_on_graph_btn(self,fr_grph,l) )
-        bt_sbj.place(x=4, y=(ln -1) *44 +5, width=13, height=32)
+        bt_sbj.place(x=4, y=(ln-1)*44 +5, width=13, height=32)
         # ----------------
         def _press(ev, ln=ln):
-            w              = self.widgets_sub[ln]["frno"]
-            self._drag_frn = w.cget("text")
+            w             = self.widgets_sub[ln]["frno"]
+            self.drag_frn = w.cget("text")
         # ----------------
         def _release(ev, ln=ln):
             x, y = ev.x_root, ev.y_root
@@ -366,23 +369,22 @@ def build_sub_placeholder(self, parent:tk.Frame): #  1188  318
                     if wx <= x <= wx+ww and wy <= y <= wy+wh:
                         drop_lane = ln
                         break
-
-            frno = int(self._drag_frn)
+            frno = int(self.drag_frn)
             self._frame_at_lane(drop_lane, frno)
-            self._drag_frn = None
+            self.drag_frn = None
         # ----------------
         lb_frno.bind("<ButtonPress-1>",   _press  )
         lb_frno.bind("<ButtonRelease-1>", _release)
 
-        self.widgets_sub[ln] ={ "frno":lb_frno,  "name":lb_name, "flyg":lb_flyg,
-                                 "tilt":lb_tilt,  "exhi":lb_exhi,  "cnt" :lb_cnt,
-                                 "cnvs":canvas, "bt_sbj":bt_sbj,                  }
+        self.widgets_sub[ln] = { "frno":lb_frno,   "name":lb_name, "flyg":lb_flyg,
+                                  "tilt":lb_tilt,  "exhi":lb_exhi, "cnt" :lb_cnt,
+                                  "cnvs":canvas, "bt_sbj":bt_sbj,                  }
 
-    self.widgets_sub[0]  ={ "Graph":fr_grph,   "Fig_A":fr_figA,   "Fig_B":fr_figB,
-                              "wthr":fr_wthr,    "wdir":fr_wdir,    "wspd":lb_wspd,
-                              "wave":lb_wave,    "stab":lb_stab,    "shlp":lb_shlp,
-                             "venue":lb_venue,  "upd_m":lb_upd_m,  "upd_b":lb_upd_b,
-                             "deadl":lb_deadl,    "now":lb_now,     "last":lb_last,  }
+    self.widgets_sub[0] = { "Graph":fr_grph,  "Fig_A":fr_figA,   "Fig_B":fr_figB,
+                              "wthr":fr_wthr,   "wdir":fr_wdir,   "wspd":lb_wspd,
+                              "wave":lb_wave,   "stab":lb_stab,   "shlp":lb_shlp,
+                             "venue":lb_venue, "upd_m":lb_upd_m, "upd_b":lb_upd_b,
+                             "deadl":lb_deadl,   "now":lb_now,    "last":lb_last,  }
 
 # ----------------------------------------------------------------
 def _on_graph_btn(self, frame, s_lane):

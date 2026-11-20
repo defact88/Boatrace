@@ -160,7 +160,7 @@ def bring_from_archive(d:dt):
 
     try:
         shutil.move(str(src), str(dest))
-        print(f" Archive -> INBOX: {name}")
+        print(f"use Archived : {name}")
         return dest
     except Exception as e:
         print(f"[警告] Archive -> INBOX 失敗: {name} ({e})")

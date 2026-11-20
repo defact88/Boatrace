@@ -28,10 +28,6 @@ class cFr(tk.Frame):
         super().__init__(master, **kwargs)
 
     # ------------------------
-    def Pgate(self):
-
-        self.grid_propagate(False)
-    # ------------------------
     def Cconf(self, col, W=None, Min=None, **kwargs):
 
         if W   is not None: kwargs['weight']  = W
@@ -62,6 +58,11 @@ class cFr(tk.Frame):
         kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
 
         self.grid(**kwargs)
+        self.grid_propagate(False)
+
+    # ------------------------
+    def Pgate(self):
+
         self.grid_propagate(False)
 
     # ------------------------
@@ -122,11 +123,6 @@ class cTxt(tk.Text):
             self.insert(tk.END, Txt, tag)
 
     # ------------------------
-    def Pgate(self):
-
-        self.grid_propagate(False)
-
-    # ------------------------
     def Cconf(self, col, W=None, Min=None, **kwargs):
 
         if W   is not None: kwargs['weight']  = W
@@ -153,7 +149,14 @@ class cTxt(tk.Text):
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
 
+        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
+
         self.grid(**kwargs)
+
+    # ------------------------
+    def Pgate(self):
+
+        self.grid_propagate(False)
 
     # ------------------------
     def _pack(self, Anc=None, Exp=None, px=None, py=None, **kwargs):
@@ -223,11 +226,6 @@ class cLbl(tk.Label):
         super().__init__(master, **kwargs)
 
     # ------------------------
-    def Pgate(self):
-
-        self.grid_propagate(False)
-
-    # ------------------------
     def Cconf(self, col, W=None, Min=None, **kwargs):
 
         if W   is not None: kwargs['weight']  = W
@@ -257,7 +255,6 @@ class cLbl(tk.Label):
         kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
 
         self.grid(**kwargs)
-        self.grid_propagate(False)
 
     # ------------------------
     def _pack(self, Anc=None, Exp=None, px=None, py=None, **kwargs):
@@ -327,7 +324,6 @@ class cBtn(tk.Button):
         kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
 
         self.grid(**kwargs)
-        self.grid_propagate(False)
 
     # ------------------------
     def _pack(self, Anc=None, Exp=None, px=None, py=None, **kwargs):
@@ -407,7 +403,6 @@ class cCvs(tk.Canvas):
         if py    is not None: kwargs['pady']       = py
 
         self.grid(**kwargs)
-        self.grid_propagate(False)
 
     # ------------------------
     def _pack(self, Anc=None, Exp=None, px=None, py=None, **kwargs):
@@ -419,6 +414,7 @@ class cCvs(tk.Canvas):
 
         self.pack(**kwargs)
 
+    # ------------------------
     def _config(self, W=None, H=None, Bd=None, Rel=None, Csr=None, HLbg=None, HLth=None,
                       Scrgn=None, YscrCom=None, **kwargs ):
 
@@ -492,7 +488,6 @@ class cSrb(tk.Scrollbar):
         if py    is not None: kwargs['pady']       = py
 
         self.grid(**kwargs)
-        self.grid_propagate(False)
 
     # ------------------------
     def _pack(self, Anc=None, Exp=None, px=None, py=None, **kwargs):
@@ -514,10 +509,11 @@ class cSpbx(tk.Spinbox):
         if To   is not None: kwargs['to']           = To
         if Inc  is not None: kwargs['increment']    = Inc
         if Val  is not None: kwargs['values']       = Val
-        if Jst  is not None: kwargs['justify']      = Jst
         if Bd   is not None: kwargs['bd']           = Bd[0] ;kwargs['relief'] = Bd[1]
         if Rel  is not None: kwargs['relief']       = Rel
         if Txtv is not None: kwargs['textvariable'] = Txtv
+
+        kwargs['justify'] = Jst if Jst else "right"
 
         super().__init__(master, **kwargs)
 

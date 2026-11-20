@@ -63,11 +63,11 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
         own_rows = rows1[frno  ]["own"] if rows1[frno].get("own", None) else rows1
         oth_rows = rows1[s_frno]["oth"] if s_lane else None
 
-        if own_rows[frno].get("absn", None): continue
+        if frno in self.is_absent: continue
 
         if on_mark:
-            cy  = sL +6
-            gap = 1
+            cy  = sL +3
+            gap = 2
 
             for oth_lane in range(1,7):
                 oth_frno = order[oth_lane -1]
@@ -90,12 +90,16 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
                     e_y  = s_y +8
                     cy  += 8 +gap
                 else:
-                    rate1 = oth_rows[oth_lane][lane][1]
-                    rate2 = oth_rows[oth_lane][lane][2]
-                    rate3 = oth_rows[oth_lane][lane][3]
+                    rate1 = nz(oth_rows[oth_lane][lane][1])
+                    rate2 = nz(oth_rows[oth_lane][lane][2])
+                    rate3 = nz(oth_rows[oth_lane][lane][3])
 
                     c1, c2, c3 = colorA, colorB, colorC
-                    edge = EDGE2
+                    total      = rate1 + rate2 + rate3
+                    o_a_total  = rows2[lane]["rate"][1] +rows2[lane]["rate"][2] +rows2[lane]["rate"][3]
+                    edge       = "red" if  total*1.7 < o_a_total     else ("blue"
+                                       if  total   > o_a_total*1.3 else EDGE2   )
+
                     s_y  = cy
                     e_y  = s_y +4
                     cy  += 4 + gap
@@ -114,6 +118,8 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
         else:
             s1 = sL +15 ;e1 = s1 +10       # ｸﾞﾗﾌ1 始端/終端(Y)
             s2 = e1 +2  ;e2 = s2 +5        # ｸﾞﾗﾌ2 始端/終端(Y)
+            edge = EDGE1
+            wid  = 1
 
             if s_lane in [0, lane]:
                 rate1  = nz(own_rows[lane]["rate"][1])
@@ -124,15 +130,22 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
                 rate2 = nz(oth_rows[s_lane][lane][2])
                 rate3 = nz(oth_rows[s_lane][lane][3])
 
+                if s_lane != 0:
+                    total     = rate1 + rate2 + rate3
+                    o_a_total = rows2[lane]["rate"][1] + rows2[lane]["rate"][2] + rows2[lane]["rate"][3]
+                    edge = "red" if  total < o_a_total*0.6 else ("blue"
+                                  if  total > o_a_total*1.3 else EDGE1   )
+                    wid  = 2 if edge == "blue" else 1
+
             seg1 =       int(W * rate1)
             seg2 = seg1 +int(W * rate2)
             seg3 = seg2 +int(W * rate3)
 
-            cv.create_rectangle(       0, s1, seg1, e1, fill=color3, outline=EDGE1, width=1)
+            cv.create_rectangle(       0, s1, seg1, e1, fill=color3, outline=edge, width=wid)
             if seg2 != seg1:
-                cv.create_rectangle(seg1, s1, seg2, e1, fill=color2, outline=EDGE1, width=1)
+                cv.create_rectangle(seg1, s1, seg2, e1, fill=color2, outline=edge, width=wid)
             if seg3 != seg2:
-                cv.create_rectangle(seg2, s1, seg3, e1, fill=color1, outline=EDGE1, width=1)
+                cv.create_rectangle(seg2, s1, seg3, e1, fill=color1, outline=edge, width=wid)
             if rows2:
                 rateA = nz(rows2[lane]["rate"][1]) ;segA =        int(W * rateA)
                 rateB = nz(rows2[lane]["rate"][2]) ;segB = segA + int(W * rateB)
@@ -263,7 +276,7 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
             
             frno = frame_order[lane-1]
             if rowA and frno in rowA:
-                rowA[frno]["st"] = str(round(new_st, 2))
+                rowA[frno] = str(round(new_st, 2))
                 
             cv._drag_data = {"item": None, "x": 0, "lane": None}
     #---------------
@@ -273,7 +286,7 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
             frno = frame_order[lane-1]
 
             if rowA and frno in rowA:
-                rowA[frno]["st"] = init["st"]
+                rowA[frno] = init["st"]
 
             boat_item = cv.find_withtag(f"boat_{lane}")
             if boat_item:
@@ -300,12 +313,13 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
     for lane in range(1, 7):
 
         frno = frame_order[lane-1]
-        v    = rowA[frno]["st"] if rowA else rowB[frno]["st"]
+        v    = rowA[frno] if rowA else rowB[frno]["st"]
 
         if v == None: continue
+        if frno in self.is_absent: continue
 
         st       = float(v) if v != "" else 0.47
-        right_x  = zero_x - (st * px_per_sec) +5
+        right_x  = zero_x -(st * px_per_sec) +5
         boat_img = load_scaled_boat(frno, target_w)
         cy       = (lane - 1) * row_h + row_h // 2 +3
 

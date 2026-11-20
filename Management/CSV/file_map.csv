@@ -13,6 +13,7 @@ UI,Helpers,build_rows,                  C:\boatrace\UI\Helpers\build_rows.py,1
 UI,Helpers,build_series_idx,            C:\boatrace\UI\Helpers\build_series_idx.py,1
 UI,Helpers,player_picker,               C:\boatrace\UI\Helpers\player_picker.py,0
 UI,Helpers,Custum_func,                 C:\boatrace\UI\Helpers\Custum_func.py,1
+UI,Helpers,Custum_object,               C:\boatrace\UI\Helpers\Custum_object.py,0
 UI,Helpers,queries,                     C:\boatrace\UI\Helpers\queries.py,1
 UI,Helpers,ev_scanner.py,               C:\boatrace\UI\Helpers\ev_scanner.py,0
 UI,Helpers,brouse_play.py,              C:\boatrace\UI\Helpers\brouse_play.py,0
@@ -33,6 +34,7 @@ UI,Screens,DBopsScreen,                 C:\boatrace\UI\Screens\db_ops.py,0
 UI,Screens,DBSchemScreen,               C:\boatrace\UI\Screens\db_schem.py,0
 UI,Screens,DBQueryScreen,               C:\boatrace\UI\Screens\DB_query.py,0
 UI,Screens,PlayerFavorScreen,           C:\boatrace\UI\Screens\player_favor.py,0
+UI,Screens,AnalysisOddsScreen,          C:\boatrace\UI\Screens\analysis_odds.py,0
 
 UI,Scraper,get_today_info.py,           C:\boatrace\UI\Scraper\get_today_info.py,1
 UI,Scraper,get_Before_info.py,          C:\boatrace\UI\Scraper\get_Before_info.py,1
@@ -52,7 +54,7 @@ Import,Import_FAN,import_Fan.py,        C:\boatrace\Import\FAN\import_Fan.py,0
 Import,Import_FAN,DL_player_img.py,     C:\boatrace\Import\FAN\DL_player_img.py,0
 Import,Import_FAN,insert_newcomer.py,   C:\boatrace\Import\FAN\insert_newcomer.py,0
 
-Import,Updata,daily_insert.py,          C:\boatrace\Import\Updata\daily_insert.py,1
+Import,Updata,daily_update.py,          C:\boatrace\Import\Updata\daily_update.py,1
 Import,Updata,delete_data.py,           C:\boatrace\Import\Updata\delete_data.py
 Import,Updata,update_FLstate.py,        C:\boatrace\Import\Updata\update_FLstate.py,0
 Import,Updata,ETL_Before_info.py,       C:\boatrace\Import\Updata\ETL_Before_info.py,0

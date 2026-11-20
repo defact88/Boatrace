@@ -12,12 +12,11 @@ import Dal as dal
 from Custum_func   import cFr, cLbl, cBtn, cSrb
 from player_picker import open_player_picker
 from Screens       import ( RaceSelectScreen, DBOpsScreen, DBSchemScreen, DBQueryScreen,
-                            PlayerFavorScreen )
+                            PlayerFavorScreen, AnalysisOddsScreen )
 from Window        import ( RaceWindow, PlayerAnalysisWindow, VenueAnalysisWindow,
                             MotorAnalysisWindow )
 
 # ====================================================================
-APP_TITLE = ""
 
 GUI, MUI, HNH, CBR     = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambria"
 GR, SD, RD, RA, SK, BD = "groove", "solid", "ridge", "raised", "sunken", "bold"
@@ -47,9 +46,9 @@ YEL1_ON  = dict(bg=YELLOW1, fg=BLACK2, Bd=(1,GR))
 YEL2_ON  = dict(bg=YELLOW2, fg=BLACK2, Bd=(1,SK))
 
 DB_PATH       = r"C:\boatrace\boatrace.db"
-DAILY_INSERT  = r"C:\boatrace\Import\Updata\daily_insert.py"
+DAILY_INSERT  = r"C:\boatrace\Import\Updata\daily_update.py"
 SUMMARIZ      = r"C:\boatrace\UI\summarize_today.py"
-ON_LAUNCH     = {"ensure_prg":True, "summarrizer":True}
+ON_LAUNCH     = {"daily_update":True, "summarrizer":True}
 
 # ===========  共通ヘルパー  ===========
 def today_iso() -> str:
@@ -86,7 +85,7 @@ def wid_txt(s:str) -> str:
     hair = "\u200A" 
     return hair.join(list(s))
 
-# ====================  モーダル進行ダイアログ  ======================
+# ========================= 進行ダイアログ ===========================
 class ProgressDialog(tk.Toplevel):
 
     def __init__(self, parent, title="処理中", message="しばらくお待ちください..."):
@@ -122,86 +121,48 @@ class App(tk.Tk):
         super().__init__()
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
-        self.title(APP_TITLE)
+        self.title("")
         self.resizable(False, False)
         self.configure(bg=MAIN_BG)
 
         self.summ_proc   = None
+        self.summ_stop   = False
+        self.summ_mute   = False
         self.ext_text    = None
         self.ext_visible = False
         self.log_buf     = deque(maxlen=5000)
         self.current     = None
+        self.result      = {"finished":False, "ok":False, "err":None}
         self.contanr     = cFr(self, bg=MAIN_BG) ;self.contanr.pack(fill=tk.BOTH, expand=True)
-        self.screens     = { "Main":       MainScreen(parent=self.contanr, app=self),
-                              "DBO":      DBOpsScreen(parent=self.contanr, app=self),
-                              "DBS":    DBSchemScreen(parent=self.contanr, app=self),
-                              "DBQ":    DBQueryScreen(parent=self.contanr, app=self),
-                              "RSS": RaceSelectScreen(parent=self.contanr, app=self), 
-                              "PFS":PlayerFavorScreen(parent=self.contanr, app=self), }
+        self.screens     = { "Main":        MainScreen(parent=self.contanr, app=self),
+                              "DBO":       DBOpsScreen(parent=self.contanr, app=self),
+                              "DBS":     DBSchemScreen(parent=self.contanr, app=self),
+                              "DBQ":     DBQueryScreen(parent=self.contanr, app=self),
+                              "RSS":  RaceSelectScreen(parent=self.contanr, app=self), 
+                              "PFS": PlayerFavorScreen(parent=self.contanr, app=self),
+                              "AOS":AnalysisOddsScreen(parent=self.contanr, app=self), }
 
         self.show_screen("Main")
+        # ----------
+        def start_summarizer():
+            if ON_LAUNCH["summarrizer"]: self._start_summarizer()
+        # ----------
+        def poll():
+            if self.result["finished"]:
+                if not self.result["ok"]: messagebox.showerror(self.result["err"])
+                dlg.destroy()
+                start_summarizer()
+                return
+            self.after(100, poll)
+        # ----------
+        if ON_LAUNCH["daily_update"] and not self._ensure_programs():
+            dlg = ProgressDialog(self, title="Loading...", message=f"{today_iso()} 日時更新中")
+            threading.Thread(target=self._start_daily_update, daemon=True).start()
+            poll()
+        else: start_summarizer()
 
-        if ON_LAUNCH["ensure_prg"]:  self.after(0,   self._ensure_programs_on_launch)
-        if ON_LAUNCH["summarrizer"]: self.after(500, self._start_summarizer_on_launch)
-
-    # --------------------------------------------
-    def show_screen(self, name:str):
-
-        if self.current: self.current.pack_forget()
-
-        screen = self.screens[name] ;screen.pack(fill=tk.BOTH, expand=True)
-        self.current = screen
-
-        if   name == "Main": self.geometry( "600x500+120+60")
-        elif name == "DBO":  self.geometry("1800x1200")
-        elif name == "DBS":  self.geometry("1300x900")
-        elif name == "DBQ":  self.geometry("1350x900")
-        elif name == "RSS":  self.geometry( "830x650+120+60")
-        elif name == "PFS":  self.geometry("1220x1400+75+0")
-        else:                self.geometry( "600x500+90+0")
-
-        if hasattr(screen, "on_show"):
-            try: screen.on_show()
-            except Exception as e: print("[WARN] on_show failed:", e)
-
-    # =========  出走表ウィンドウを開く ==========
-    def open_race_window(self, d_iso:str, venue_id:int, range_d:int, sub_window:bool, race_no=1):
-
-        try:
-            win = RaceWindow(self.contanr, self, d_iso, venue_id, race_no, range_d, sub_window)
-            win.grab_set()
-        except Exception as e:
-            messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
-
-    # ========  選手詳細ウィンドウを開く =========
-    def open_p_analys(self, p_id:int, v:int=None, d:str=None, c:int=None):
-
-        try:
-            win = PlayerAnalysisWindow(self, p_id, v_id=v, d_iso=d, cou=c if c else 1)
-            win.grab_set()
-        except Exception as e:
-            messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
-
-    # =======  開催場詳細ウィンドウを開く ========
-    def open_v_analys(self, venue_id):
-
-        try:
-            win = VenueAnalysisWindow(self, venue_id)
-            win.grab_set()
-        except Exception as e:
-            messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
-
-    # ======  モーター詳細ウィンドウを開く =======
-    def open_m_analys(self, m_no, v_id, upd_m):
-
-        try:
-            win = MotorAnalysisWindow(self, m_no, v_id, upd_m)
-            win.grab_set()
-        except Exception as e:
-            messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
-
-    # ==========  日時更新 確認/実行  ============
-    def _ensure_programs_on_launch(self):
+    # =========== Race_programs 確認 =============
+    def _ensure_programs(self):
 
         row = dal.fetch_one("""
                   SELECT COUNT(1)
@@ -210,42 +171,29 @@ class App(tk.Tk):
                   """,
                   (today_iso(),) )
 
-        if row and row[0] > 0: return
-        dlg    = ProgressDialog(self, title="Loading...", message=f"{today_iso()} 日時更新中")
-        result = {"finished":False, "ok":False, "err":None}
-        # ----------
-        def poll():
-            if result["finished"]:
-                dlg.destroy()
-                if not result["ok"]:
-                    messagebox.showerror( "日時更新 実行エラー", result["err"] )
-                return
-            self.after(100, poll)
-        # ----------
-        def worker():
-            cmd = [(sys.executable or "python"), DAILY_INSERT, "--overwrite", "--background"]
-            try:
-                proc = subprocess.run( cmd, stdout  = subprocess.DEVNULL,
-                                            stderr  = subprocess.DEVNULL,
-                                            stdin   = subprocess.DEVNULL,
-                                            timeout = 60,
-                                            cwd     = str(Path(DAILY_INSERT).parent), )
-                result["ok"]  = True if proc.returncode == 0 else False
-                result["err"] = f"returncode =[{proc.returncode}]" if not result["ok"] else None
-            except Exception as e:
-                result["err"] = str(e)
-            except proc.TimeoutExpired:
-                result["err"] ="timeout"
-            finally:
-                result["finished"] = True
-        # ----------
-        th = threading.Thread(target=worker, daemon=True)
-        th.start()
+        return True if row and row[0] > 0 else False
 
-        self.after(200, poll)
+    # ============== 日時更新 実行 ===============
+    def _start_daily_update(self):
+
+        cmd = [(sys.executable or "python"), DAILY_INSERT, "--overwrite", "--background"]
+        try:
+            proc = subprocess.run( cmd, stdout=  subprocess.DEVNULL,
+                                        stderr=  subprocess.DEVNULL,
+                                        stdin=   subprocess.DEVNULL,
+                                        timeout= 60,
+                                        cwd=     str(Path(DAILY_INSERT).parent), )
+            self.result["ok"]  = True if proc.returncode == 0 else False
+            self.result["err"] = ("日時更新 実行エラー", f"rc =[{proc.returncode}]")
+        except Exception as e:
+            self.result["err"] = ("日時更新 起動エラー", str(e))
+        except proc.TimeoutExpired:
+            self.result["err"] = ("日時更新 実行エラー", "timeout 60sec passed")
+        finally:
+            self.result["finished"] = True
 
     # ============  サマライザー起動  ============
-    def _start_summarizer_on_launch(self):
+    def _start_summarizer(self):
 
         try:
             self.summ_stop = False
@@ -260,10 +208,7 @@ class App(tk.Tk):
                                                  creationflags = 0x00000200                  )
 
             self._send_summarizer_command({"stop":False, "mute":False})
-
-            th = threading.Thread(target=self._reader_summarizer, daemon=True)
-            th.start()
-
+            threading.Thread(target=self._reader_summarizer, daemon=True).start()
         except Exception as e:
             print("[WARN] summarize_today launch failed:", e)
 
@@ -309,6 +254,63 @@ class App(tk.Tk):
 
         try: self.destroy()
         except Exception: pass
+
+    # --------------------------------------------
+    def show_screen(self, name:str):
+
+        if self.current: self.current.pack_forget()
+
+        screen = self.screens[name] ;screen.pack(fill=tk.BOTH, expand=True)
+        self.current = screen
+
+        if   name == "Main": self.geometry( "600x500+120+60")
+        elif name == "DBO":  self.geometry("1800x1200")
+        elif name == "DBS":  self.geometry("1300x900")
+        elif name == "DBQ":  self.geometry("1350x900")
+        elif name == "RSS":  self.geometry( "830x650+120+60")
+        elif name == "PFS":  self.geometry("1220x1400+75+0")
+        elif name == "AOS":  self.geometry("1150x1400+1295+0")
+        else:                self.geometry( "600x500+90+0")
+
+        if hasattr(screen, "on_show"):
+            try: screen.on_show()
+            except Exception as e: print("[WARN] on_show failed:", e)
+
+    # ======== 出走表ウィンドウ ========
+    def open_race_window(self, d_iso:str, venue_id:int, range_d:int, sub_window:bool, race_no=1):
+
+        try:
+            win = RaceWindow(self.contanr, self, d_iso, venue_id, race_no, range_d, sub_window)
+            win.grab_set()
+        except Exception as e:
+            messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
+
+    # ======= 選手詳細ウィンドウ =======
+    def open_p_analys(self, p_id:int, v:int=None, d:str=None, c:int=None):
+
+        try:
+            win = PlayerAnalysisWindow(self, p_id, v_id=v, d_iso=d, cou=c if c else 1)
+            win.grab_set()
+        except Exception as e:
+            messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
+
+    # ====== 開催場詳細ウィンドウ ======
+    def open_v_analys(self, venue_id):
+
+        try:
+            win = VenueAnalysisWindow(self, venue_id)
+            win.grab_set()
+        except Exception as e:
+            messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
+
+    # ===== モーター詳細ウィンドウ =====
+    def open_m_analys(self, m_no, d, v_id, upd_m):
+
+        try:
+            win = MotorAnalysisWindow(self, m_no, d, v_id, upd_m)
+            win.grab_set()
+        except Exception as e:
+            messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
 
 # ========================== メイン画面 ==============================
 # --------------------------------------------------------------------
@@ -362,7 +364,7 @@ class MainScreen(tk.Frame):
 
         btn_dbo = cBtn(fr_body, text="Ｄ Ｂ  参 照", Com=lambda:app.show_screen("DBO"))
         btn_dbs = cBtn(fr_body, text="SCHEMA 編 集", Com=lambda:app.show_screen("DBS"))
-        btn_dbq = cBtn(fr_body, text="対 戦  履 歴", Com=lambda:app.show_screen("DBQ"))
+        btn_dbq = cBtn(fr_body, text="対 戦  履 歴", Com=lambda:app.show_screen("AOS"))
         btn_rac = cBtn(fr_body, text="レース 選 択", Com=lambda:app.show_screen("RSS"))
         btn_plr = cBtn(fr_body, text="選 手  詳 細", Com=lambda a=self.app:open_player_picker(a))
         btn_fav = cBtn(fr_body, text="注 目  選 手", Com=lambda:app.show_screen("PFS"))
@@ -375,7 +377,7 @@ class MainScreen(tk.Frame):
         btn_fav._grid(R=2, C=1, Stk="N", ipy=15) ;btn_fav._config(W=20, **BTN_OFF, Csr="hand2")
 
         self.lbl_monitor = [lb_stat1, lb_stat2]
-        self.after(1000, self._update_monitor_state)
+        self.after(1200, self._update_state_monitor)
 
     #---------- 拡張 moni 表示/非表示 ------------
     def _toggle_ext_monitor(self):
@@ -392,7 +394,7 @@ class MainScreen(tk.Frame):
 
         self.app.summ_mute = not self.app.summ_mute
         self.app._send_summarizer_command({"mute":self.app.summ_mute})
-        self._update_monitor_state()
+        self._update_state_monitor()
 
     #----------  サマライザ 起動/停止 ------------
     def _toggle_boot(self):
@@ -403,20 +405,23 @@ class MainScreen(tk.Frame):
         else:
             self.app.summ_stop = False
             self.app.summ_mute = False
-            self.app._start_summarizer_on_launch()
+            self.app._start_summarizer()
 
-        self._poll_monitor_state()
+        self._poll_state_monitor()
 
     # --------------------------------------------
-    def _poll_monitor_state(self):
+    def _poll_state_monitor(self):
 
-        self._update_monitor_state()
+        if self.app.summ_proc and self.app.summ_proc.poll():
+            self.app.summ_proc = None
+            self.app.summ_stop = False
+        self._update_state_monitor()
 
         if self.app.summ_proc and self.app.summ_stop:
-            self.after(1000, self._poll_monitor_state)
+            self.after(1000, self._poll_state_monitor)
 
     # --------------------------------------------
-    def _update_monitor_state(self):
+    def _update_state_monitor(self):
 
         if self.app.summ_proc:
             txt1 = "停止要求中"      if self.app.summ_stop else "稼働中"

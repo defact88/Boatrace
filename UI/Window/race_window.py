@@ -2,14 +2,16 @@
 # C:\boatrace\UI\Window\race_window.py
 
 import tkinter as tk
-import subprocess, sys, json
+import subprocess, sys, json, calendar, time, threading
 from tkinter  import messagebox
-from datetime import datetime as dt, date, time, timedelta, timezone
+from datetime import datetime as dt, date, timedelta, timezone
 from pathlib  import Path
 
 import Dal as dal
+from .analysis_player import PlayerAnalysisWindow
 from queries          import Query
 from Custum_func      import cFr, cLbl, cBtn
+from Custum_object    import CstmDict
 from placeholder      import build_main_placeholder, build_sub_placeholder
 from build_rows       import query_program, make_rows, make_sub_rows
 from build_series_idx import update_series_idx, build_day_lbl
@@ -33,6 +35,11 @@ VENUES = [ "桐生", "戸田", "江戸川", "平和島", "多摩川", "浜名湖
            "宮島", "徳山",  "下関",   "若松",   "芦屋",   "福岡",  "唐津", "大村", ]
 
 GRADE_IDX = { 0:"一般", 1:"G3", 2:"G2", 3:"G1", 4:"PG1", 5:"SG" }
+
+PARTS     = { "ピストン":"ピストン", "ピストン×２":"ピストン×２", "リング×１":"リング×１",
+              "リング×２":"リング×２", "リング×３":"リング×３", "リング×４":"リング×４",
+              "電気":"電気一式",  "キャブ":"キャブレター", "シリンダ":"シリンダ",
+              "シャフト":"クランクシャフト", "ギヤ":"ギヤケース", "キャリボ":"キャリアボデー" }
 
 FRM_COLOR = { 1: dict(bg="#FFFFFF", fg="#000000"),
               2: dict(bg="#000000", fg="#FFFFFF"),
@@ -161,8 +168,8 @@ class RaceWindow(tk.Toplevel):
         self.disp_parts    = True
         self.figB_result   = False
         self.lane_managers = {}
-        self.odds_proc     = None
-        self.rslt_proc     = None
+        self.odds_proc     = CstmDict(proc=None, state=None)
+        self.rslt_proc     = CstmDict(proc=None, state=None)
         self.overall       = self._from_json(self.date, excld=self.exclude_edo)
 
         if sub_window: self._start_odds_proc()
@@ -294,31 +301,31 @@ class RaceWindow(tk.Toplevel):
     #------------------ オッズ/結果 切替 -------------------
     def _change_sub_window(self):
 
+        self.sub_window[1] = not self.sub_window[1]
+
         if self.sub_window[1] == 0:
-            self.sub_window[1] = 1
-            self.bt_toggle_sub.config(text=" Ｒesults ")
-            if self.sub_window[0]:
-                self._send_odds_command("withdraw")
-                self._send_results_command("deiconify")
-        else:
-            self.sub_window[1] = 0
             self.bt_toggle_sub.config(text=" ОＤＤＳ ")
             if self.sub_window[0]:
                 self._send_results_command("withdraw")
                 self._send_odds_command("deiconify")
+        else:
+            self.bt_toggle_sub.config(text=" Ｒesults ")
+            if self.sub_window[0]:
+                self._send_odds_command("withdraw")
+                self._send_results_command("deiconify")
 
     #---------------- サブ 表示/非表示 切替 ----------------
     def _toggle_sub_window(self):
 
-        if self.sub_window[0] == False:
-            self.sub_window[0] = True
+        self.sub_window[0] = not self.sub_window[0]
+
+        if self.sub_window[0]:
             self.bt_toggle_sub._config(**YEL2_ON)
             if self.sub_window[1] == 0:
                 self._send_odds_command("deiconify")
             else:
                 self._send_results_command("deiconify")
         else:
-            self.sub_window[0] = False
             self.bt_toggle_sub._config(**SUB_OFF)
             if self.sub_window[1] == 0:
                 self._send_odds_command("withdraw")
@@ -328,39 +335,43 @@ class RaceWindow(tk.Toplevel):
     #------------ odds subprocess コマンド送信 -------------
     def _send_odds_command(self, command:str=None):
 
-        if not self.odds_proc:
+        if not self.odds_proc["proc"]:
             _cmd = [ sys.executable, ODDS_WINDOW, "--date", self.date,
                      "--venue", str(self.venue_id), "--race", str(self.race_no),  ]
             try:
-                self.odds_proc = subprocess.Popen( _cmd, text=True, bufsize=1,
-                                                        stdin=subprocess.PIPE,
-                                                     creationflags=0x00000200, )
+                self.odds_proc["proc"] = subprocess.Popen( _cmd, text=True, bufsize=1,
+                                                                stdin=subprocess.PIPE,
+                                                               stdout=subprocess.PIPE,
+                                                             creationflags=0x00000200, )
+                threading.Thread(target=self._reader_odds_stdout, daemon=True).start()
+
             except Exception as e:
                 messagebox.showerror("odds_window 起動エラー", str(e))
 
         cmd = dict(date=self.date, venue=self.venue_id, race=self.race_no, state=command)
         try:
-            self.odds_proc.stdin.write(json.dumps(cmd, ensure_ascii=False) + "\n")
-            self.odds_proc.stdin.flush()
+            self.odds_proc[0].stdin.write(json.dumps(cmd, ensure_ascii=False) + "\n")
+            self.odds_proc[0].stdin.flush()
         except Exception as e:
             print(f"[WARN] _send_odds_command: {e}")
 
     #---------- results subprocess コマンド送信 ------------
     def _send_results_command(self, command:str=None):
 
-        if not self.rslt_proc:
+        if not self.rslt_proc["proc"]:
             _cmd = [sys.executable, RSLT_WINDOW, "--date", self.date, "--venue", str(self.venue_id),]
             try:
-                self.rslt_proc = subprocess.Popen( _cmd, text=True, bufsize=1,
-                                                           stdin=subprocess.PIPE,
-                                                        creationflags=0x00000200, )
+                self.rslt_proc["proc"] = subprocess.Popen( _cmd, text=True, bufsize=1,
+                                                                stdin=subprocess.PIPE,
+                                                               stdout=subprocess.PIPE,
+                                                             creationflags=0x00000200, )
             except Exception as e:
                 messagebox.showerror("results_window 起動エラー", str(e))
 
         cmd = dict(date=self.date, venue=self.venue_id, state=command)
         try:
-            self.rslt_proc.stdin.write(json.dumps(cmd, ensure_ascii=False) + "\n")
-            self.rslt_proc.stdin.flush()
+            self.rslt_proc[0].stdin.write(json.dumps(cmd, ensure_ascii=False) + "\n")
+            self.rslt_proc[0].stdin.flush()
         except Exception as e:
             print(f"[WARN] _send_results_command: {e}")
 
@@ -409,7 +420,6 @@ class RaceWindow(tk.Toplevel):
         self.frame_order = [1, 2, 3, 4, 5, 6]
 
         if self.is_absent: reset_absent_bg(self)
-        self.is_absent   = []
 
         for ln, m in self.lane_managers.items():
             m.reset_state(ln)
@@ -418,8 +428,8 @@ class RaceWindow(tk.Toplevel):
             self.after_cancel(self.clock_id)
             self.clock_id = None
 
-        if self.odds_proc and not result: self._send_odds_command()
-        if self.rslt_proc:                self._send_results_command()
+        if self.odds_proc[0] and not result: self._send_odds_command()
+        if self.rslt_proc[0]:                self._send_results_command()
 
         self._update_header()
         self._update_main_entries()
@@ -447,9 +457,12 @@ class RaceWindow(tk.Toplevel):
     def _update_main_entries(self):
 
         self.entry_rows, self.data_rows = make_rows(self)
+
+        self.is_absent = []
         for frn in reversed(range(1, 7)):
              if self.entry_rows[frn]["absn"]:
                  self._frame_at_lane(6-len(self.is_absent), frn, update=False)
+
                  self.is_absent.append(frn)
 
         for lane in range(1, 7):
@@ -471,15 +484,19 @@ class RaceWindow(tk.Toplevel):
             else:                            stav_opt = ST_OPT[0]
 
             if   row["rate1"] >= 33.3:      rate1_opt = RATE_OPT[1]
-            elif row["rate1"] <= 8:         rate1_opt = RATE_OPT[2]
+            elif row["rate1"] <= 5.0:         rate1_opt = RATE_OPT[2]
             else:                           rate1_opt = RATE_OPT[0]
             if   row["rate2"] >= 55:        rate2_opt = RATE_OPT[1]
-            elif row["rate2"] <= 20:        rate2_opt = RATE_OPT[2]
+            elif row["rate2"] <= 15:        rate2_opt = RATE_OPT[2]
             else:                           rate2_opt = RATE_OPT[0]
             if   row["rate3"] >= 70:        rate3_opt = RATE_OPT[1]
-            elif row["rate3"] <= 30:        rate3_opt = RATE_OPT[2]
+            elif row["rate3"] <= 20:        rate3_opt = RATE_OPT[2]
             else:                           rate3_opt = RATE_OPT[0]
-
+            #-------
+            def open_p_analys(p_id, v, d, c):
+                 win = PlayerAnalysisWindow(self, p_id, v_id=v, d_iso=d, cou=c)
+                 win.grab_set()
+            #-------
             wdg_m["frno" ].config(text= str(frn),             **FRM_COLOR[frn])
             wdg_m["name" ].config(text= f"{row['name']}"                      )
             wdg_m["rate1"].config(text= f"{row['rate1']:.1f}",     **rate1_opt)
@@ -495,9 +512,9 @@ class RaceWindow(tk.Toplevel):
             wdg_m["bo_av"].config(text= f"{w_txt(row['bo_av'])}"              )
             set_player_image(wdg_m["photo"], row.get("pid"), (112, 160))
             wdg_m["photo"].bind( "<Button-1>",lambda e, p=row["pid"], c=lane:
-                                 self.app.open_p_analys(p, self.venue_id, self.date, c) )
+                                 open_p_analys(p, self.venue_id, self.date, c) )
             wdg_m["mo_av"].bind( "<Button-1>",lambda e, m=row["mo_no"], um=self.entry_prg["upd_m"]: 
-                                 self.app.open_m_analys(m, self.venue_id, um)                      )
+                                 self.app.open_m_analys(m, self.date, self.venue_id, um)                      )
 
             wdg_m["cv1"].delete("all") ;wdg_m["cv2"].delete("all") ;wdg_m["cv3"].delete("all")
 
@@ -522,12 +539,13 @@ class RaceWindow(tk.Toplevel):
 
             f_l     = int(row["flyg"] or 0) + int(row["late"] or 0)
             cnt_opt = dict(fg=LIT_RED if row["cnt"][lane] < 10 else "white")
-            bg= GRAY2 if frn in self.is_absent else "white"
+            bg      = GRAY2 if frn in self.is_absent else "white"
+            cnt     = f" / {row['cnt'][lane]}" if frn not in self.is_absent else ""
 
-            wdg_s["frno"].config(text= str(frn), **FRM_COLOR[frn]         )
-            wdg_s["name"].config(text= f"{row.get('name')}", bg=bg        )
-            wdg_s["flyg"].config(text= f"{f_l}" if f_l else ""            )
-            wdg_s["cnt" ].config(text= f" / {row['cnt'][lane]}", **cnt_opt)
+            wdg_s["frno"].config(text=str(frn), **FRM_COLOR[frn]         )
+            wdg_s["name"].config(text=f"{row.get('name')}", bg=bg        )
+            wdg_s["flyg"].config(text=f"{f_l}" if f_l else ""            )
+            wdg_s["cnt" ].config(text=cnt , **cnt_opt)
 
             framing_center_widgets(self, wdg_m["fr_Ctr"], lane, d_row, wdgt_no=self.wdgt_no)
 
@@ -547,28 +565,29 @@ class RaceWindow(tk.Toplevel):
         row           = self.sub_rows["befr"]
         ortn          = self.sub_rows["ortn"]
         prg           = self.entry_prg
-        rowA          = {f:{"st":None} for f in range(1,7)}
+        rowA          = {}
 
         trn_list = [ ortn[r]["turn"] for r in range(1,7) if ortn[r]["turn"]] 
         lap_list = [ ortn[r]["lap" ] for r in range(1,7) if ortn[r]["lap"] ] 
-        e_list   = [  row[r]["exhi"] for r in range(1,7) if row[r]["exhi"] ]
+        e_list   = [  row[r]["exhi"] for r in range(1,7) if  row[r]["exhi"]]
         min_trn  = min(trn_list) if trn_list else 0
         min_lap  = min(lap_list) if lap_list else 0
         fast_ex  = (sum(e_list) / len(e_list)) if e_list else 0
 
         for lane in range(1,7):
 
-            frn             = self.frame_order[lane-1]
-            rowA[frn]["st"] = self.data_rows[frn]["own"][lane]["st_ave"]
-            cv              = self.widgets_sub[lane]["cnvs"] ;cv.delete("all")
-            tilt            = row[frn]["tilt"] if row[frn]["tilt"] != -0.5 else "-"
-            exhi            = f"{row[frn]['exhi']:.2f}" if row[frn]['exhi'] else ""
+            frn       = self.frame_order[lane-1]
+            rowA[frn] = self.data_rows[frn]["own"][lane]["st_ave"]
+            cv        = self.widgets_sub[lane]["cnvs"] ;cv.delete("all")
+            tilt      = row[frn]["tilt"] if row[frn]["tilt"] != -0.5 else "-"
+            tilt_fg   = "yellow" if row[frn]["tilt"] in (1.0, 1.5, 2.0, 2.5, 3.0) else "white"
+            exhi      = f"{row[frn]['exhi']:.2f}" if row[frn]['exhi'] else ""
 
             if   float(row[frn]["exhi"] or 0) <= fast_ex -0.08: e_color= BLUE
             elif float(row[frn]["exhi"] or 0) >= fast_ex +0.10: e_color="red" 
             else:                                               e_color="black"
 
-            self.widgets_sub[lane]["tilt"].config(text=f"{tilt}")
+            self.widgets_sub[lane]["tilt"].config(text=f"{tilt}", fg=tilt_fg)
             self.widgets_sub[lane]["exhi"].config(text=w_txt(exhi), fg=e_color)
 
             if self.disp_oriten:
@@ -602,14 +621,14 @@ class RaceWindow(tk.Toplevel):
                 cv.create_line(93, 0, 93, 44, fill="black", width=1)
 
             else:
-                g_p = ("プロペラ","キャリボ","シャフト","ギヤケース","シリンダ")
+                g_p = ("プロペラ","ピストン","ピストン×２","キャリボ","シャフト","ギヤ","シリンダ")
                 for n, p in enumerate(row[frn]["repr"]):
                     p_opt = dict(fill="red" if p in g_p else "black")
                     x     = 35 if n % 2 == 0 else 95
 
-                    if   n < 2: cv.create_text(x, 21, text=f"{p}", font=(MUI,8), **p_opt)
-                    elif n < 4: cv.create_text(x,  7, text=f"{p}", font=(MUI,8), **p_opt)
-                    elif n < 6: cv.create_text(x, 35, text=f"{p}", font=(MUI,8), **p_opt)
+                    if   n < 2: cv.create_text(x, 21, text=f"{PARTS[p]}", font=(MUI,8), **p_opt)
+                    elif n < 4: cv.create_text(x,  7, text=f"{PARTS[p]}", font=(MUI,8), **p_opt)
+                    elif n < 6: cv.create_text(x, 35, text=f"{PARTS[p]}", font=(MUI,8), **p_opt)
 
         wdg_hdr = self.widgets_sub[0]
         wspd    = row[0]["wspd"] or 0
@@ -617,11 +636,12 @@ class RaceWindow(tk.Toplevel):
         stab    = row[0]["stab"]
         lap     = row[0]["shlp"]
 
-        m_pas   = to_date(self.date).month -int(prg["upd_m"][:2]) %12
-        m_pas   -= 1 if int(prg["upd_m"][-2:]) < to_date(self.date).day else 0
-        b_pas   = to_date(self.date).month -int(prg["upd_b"][:2]) %12
-        m_pas   -= 1 if int(prg["upd_b"][-2:]) < to_date(self.date).day else 0
-        vname   = "　".join(prg["vname"]) if len(prg["vname"]) < 3 else  prg["vname"]
+        c     = to_date(self.date)
+        m_y   = c.year-1 if self.date < f"{c.year}-{prg["upd_m"]}" else c.year
+        b_y   = c.year-1 if self.date < f"{c.year}-{prg["upd_b"]}" else c.year
+        m_pas = abs((c - to_date(f"{m_y}-{prg["upd_m"]}")).days // 30)
+        b_pas = abs((c - to_date(f"{b_y}-{prg["upd_b"]}")).days // 30)
+        vname = "　".join(prg["vname"]) if len(prg["vname"]) < 3 else  prg["vname"]
 
         wdg_hdr["venue"]._config(Txt=f"BR {vname} {'　'.join(prg['w_typ'])}", Jst=tk.CENTER)
         wdg_hdr["upd_m"].config(text=f"{m_pas:2} ヶ月")
@@ -678,7 +698,7 @@ class RaceWindow(tk.Toplevel):
 
         if   300 <  sec <= 3600:
             self.widgets_sub[0]["last"].config(text=txt, fg=WHITE)
-        elif 180 <  sec <=  300:
+        elif 120 <  sec <=  300:
             self.widgets_sub[0]["last"].config(text=txt, fg="yellow")
         elif   0 <  sec <=  120:
             self.widgets_sub[0]["last"].config(text=txt, fg="#ff5757")
@@ -701,6 +721,17 @@ class RaceWindow(tk.Toplevel):
 
         brouse_tenji(self.date, self.venue_id, self.race_no)
 
+    # --------------------------------------------
+    def _reader_odds_stdout(self):
+
+        for line in iter(self.odds_proc[0].stdout.readline, ''):
+            if "destroyed" in line:
+                self.odds_proc["state"] = None
+                self.odds_proc["proc"]  = None
+                self.bt_toggle_sub._config(**SUB_OFF)
+                self.sub_window[0] = False
+                break
+
     # --------------- ウィンドウ終了処理 -------------------
     def _on_rw_close(self):
 
@@ -710,36 +741,25 @@ class RaceWindow(tk.Toplevel):
             self.after_cancel(self.clock_id)
             self.clock_id = None
 
-        try: self.destroy()
-        except Exception: pass
+        self.destroy()
 
     # ------ odds subprocess 終了 ------
     def _stop_odds_proc(self):
 
-        if self.odds_proc:
-            try:
-                self._send_odds_command({"state":"stop"})
-                self.odds_proc.wait(timeout=1)
-            except subprocess.TimeoutExpired:
-                self.odds_proc.terminate()
-            except Exception:
-                pass
-            finally:
-                self.odds_proc = None
+        if self.odds_proc[0]:
+            self._send_odds_command({"state":"stop"})
+            time.sleep(1)
+            self.odds_proc[0].terminate()
+            self.odds_proc[0] = None
 
     # ------ results subprocess 終了 ------
     def _stop_results_proc(self):
 
-        if self.rslt_proc:
-            try:
-                self._send_results_command({"state":"stop"})
-                self.rslt_proc.wait(timeout=1)
-            except subprocess.TimeoutExpired:
-                self.rslt_proc.terminate()
-            except Exception:
-                pass
-            finally:
-                self.rslt_proc = None
+        if self.rslt_proc[0]:
+            self._send_results_command({"state":"stop"})
+            time.sleep(1)
+            self.rslt_proc[0].terminate()
+            self.rslt_proc[0] = None
 
     #-----------------------------------
     def _from_json(self, d_iso:str, excld:bool=False):

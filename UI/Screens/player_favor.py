@@ -15,9 +15,9 @@ FAVORITE_JSON = Path(r"C:\boatrace\tmp\json\favorite_players.json")
 
 DATE_KEYS = [("fy","%Y"), ("fm","%m"), ("fd","%d"), ("ty","%Y"), ("tm","%m"), ("td","%d")]
 
-VENUES  = [ "", " 桐生 ", " 戸田 ", "江戸川", "平和島", "多摩川", "浜名湖", " 蒲郡 ", " 常滑 ",
-                "  津  ", " 三国 ", "びわこ", "住之江", " 尼崎 ", " 鳴門 ", " 丸亀 ", " 児島 ",
-                " 宮島 ", " 徳山 ", " 下関 ", " 若松 ", " 芦屋 ", " 福岡 ", " 唐津 ", " 大村 ", ]
+VENUES  = [ " 桐生 ", " 戸田 ", "江戸川", "平和島", "多摩川", "浜名湖", " 蒲郡 ", " 常滑 ",
+            "  津  ", " 三国 ", "びわこ", "住之江", " 尼崎 ", " 鳴門 ", " 丸亀 ", " 児島 ",
+            " 宮島 ", " 徳山 ", " 下関 ", " 若松 ", " 芦屋 ", " 福岡 ", " 唐津 ", " 大村 ", ]
 
 G_LIST  = [ ["SG",(5,)], ["G1",(4,3)] ,["G2",(2,)], ["一般",(0,1)] ]
 GRADES  = ["一般", "G3", "G2", "G1", "PG1", "SG"]
@@ -140,7 +140,7 @@ class PlayerFavorScreen(tk.Frame):
         self.app  = app
         self.app.geometry("1220x1400+75+0")
 
-        self._cells     = {}
+        self.cells      = {}
         self.date_vars  = {}
         self.ven_vars   = {}
         self.grd_vars   = {}
@@ -155,19 +155,18 @@ class PlayerFavorScreen(tk.Frame):
         self.best       = tk.BooleanVar(value=True)
         self.other      = False
 
-        self._current_rows      = []
-        self.selected_row       = None
-        self.selected_player_id = None
-
-        self._regist_cells          = {}
-        self._cond_cells            = {}
-        self.selected_regist_row    = None
-        self.selected_regist_player_id = None
-        self.selected_cond_idx      = None
-        self.cond_course_var        = tk.IntVar(value=1)
+        self.current_rows      = []
+        self.selected_row      = None
+        self.selected_pid      = None
+        self.regist_cells      = {}
+        self.cond_cells        = {}
+        self.selected_reg_row  = None
+        self.selected_reg_pid  = None
+        self.selected_cond_idx = None
+        self.cond_course_var   = tk.IntVar(value=1)
 
         style = ttk.Style()
-        style.configure("fpw.TCheckbutton", font=(MUI,10,BD),    background=MAIN_BG)
+        style.configure("fpw.TCheckbutton", font=(MUI,10,BD), background=MAIN_BG)
         style.configure("fpw.TRadiobutton", font=(MUI,10,BD), background=MAIN_BG)
 
         fr_main = cFr(self, W=1220, H=1400, **BG, px=10, py=15)
@@ -209,12 +208,12 @@ class PlayerFavorScreen(tk.Frame):
         cBtn( fr_dbtn, W=8, text="直近 半年", **BTN_OPT, **FG, Com=lambda:self._past_days(182)
              )._grid(R=0, C=1, Stk=ALL, px=5, py=(0,10))
 
-        for c in range(6):
-            for r in range(4):
-                key = c + (6 * r)
-                txt = VENUES[key]
-                var = tk.BooleanVar(value=False if key == 2 else True)
-                ttk.Checkbutton(fr_venue, text=f"{txt:7}", variable=var, style="fpw.TCheckbutton"
+        for r in range(4):
+            for c in range(6):
+                key = c +(6 *r) +1
+                txt = VENUES[key -1]
+                var = tk.BooleanVar(value=False if key == 3 else True)
+                ttk.Checkbutton( fr_venue, text=f"{txt:7}", variable=var, style="fpw.TCheckbutton"
                                 ).grid(row=r, column=c, sticky="w", padx=(4,0), pady=4)
                 self.ven_vars[key] = var
 
@@ -283,6 +282,7 @@ class PlayerFavorScreen(tk.Frame):
         self._init_result_table(result)
         self._init_regist_table(fr_btm)
         self._past_days(365)
+
     # --------------------------------------------
     def _init_result_table(self, table1):
 
@@ -300,7 +300,7 @@ class PlayerFavorScreen(tk.Frame):
         scr_bar._grid(     R=1, C=1, Stk="ns")
 
         self.window = self.canvas.create_window((0,0), window=self.inner, anchor="nw")
-       #-----------
+        #-----------
         def _mw(e):
             self.canvas.yview_scroll(int(-1 *(e.delta / 120)), "units")
         #-----------
@@ -335,7 +335,7 @@ class PlayerFavorScreen(tk.Frame):
         scr_bar2._grid(     R=1, C=1, Stk="ns")
 
         self.window2 = self.canvas2.create_window((0,0), window=self.inner2, anchor="nw")
-       #-----------
+        #-----------
         def _mw2(e):
             self.canvas2.yview_scroll(int(-1 *(e.delta / 120)), "units")
         #-----------
@@ -378,13 +378,14 @@ class PlayerFavorScreen(tk.Frame):
         scr_bar3._grid(     R=1, C=1, Stk="ns")
 
         self.window3 = self.canvas3.create_window((0,0), window=self.inner3, anchor="nw")
-        
+        #-----------
         def _mw3(e):
             self.canvas3.yview_scroll(int(-1 *(e.delta / 120)), "units")
+        #-----------
         def _on_conf3(event=None):
             self.canvas3.config(scrollregion=self.canvas3.bbox("all"))
             self.canvas3.itemconfig(self.window3, width=self.canvas3.winfo_width())
-
+        #-----------
         self.canvas3.bind("<Enter>", lambda e:self.canvas3.bind_all("<MouseWheel>", _mw3))
         self.canvas3.bind("<Leave>", lambda e:self.canvas3.unbind_all("<MouseWheel>"))
         self.inner3.bind("<Configure>", _on_conf3)
@@ -395,17 +396,14 @@ class PlayerFavorScreen(tk.Frame):
 
     # --------------------------------------------
     def _select_all(self):
-
         for var in self.ven_vars.values():
             var.set(True)
     # --------------------------------------------
     def _reset_all(self):
-
         for var in self.ven_vars.values():
             var.set(False)
     # --------------------------------------------
     def _past_days(self, d):
-
         for n, (k, v) in enumerate(DATE_KEYS):
             if n < 3: self.date_vars[k].set(int(_past(d).strftime(v)))
             else:     self.date_vars[k].set(int(_today().strftime(v))) 
@@ -445,26 +443,26 @@ class PlayerFavorScreen(tk.Frame):
     # --------------------------------------------
     def _select_row(self, idx):
 
-        cells   = CELLS2 if self.other else CELLS1
-        n_cols  = len(cells)
+        cells  = CELLS2 if self.other else CELLS1
+        n_cols = len(cells)
 
         if self.selected_row is not None:
             for c in range(n_cols):
-                w = self._cells.get((self.selected_row, c))
+                w = self.cells.get((self.selected_row, c))
                 if w: w._config(bg=BLACK1)
 
         for c in range(n_cols):
-            w = self._cells.get((idx, c))
+            w = self.cells.get((idx, c))
             if w: w._config(**SLCT_BF)
 
-        self.selected_row       = idx
-        self.selected_player_id = self._current_rows[idx]["pid"]
+        self.selected_row = idx
+        self.selected_pid = self.current_rows[idx]["pid"]
 
     # --------------------------------------------
     def _select_regist_row(self, idx, pid):
 
-        self.selected_regist_row = idx
-        self.selected_regist_player_id = pid
+        self.selected_reg_row  = idx
+        self.selected_reg_pid  = pid
         self.selected_cond_idx = None
         self._reload_table2()
         self._reload_table3()
@@ -472,35 +470,35 @@ class PlayerFavorScreen(tk.Frame):
     # --------------------------------------------
     def _register_player(self):
 
-        if self.selected_player_id is None:
-            messagebox.showwarning("注目選手登録", "選手を選択してください。")
+        if self.selected_pid is None:
+            messagebox.showwarning("選手登録", "対象選手を選択してください")
             return
 
         favs = self._load_favorite_data()
-        s_id = str(self.selected_player_id)
+        s_id = str(self.selected_pid)
         if s_id in favs:
-            messagebox.showinfo("注目選手登録", "既に登録済みです。")
+            messagebox.showinfo("選手登録", "既に登録済みです")
             return
 
         favs[s_id] = {"conditions": []}
         self._save_favorite_data(favs)
-        get_player_schedule.get_schedule(player=self.selected_player_id)
+        get_player_schedule.get_schedule(player=self.selected_pid)
         self._reload_table2()
 
     # --------------------------------------------
     def _unregister_player(self):
 
-        if self.selected_regist_player_id is None:
-            messagebox.showwarning("登録解除", "解除する登録選手を選択してください。")
+        if self.selected_reg_pid is None:
+            messagebox.showwarning("登録解除", "対象選手を選択してください")
             return
 
         favs = self._load_favorite_data()
-        s_id = str(self.selected_regist_player_id)
+        s_id = str(self.selected_reg_pid)
         if s_id in favs:
             del favs[s_id]
             self._save_favorite_data(favs)
-            self.selected_regist_player_id = None
-            self.selected_regist_row = None
+            self.selected_reg_pid  = None
+            self.selected_reg_row  = None
             self.selected_cond_idx = None
             self._reload_table2()
             self._reload_table3()
@@ -528,9 +526,9 @@ class PlayerFavorScreen(tk.Frame):
     # --------------------------------------------
     def _reload_table2(self):
 
-        for widget in self._regist_cells.values():
+        for widget in self.regist_cells.values():
             widget.destroy()
-        self._regist_cells.clear()
+        self.regist_cells.clear()
         self.inner2._config(bg=BLACK1)
 
         self.fr_hdr2.Rconf(0, Min=28)
@@ -538,7 +536,7 @@ class PlayerFavorScreen(tk.Frame):
             self.fr_hdr2.Cconf(c, Min=v[1])
             self.inner2.Cconf( c, Min=v[1])
             hdr = cLbl(self.fr_hdr2, text=v[0], **HDR_OPT) ;hdr._grid(R=0, C=c, Stk=ALL)
-            self._regist_cells[c] = hdr
+            self.regist_cells[c] = hdr
         for i, c in enumerate(range(8,16)):
             self.inner2.Cconf(c, Min=COL_NEXT_R[i])
 
@@ -592,7 +590,7 @@ class PlayerFavorScreen(tk.Frame):
 
                 val = (data.get(k) or "") if c <= 7 else next_race[c-8]
 
-                if c <= 7 and r == self.selected_regist_row:
+                if c <= 7 and r == self.selected_reg_row:
                     bgfg = dict(**SLCT_OPT)
                 elif (c in (8,9,11) and (matched["r1"] or matched["r2"])) or (c == 12 and matched["r1"]) or (c == 14 and matched["r2"]):
                     bgfg = dict(bg="#d7b36f", fg="black", Bd=(3,GR), font=(MUI,10,BD))
@@ -611,30 +609,30 @@ class PlayerFavorScreen(tk.Frame):
                     lbl._config(cursor="hand2")
                 else:
                     lbl.bind("<Button-1>", lambda e, idx=r, p=pid: self._select_regist_row(idx, p))
-                self._regist_cells[(r, c)] = lbl
+                self.regist_cells[(r, c)] = lbl
 
     # --------------------------------------------
     def _reload_table3(self):
 
-        for widget in self._cond_cells.values():
+        for widget in self.cond_cells.values():
             widget.destroy()
-        self._cond_cells.clear()
+        self.cond_cells.clear()
         self.inner3._config(bg=BLACK1)
 
         cells3 = {"cond_name": ("設定条件一覧", 650)}
         self.fr_hdr3.Rconf(0, Min=28)
         for c, (k, v) in enumerate(cells3.items()):
             self.fr_hdr3.Cconf(c, Min=v[1], W=1)
-            self.inner3.Cconf(c, Min=v[1], W=1)
+            self.inner3.Cconf( c, Min=v[1], W=1)
             hdr = cLbl(self.fr_hdr3, text=v[0], **HDR_OPT)
             hdr._grid(R=0, C=c, Stk=ALL)
-            self._cond_cells[c] = hdr
+            self.cond_cells[c] = hdr
 
-        if self.selected_regist_player_id is None:
+        if self.selected_reg_pid is None:
             return
 
-        favs = self._load_favorite_data()
-        s_id = str(self.selected_regist_player_id)
+        favs       = self._load_favorite_data()
+        s_id       = str(self.selected_reg_pid)
         conditions = favs.get(s_id, {}).get("conditions", [])
 
         for r, cond in enumerate(conditions):
@@ -647,8 +645,8 @@ class PlayerFavorScreen(tk.Frame):
             col = SLCT_BF if r == self.selected_cond_idx else CELL_BF
             lbl = cLbl(self.inner3, text=txt, **col, font=(MUI,11), Bd=(1,GR))
             lbl._grid(R=r, C=0, Stk=ALL)
-            lbl.bind("<Button-1>", lambda e, idx=r: self._select_cond_row(idx))
-            self._cond_cells[(r, 0)] = lbl
+            lbl.bind("<Button-1>", lambda e, idx=r:self._select_cond_row(idx))
+            self.cond_cells[(r, 0)] = lbl
 
     # --------------------------------------------
     def _select_cond_row(self, idx):
@@ -659,20 +657,20 @@ class PlayerFavorScreen(tk.Frame):
     # --------------------------------------------
     def _add_condition(self):
 
-        if self.selected_regist_player_id is None:
-            messagebox.showwarning("条件追加", "対象となる登録選手を選択してください。")
+        if self.selected_reg_pid is None:
+            messagebox.showwarning("条件追加", "対象選手を選択してください")
             return
 
         course_val = self.cond_course_var.get()
         favs = self._load_favorite_data()
-        s_id = str(self.selected_regist_player_id)
+        s_id = str(self.selected_reg_pid)
 
         if s_id not in favs:
             favs[s_id] = {"conditions": []}
 
         new_cond = {"type": "course", "value": course_val}
         if new_cond in favs[s_id]["conditions"]:
-            messagebox.showinfo("条件追加", "既に同じ条件が設定されています。")
+            messagebox.showinfo("条件追加", "既に同じ条件が設定されています")
             return
 
         favs[s_id]["conditions"].append(new_cond)
@@ -684,15 +682,15 @@ class PlayerFavorScreen(tk.Frame):
     # --------------------------------------------
     def _remove_condition(self):
 
-        if self.selected_regist_player_id is None:
-            messagebox.showwarning("条件削除", "対象となる登録選手を選択してください。")
+        if self.selected_reg_pid is None:
+            messagebox.showwarning("条件削除", "対象選手を選択してください")
             return
         if self.selected_cond_idx is None:
-            messagebox.showwarning("条件削除", "削除する条件を選択してください。")
+            messagebox.showwarning("条件削除", "削除条件を選択してください")
             return
 
         favs = self._load_favorite_data()
-        s_id = str(self.selected_regist_player_id)
+        s_id = str(self.selected_reg_pid)
 
         if s_id in favs and "conditions" in favs[s_id]:
             conds = favs[s_id]["conditions"]
@@ -709,13 +707,13 @@ class PlayerFavorScreen(tk.Frame):
         rows = self._search_players()
         if not rows: return
 
-        for widget in self._cells.values():
+        for widget in self.cells.values():
             widget.destroy()
-        self._cells.clear()
+        self.cells.clear()
 
-        self._current_rows      = rows
-        self.selected_row       = None
-        self.selected_player_id = None
+        self.current_rows = rows
+        self.selected_row = None
+        self.selected_pid = None
 
         cells = CELLS2 if self.other else CELLS1
         self.fr_hdr.Rconf(0, Min=28)
@@ -724,14 +722,14 @@ class PlayerFavorScreen(tk.Frame):
             self.fr_hdr.Cconf( c, Min=v[1], W=1)
             self.inner.Cconf(c, Min=v[1], W=1)
             hdr = cLbl(self.fr_hdr, text=v[0], **HDR_OPT) ;hdr._grid(R=0, C=c, Stk=ALL)
-            self._cells[c] = hdr
+            self.cells[c] = hdr
             for r, data in enumerate(rows):
                 self.inner.Rconf(r, Min=30, W=1)
                 fg  = "yellow" if k == "rate" else "white"
                 lbl = cLbl(self.inner, text=data[k], bg=BLACK1, fg=fg, font=(MUI,11), Bd=(1,GR))
                 lbl._grid(R=r, C=c, Stk=ALL)
                 lbl.bind("<Button-1>", lambda e, idx=r:self._select_row(idx))
-                self._cells[(r, c)] = lbl
+                self.cells[(r, c)] = lbl
 
     # --------------------------------------------
     def _search_players(self):

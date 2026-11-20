@@ -22,16 +22,29 @@ VENUES = [ "", "桐生", "戸田", "江戸川", "平和島", "多摩川", "浜�
                  "津", "三国", "びわこ", "住之江",   "尼崎",   "鳴門",  "丸亀", "児島",
                "宮島", "徳山",   "下関",   "若松",   "芦屋",   "福岡",  "唐津", "大村", ]
 
+FRM_COLS = { 1:dict(bg="#FFFFFF", fg="#000000"), 2:dict(bg="#333333", fg="#FFFFFF"),
+             3:dict(bg="#D40000", fg="#FFFFFF"), 4:dict(bg="#0066CC", fg="#FFFFFF"),
+             5:dict(bg="#FFD400", fg="#000000"), 6:dict(bg="#008A2E", fg="#FFFFFF"), }
 FRM_BG = {1:"#FFFFFF",2:"#333333",3:"#D40000",4:"#0066CC",5:"#FFD400",6:"#008A2E"}
 FRM_FG = {1:"#000000",2:"#FFFFFF",3:"#FFFFFF",4:"#FFFFFF",5:"#000000",6:"#FFFFFF"}
 
 HIGH_THRESH = { "3T":1000.0, "3F":100.0, "2T":100.0, "2F":1000.0,
                 "TT":1000.0, "FF":100.0, "KK":100.0,              }
 
-TRANSFER = [1000, 3000, 5000, 10000]
+COL_DEF  = [ ("×",           25),
+             ("賭式",         90),
+             ("組合せ",       75),
+             ("オッズ ",     115),
+             ("ベット",       70),
+             ("",             30),
+             ("  予想配当",  135), ]
+
+LABELS   = { "TT":"単勝",  "FF":"複勝", "KK":"拡連複",
+             "2T":"2連単", "2F":"2連複",
+             "3F":"3連複", "3T":"3連単"                }
 
 HIL_BG     = "#FFD700"
-INCLUDE_BG = "#cce8ff"
+INCLUDE_BG = "#CCE8FF"
 CUT_BG     = "#CCCCCC"
 CUT_FG     = "#AAAAAA"
 NORM_BG    = "#FFFFFF"
@@ -64,8 +77,9 @@ YEL1_ON = dict(bg=YELL1,  fg=BLACK2, Bd=(1,GR))
 YEL2_ON = dict(bg=YELL2,  fg=BLACK2, Bd=(1,SK))
 REF_BTN = dict(bg="#4A7ACC", fg="white",font=(MUI,8,BD), Bd=(1,RA))
 
-CHARGE_BT = dict(bg="#23aa9a", fg="black", Bd=(1,RA), font=(MUI,9,BD))
-AMOUNT_BT = dict(bg="#7eb6e3", fg="black", Bd=(1,RA), font=(GUI,8))
+CHARGE_BT = dict(bg="#23aa9a", fg="black", Bd=(1,RA),    font=(MUI,9,BD))
+AMOUNT_BT = dict(bg="#7eb6e3", fg="black", Bd=(1,RA,BD), font=(GUI,8))
+
 ROW_H    = 30
 CELL_H   = 26
 
@@ -89,24 +103,26 @@ def synthetic_odds(odd_list:list[float]) -> float:
 #===============================================================================
 class OddsWindow(tk.Tk):
 
-    def __init__(self, date:str, venue_id:int, race_no:int, interval_min:int=1, players:dict={}):
+    def __init__(self, date:str, venue_id:int, race_no:int, interval:int=1, players:dict={}):
         super().__init__()
 
         self.title("")
         self.geometry("1150x1400+1295+0")
         self.resizable(False, False)
+        self.protocol("WM_DELETE_WINDOW", self._on_ow_close)
         self.configure(bg=PANEL_BG)
 
         self.date           = date
         self.venue_id       = venue_id
         self.race_no        = race_no
-        self.players        = {}
-        self.interval       = interval_min * 60
+        self.players        = self._fetch_Players()
+        self.interval       = interval * 60
         self.fetch_state    = True
         self.var_int        = tk.IntVar(value=1)
         self.odds_data      = {}
-        self.final          = False
+        self.final_odds     = False
         self.selected       = []
+        self.name_labels    = {}
         self.cell_refs      = {}
         self.after_id       = None
         self.loading        = False
@@ -117,31 +133,21 @@ class OddsWindow(tk.Tk):
         self.mustin_vars    = {}
         self.mustin_chks    = {}
         self.amount_btns    = []
-        self.amount         = {1000:False, 3000:False, 5000:False, 10000:False}
+        self.amount         = {1:False, 3:False, 5:False, 10:False}
 
         self.formation      = self._new_formation_state()
         self.mustin         = self._new_mustin_state()
-        self.deadline       = self._fetch_deadline(self.date, self.venue_id, self.race_no)[0]
+        self.deadline       = self._fetch_deadline()
+
         self._buyer:"SeleniumBuyer|None" = None
 
-        self.update_idletasks()
-
-        self._COL_DEF       = [ ("×",           25),
-                                ("賭式",         90),
-                                ("組合せ",       75),
-                                ("オッズ ",     115),
-                                ("ベット",       70),
-                                ("",             30),
-                                ("  予想配当",  135), ]
-
-        self._fetch_Players(self.date, self.venue_id, self.race_no)
         self._build_ui()
+        self._build_all_grids()
 
         th = threading.Thread(target=self._read_stdin_loop, daemon=True)
         th.start()
 
         self.after(200, self._start_fetch)
-        self.protocol("WM_DELETE_WINDOW", self._on_ow_close)
 
     #-------------------------
     def _new_formation_state(self):
@@ -198,9 +204,9 @@ class OddsWindow(tk.Tk):
             self.after_cancel(self.after_id)
             self.after_id = None
         try:
+            print("destroyed", flush=True)
             self.destroy()
         except Exception: pass
-        sys.exit(0)
 
     #====================== UI 構築 ========================
     def _build_ui(self):
@@ -220,8 +226,8 @@ class OddsWindow(tk.Tk):
         venue = VENUES[self.venue_id]
 
         self.lbl_title1 = cLbl(tb_L, text=f"{venue}",          **HDR_BF, font=(MUI,8,BD))
-        self.lbl_title1._grid(R=0, C=0, px=8,      Stk=ALL)
         self.lbl_title2 = cLbl(tb_L, text=f"{self.race_no} R", **HDR_BF, font=(MUI,8,BD))
+        self.lbl_title1._grid(R=0, C=0, px=8)
         self.lbl_title2._grid(R=0, C=1, px=(5,25))
 
         self._race_btns = {}
@@ -241,7 +247,8 @@ class OddsWindow(tk.Tk):
         self.lbl_next._grid(                                                R=0, C=3)
         cBtn( tb_R, text=" 更 新 ", Com=self._start_fetch, **REF_BTN)._grid(R=0, C=4, py=5)
 
-        self.grid_frame = cFr(fr_top, W=1150, H=1035, bg=PANEL_BG) ;self.grid_frame._grid()
+        self.grid_frame = cFr(fr_top, W=1150, H=1035, bg=PANEL_BG)
+        self.grid_frame._grid()
 
         # 下部パネル
         fr_table = cFr(fr_btm, W=570, H=325, bg="#ECEEF5", Bd=(1,GR))
@@ -307,47 +314,48 @@ class OddsWindow(tk.Tk):
         opt2 = dict(bg=HDR_BG,    fg="#FFD700", font=(MUI,10))
         opt3 = dict(bg="#E06020", fg="white",   font=(MUI,10), Bd=(1,RA))
 
-        fr1 = cFr(fr_ctrl, W=398, H=40, bg=HDR_BG) ;fr1._grid(R=0, C=0, py=5)
-        fr2 = cFr(fr_ctrl, W=398, H=40, bg=HDR_BG) ;fr2._grid(R=1, C=0, px=5, py=6)
+        fr1 = cFr(fr_ctrl, W=398, H=40, bg=HDR_BG) ;fr1._grid(R=0, C=0, py=(5,0))
+        fr2 = cFr(fr_ctrl, W=398, H=35, bg=HDR_BG) ;fr2._grid(R=1, C=0, px=5, py=6)
         fr3 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr3._grid(R=2, C=0, py=2)
         fr4 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr4._grid(R=3, C=0, py=2)
-        fr5 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr5._grid(R=4, C=0, px=6, py=2)
-        fr6 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr6._grid(R=5, C=0, px=6, py=2)
-        fr7 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr7._grid(R=6, C=0, px=6, py=2)
-        fr8 = cFr(fr_ctrl, W=398, H=32, bg=HDR_BG) ;fr8._grid(R=7, C=0, px=6, py=2)
+        fr5 = cFr(fr_ctrl, W=398, H=30, bg=HDR_BG) ;fr5._grid(R=4, C=0, px=6, py=2)
+        fr6 = cFr(fr_ctrl, W=398, H=34, bg=HDR_BG) ;fr6._grid(R=5, C=0, px=6, py=2)
+        fr7 = cFr(fr_ctrl, W=398, H=34, bg=HDR_BG) ;fr7._grid(R=6, C=0, px=6, py=2)
+        fr8 = cFr(fr_ctrl, W=398, H=35, bg=HDR_BG) ;fr8._grid(R=7, C=0, px=6, py=2)
 
         self.ent_equal_bet = cEnt(fr3, W= 8, Jst="right", Txtv=tk.IntVar(value=1), font=(MUI,9))
         self.ent_equal_div = cEnt(fr4, W= 8, Jst="right",          font=(MUI,9))
+        self.total_bet     = cLbl(fr5, W= 7, text="",      **opt1, font=(MUI,10))
         self.low_divid     = cLbl(fr6, W=10, text="",      **opt1, font=(MUI,10))
         self.high_divid    = cLbl(fr6, W=10, text="",      **opt1, font=(MUI,10))
         self.low_marjin    = cLbl(fr7, W=10, text="",      **opt1, font=(MUI,10))
         self.high_marjin   = cLbl(fr7, W=10, text="",      **opt1, font=(MUI,10))
         self.lbl_count     = cLbl(fr8, W= 4, text="0 点",  **opt1, font=(MUI,10))
         self.lbl_synth     = cLbl(fr8, W= 5, text="- -.-", **opt1, font=(MUI,11))
-        self.total_bet     = cLbl(fr8, W= 7, text="",      **opt1, font=(MUI,10))
+
         self.ent_equal_div.insert(1, "")
 
         opt1 |= dict(font=(MUI,10))
         base = dict(bg=HDR_BG, fg="white", font=(MUI,8))
 
         cBtn( fr1, W=6, text="更新", font=(MUI,8), bg="#666688", fg="white", Bd=(1,RA),
-              Com=lambda:self._on_charge(True))._grid(R=0, C=0, px=10, py=8)
+              Com=lambda:self._on_charge(True))._grid(R=0, C=0, px=10, py=7)
 
         cLbl(fr1, text="残高", **base)._grid(         R=0, C=1, px=(10,0))
         self.remain = cLbl(fr1, W=9, Anc="e", text="1億", **opt1, px=3, Bd=(1,GR))
         self.remain._grid(                            R=0, C=2, px=5, py=5)
         cLbl(fr1, text="円", **base, py=6)._grid(     R=0, C=3, px=(0,35))
         cBtn( fr1, W=8, text="購  入", bg="yellow", fg="black", font=(MUI,9,BD), Bd=(1,RA),
-              Com=self._open_purchase_dialog)._grid(  R=0, C=4, px=2, py=5)
+              Com=self._open_purchase_dialog)._grid(  R=0, C=4, px=4, py=5)
 
-        for c, k in enumerate(TRANSFER):
-            btn = cBtn( fr2, W=6, text=f"{k:,} 円", px=5, **AMOUNT_BT,
+        for c, k in enumerate([1,3,5,10]):
+            btn = cBtn( fr2, W=6, text=f"{k},ooo 円", px=6, **AMOUNT_BT,
                                     Com=lambda k=k:self._toggle_amount(k) )
-            btn._grid(R=0, C=c, px=2, py=2)
+            btn._grid(R=0, C=c, px=2, py=4)
             self.amount_btns.append(btn)
 
         cBtn(fr2, W=8, text="入 金", py=3, **CHARGE_BT,
-                Com=lambda:self._on_charge())._grid(R=0, C=4, px=(25,0))
+                Com=lambda:self._on_charge())._grid(R=0, C=4, px=(18,0), py=2)
 
         cLbl(fr3,  text="一律 配分",  **base)._grid(R=0, C=0, px=25)
         self.ent_equal_bet._grid(                   R=0, C=1, px=3, py=6)
@@ -361,34 +369,33 @@ class OddsWindow(tk.Tk):
         cBtn( fr4, W=8, text="配分実行", **opt3, Com=self._exec_equal_divide
              )._grid(                               R=0, C=3, px=(50,0), py=3)
 
-        cBtn( fr5, W=7, text="クリア", font=(MUI,8), bg="#666688", fg="white", Bd=(1,RA),
-              Com=self._clear_alloc)._grid(         R=0, C=0, px=(257,5), py=(10,0), Stk="e")
+        cLbl(fr5, text="ベット 総額:",**opt2)._grid(R=0, C=0, px=1)
+        self.total_bet._grid(                       R=0, C=1, px=(25,0), py=(2,0))
 
-        cLbl(fr6, text="期待 配当 :", **base)._grid(R=0, C=0)
+        cLbl(fr6, text="期待 配当 :", **base)._grid(R=0, C=0, px=8)
         self.low_divid._grid(                       R=0, C=1)
         cLbl( fr6, text="～",         **base)._grid(R=0, C=2)
         self.high_divid._grid(                      R=0, C=3)
 
-        cLbl(fr7, text="期待 収支 :", **base)._grid(R=0, C=0)
+        cLbl(fr7, text="期待 収支 :", **base)._grid(R=0, C=0, px=8)
         self.low_marjin._grid(                      R=0, C=1)
         cLbl(fr7, text="～",          **base)._grid(R=0, C=2)
         self.high_marjin._grid(                     R=0, C=3)
 
-        cLbl(fr8, text="ベット:",     **opt2)._grid(R=0, C=0)
-        self.lbl_count._grid(                       R=0, C=1, px=(0,2))
-        cLbl(fr8, text="合成オッズ:", **opt2)._grid(R=0, C=2)
+        cLbl(fr8, text="ベット:",     **opt2)._grid(R=0, C=0, px=(0,10))
+        self.lbl_count._grid(                       R=0, C=1)
+        cLbl(fr8, text="合成オッズ:", **opt2)._grid(R=0, C=2, px=(30,10))
         self.lbl_synth._grid(                       R=0, C=3)
-        cLbl(fr8, text="ベット 総額:",**opt2)._grid(R=0, C=4, px=1)
-        self.total_bet._grid(                       R=0, C=5, px=(1,0), py=(2,0))
+
+        cBtn( fr8, W=7, text="クリア", font=(MUI,9), bg="#666688", fg="white", Bd=(1,RA),
+              Com=self._clear_alloc)._grid(         R=0, C=4, px=(15,5), py=3)
 
         # 選択ベット一覧テーブル
-        tbl_hdr = cFr(fr_table, W=545, H= 24, bg=HDR_BG)
-        tbl_frm = cFr(fr_table, W=568, H=295, bg="#ECEEF5")
-        tbl_hdr._grid(R=0, C=0) ;tbl_hdr.Pgate()
-        tbl_frm._grid(R=1, C=0) ;tbl_frm.Pgate()
+        tbl_hdr = cFr(fr_table, W=545, H= 24, bg=HDR_BG)    ;tbl_hdr._grid(R=0, C=0)
+        tbl_frm = cFr(fr_table, W=568, H=295, bg="#ECEEF5") ;tbl_frm._grid(R=1, C=0)
 
         tbl_hdr.Rconf(0, Min=24)
-        for c, (txt, w) in enumerate(self._COL_DEF):
+        for c, (txt, w) in enumerate(COL_DEF):
             tbl_hdr.Cconf(c, Min=w)
             if c == 0: continue 
             cLbl(tbl_hdr, text=txt, bg=HDR_BG, fg=HDR_FG, font=(GUI,8,BD))._grid(R=0, C=c)
@@ -490,6 +497,11 @@ class OddsWindow(tk.Tk):
             unit  = max(100, int(raw // 100) * 100)
             alloc_var.set(f"{(unit//100):,}")
             ret_lbl.config(text=f"{round(unit * o):,} 円")
+    #-------------------------------------------------------
+    def _refresh_players_name(self):
+
+        for i in range(1,7):
+            self.name_labels[i]._config(text=self.players[i])
 
     #-------------------------------------------------------
     def _clear_alloc(self):
@@ -511,14 +523,14 @@ class OddsWindow(tk.Tk):
                 cell, labl, _ = self.cell_refs[(bt, key)]
                 cell.config(bg=NORM_BG)
                 labl.config(bg=NORM_BG)
-        self._refresh_tree()
+        self._refresh_table()
 
     #-------------------------------------------------------
     def _clear_all_sel(self):
 
         self.selected.clear()
         self._refresh_grid_cells()
-        self._refresh_tree()
+        self._refresh_table()
 
     #-------------------------------------------------------
     def _clear_all_filters(self):
@@ -565,30 +577,25 @@ class OddsWindow(tk.Tk):
     def _switch_race(self, race_no:int):
 
         if self.loading: return
-        for w in self.grid_frame.winfo_children(): w.destroy()
 
-        self.race_no = race_no
+        self.race_no   = race_no
+        self.odds_data = {}
         self.cell_refs.clear()
-        self.grid_items.clear()
-        if hasattr(self, "sub_pannel_widgets"): self.sub_pannel_widgets.clear()
 
         self.lbl_title1.config(text=f"{VENUES[self.venue_id]}")
         self.lbl_title2.config(text=f"{self.race_no} R")
         self._update_race_btn_style()
-        self._fetch_Players(self.date, self.venue_id, self.race_no)
         self.selected.clear()
-        self.deadline  = self._fetch_deadline(self.date, self.venue_id, self.race_no)[0]
+        self.players   = self._fetch_Players()
+        self.deadline  = self._fetch_deadline()
         self.mustin    = self._new_mustin_state()
         self.formation = self._new_formation_state()
         self._sync_filter_widgets()
-        self._refresh_tree()
-
-        if self.after_id:
-            self.after_cancel(self.after_id)
-            self.after_id = None
+        self._refresh_players_name()
+        self._refresh_table()
+        self._clear_grid_cells()
 
         self.fetch_state = True
-
         self._start_fetch()
 
     #================ フェッチ & タイマー ==================
@@ -622,14 +629,13 @@ class OddsWindow(tk.Tk):
     #-------------------------------------------------------
     def _on_fetched(self, data:dict):
 
-        self.odds_data = data
-        self.final     = data["final"]
-        self.loading   = False
-        err            = data.get("error")
-        self.title(f" {err}" if err else "更新完了")
-        self._rebuild_grids()
-        self._refresh_tree()
+        self.odds_data  = data
+        self.final_odds = data["final"]
+        self.loading    = False
 
+        self.title(data["error"] or "更新完了")
+        self._rebuild_grids()
+        self._refresh_table()
         self._schedule_next()
 
     #-------------------------------------------------------
@@ -643,30 +649,26 @@ class OddsWindow(tk.Tk):
     #-------------------------------------------------------
     def _schedule_next(self): 
 
-        if (dt.fromisoformat(self.deadline) +timedelta(minutes=10)) <= dt.now():
-            if self.final:
-                self.lbl_next.config(text=f"投票締切  確定オッズ", fg="#ff8585")
-            else:
-                self.lbl_next.config(text=f"更新停止")
+        if self.final_odds:
+            self.lbl_next.config(text=f"投票締切  確定オッズ", fg="#ff8585")
             self.fetch_state = False
             return
 
-        elif dt.now() +timedelta(minutes=1) >= dt.fromisoformat(self.deadline):
-            self.interval = 15
+        elif dt.now() +timedelta(minutes=2) >= dt.fromisoformat(self.deadline):
+            self.interval = 20
         else:
             self.interval = self.var_int.get() *60
 
         self._tick_remaining = self.interval
 
-        if self.after_id is not None:
-            try: self.after_cancel(self.after_id)
-            except Exception: pass
-
-        self.after_id = self.after(1000, self._tick)
+        self._tick()
 
     #-------------------------------------------------------
     def _tick(self):
 
+        if self.after_id:
+            self.after_cancel(self.after_id)
+            self.after_id = None
         if self.fetch_state:
             if self._tick_remaining <= 0:
                 self.lbl_next.config(text="")
@@ -676,44 +678,33 @@ class OddsWindow(tk.Tk):
             self._tick_remaining -= 1
 
             self.after_id = self.after(1000, self._tick)
-        else:
-            self.after_id = None
 
-    #================= オッズグリッド更新 ==================
-    def _build_all_grids(self):
+    #================= オッズグリッド構築 ==================
+    def _build_all_grids(self):  # W=1150, H=1035
 
-        d = self.odds_data
-
-        # 3連単
-        blk1 = cFr(self.grid_frame, bg=PANEL_BG, Bd=(1,GR))
-        blk1._grid(R=0, C=0, Stk="nw", px=(23,4), py=(4,6))
-        self._build_3T(blk1, d.get("3T",{}))
-
-        # 3連複, 拡連複
+        blk1 = cFr(self.grid_frame, W=700, H=635, bg=PANEL_BG, Bd=(1,GR))
         blk2 = cFr(self.grid_frame, bg=PANEL_BG, Bd=(1,GR))
-        blk2._grid(R=1, C=0, Stk="nw", px=4, py=0)
-        self._build_3F_KK(blk2, d.get("3F",{}), d.get("KK",{}))
+        blkR = cFr(self.grid_frame, bg=PANEL_BG)
+        blk3 = cFr(blkR, bg=PANEL_BG, Bd=(1,GR))
+        blk4 = cFr(blkR, bg=PANEL_BG, Bd=(1,GR))
 
-        blk_R = cFr(self.grid_frame, bg=PANEL_BG)
-        blk_R._grid(R=0, C=1, Rspan=2, Stk="nw", px=0, py=0)
-        blk_R.grid_propagate(True)
-        # 2連単
-        blk3 = cFr(blk_R, bg=PANEL_BG, Bd=(1,GR))
-        blk3._grid(R=0, C=0, Stk="nw", px=(25,0), py=(10,5))
-        self._build_2T(blk3, d.get("2T",{}))
+        blk1._grid(R=0, C=0,          px=(23,4), py=(4,6))
+        blk2._grid(R=1, C=0,          px=4, py=0)
+        blkR._grid(R=0, C=1, Rspan=2, px=0, py=0) ;blkR.grid_propagate(True)
+        blk3._grid(R=0, C=0,          px=(25,0), py=(10,5))
+        blk4._grid(R=0, C=1,          px=(25,0), py=(10,5))
 
-        # 2連複
-        blk4 = cFr(blk_R, bg=PANEL_BG, Bd=(1,GR))
-        blk4._grid(R=0, C=1, Stk="nw", px=(25,0), py=(10,5))
-        self._build_2F(blk4, d.get("2F",{}))
+        self._build_3T(blk1)
+        self._build_3F_KK(blk2)
+        self._build_2T(blk3)
+        self._build_2F(blk4)
+        self._build_others(blk4, "単勝", "TT")
+        self._build_others(blk4, "複勝", "FF")
 
-        # 単勝/複勝
-        self._build_others(blk4, "単勝", "TT", d.get("TT",{}))
-        self._build_others(blk4, "複勝", "FF", d.get("FF",{}))
-
-        self.sub_pannel = cFr(blk_R, bg=PANEL_BG)
+        self.sub_pannel = cFr(blkR, bg=PANEL_BG)
         self.sub_pannel._grid(R=1, C=0, Cspan=2, px=(10,0), py=(0,2))
         self.sub_pannel.grid_propagate(True)
+
         self.sub_pannel.Cconf(0, Min=30) ;self.sub_pannel.Rconf(0, Min=30)
         self.sub_pannel.Cconf(1, Min=15) ;self.sub_pannel.Rconf(1, Min=30)
         self.sub_pannel.Cconf(2, Min=35) ;self.sub_pannel.Rconf(2, Min=30)
@@ -727,57 +718,52 @@ class OddsWindow(tk.Tk):
     def _block_header(self, parent, title:str) -> cFr:
 
         hdr = cFr(parent, bg=HDR_BG, py=1) ;hdr._pack(fill="x")
-        cLbl(hdr, text=title, bg=HDR_BG, fg=HDR_FG, font=(MUI,8), py=1)._pack(side="top")
+        cLbl(hdr, text=title, **HDR_BF, font=(MUI,8), py=1)._pack(side="top")
 
         return parent
 
     #----------------------- 3連単 -------------------------
-    def _build_3T(self, parent, data: dict):
+    def _build_3T(self, parent):
 
         self._block_header(parent, "3連単")
         fr = cFr(parent, bg=PANEL_BG) ;fr._pack(px=0, py=1)
 
-        names = getattr(self, 'players', {})
         boats = [1, 2, 3, 4, 5, 6]
 
         for col, num1 in enumerate(boats):
-            bg = FRM_BG[num1]
-            fg = FRM_FG[num1]
 
-            hf = cFr(fr, W=100, H=40, bg=bg)
-            hf._grid(R=0, C=col*3, Cspan=3) ;hf.Pgate()
+            hf = cFr(fr, W=100, H=40, bg=FRM_COLS[num1]["bg"])
+            hf._grid(R=0, C=col*3, Cspan=3)
 
-            cLbl(hf, text=str(num1),   bg=bg, fg=fg, font=(MUI,8,BD))._grid(R=0, C=0, px=(15,0))
-            cLbl(hf, text=names[num1], bg=bg, fg=fg, font=(MUI,9))._grid(R=1, C=0, px=(25,0))
+            cLbl(hf, text=str(num1), font=(MUI,8,BD), **FRM_COLS[num1])._grid(R=0, C=0, px=(15,0))
+            nlbl = cLbl(hf, text=self.players[num1], font=(MUI,9), **FRM_COLS[num1])
+            nlbl._grid(R=1, C=0, px=(25,0))
+            self.name_labels[num1] = nlbl
 
             row     = 2
             boats_2 = [r for r in boats if r != num1]
 
             for num2 in boats_2:
-                fr2 = cFr(fr, W=20, H=120, bg=FRM_BG[num2], Rel=GR, bd=1)
-                fr2.pack_propagate(False)
-                fr2._grid(R=row, C=col*3, Rspan=4, Stk="nsew")
-                cLbl( fr2, text=str(num2), bg=FRM_BG[num2], fg=FRM_FG[num2], font=(MUI,9,BD)
-                     )._pack(expand=True)
+                fr2 = cFr(fr, W=20, H=120, bg=FRM_COLS[num2]["bg"], Bd=(1,GR))
+                fr2._grid(R=row, C=col*3, Rspan=4)
+                cLbl(fr2, text=str(num2), font=(MUI,9,BD), **FRM_COLS[num2])._grid()
 
                 boats_3 = [r for r in boats_2 if r != num2]
 
                 for num3 in boats_3:
-                    fr3 = cFr(fr, W=20, H=ROW_H, bg=FRM_BG[num3], Rel=GR, bd=1)
-                    fr3.pack_propagate(False)
-                    fr3._grid(R=row, C=col*3 +1, Stk="nsew")
-                    cLbl( fr3, text=str(num3), bg=FRM_BG[num3], fg=FRM_FG[num3], font=(MUI,9,BD)
-                         )._pack(expand=True)
+                    fr3 = cFr(fr, W=20, H=ROW_H, bg=FRM_COLS[num3]["bg"], Bd=(1,GR))
+                    fr3._grid(R=row, C=col*3 +1)
+                    cLbl(fr3, text=str(num3), font=(MUI,9,BD), **FRM_COLS[num3])._grid()
 
                     key   = (num1, num2, num3)
-                    label = f"３連単 {num1}ー{num2}ー{num3}"
+                    label = f"{num1}ー{num2}ー{num3}"
 
-                    self._grid_data_cell(fr, "3T", 90, ROW_H, row, col*3+2, data, key, label, 1)
+                    self._grid_data_cell(fr, "3T", 90, ROW_H, row, col*3+2, key, label, 1)
 
                     row += 1
 
     #------------------------ 3連複 ------------------------
-    def _build_3F_KK(self, parent, data:dict, kk:dict):
+    def _build_3F_KK(self, parent):
 
         boats_2 = [2, 3, 4, 5]
         boats_3 = [3, 4, 5, 6]
@@ -792,32 +778,30 @@ class OddsWindow(tk.Tk):
             bg = FRM_BG[num1]
             fg = FRM_FG[num1]
 
-            hf = cFr(fr, bg=bg, W=100, H=27, Bd=(1, GR)) ;hf.pack_propagate(False)
-            hf._grid(R=0, C=col*3, Cspan=3, Stk="nsew")
-            cLbl(hf, text=str(num1), bg=bg, fg=fg, font=(MUI,9,BD))._pack(expand=True)
+            hf = cFr(fr, bg=bg, W=100, H=27, Bd=(1, GR))
+            hf._grid(R=0, C=col*3, Cspan=3)
+            cLbl(hf, text=str(num1), bg=bg, fg=fg, font=(MUI,9,BD))._grid()
 
             i   = ii
             row = 1
             b_3 = boats_3[:]
 
             for num2 in b_2:
-                fr2 = cFr(fr, W=20, H=ROW_H*i, bg=FRM_BG[num2], Rel=GR, bd=1)
-                fr2.pack_propagate(False)
-                fr2._grid(R=row, C=col*3, Rspan=i, Stk="nsew")
+                fr2 = cFr(fr, W=20, H=ROW_H*i, bg=FRM_BG[num2], Bd=(1,GR))
+                fr2._grid(R=row, C=col*3, Rspan=i)
                 cLbl( fr2, text=str(num2), bg=FRM_BG[num2], fg=FRM_FG[num2], font=(MUI,9,BD)
-                     )._pack(expand=True)
+                     )._grid()
 
                 for num3 in b_3:
-                    fr3 = cFr(fr, W=20, H=ROW_H, bg=FRM_BG[num3], Rel=GR, bd=1)
-                    fr3.pack_propagate(False)
-                    fr3._grid(R=row, C=col*3 +1, Stk="nsew")
+                    fr3 = cFr(fr, W=20, H=ROW_H, bg=FRM_BG[num3], Bd=(1,GR))
+                    fr3._grid(R=row, C=col*3 +1)
                     cLbl( fr3, text=str(num3), bg=FRM_BG[num3], fg=FRM_FG[num3], font=(MUI,9,BD)
-                         )._pack(expand=True)
+                         )._grid()
 
                     key   = (num1, num2, num3)
-                    label = f"３連複 {num1}={num2}={num3}"
+                    label = f"{num1}={num2}={num3}"
 
-                    self._grid_data_cell(fr, "3F", 90, ROW_H, row, col*3+2, data, key, label, 1)
+                    self._grid_data_cell(fr, "3F", 90, ROW_H, row, col*3+2, key, label, 1)
 
                     row += 1
                 del b_3[0]
@@ -834,53 +818,50 @@ class OddsWindow(tk.Tk):
 
         for i, num1 in enumerate(boats_4):
             row = 9 -i
-            hf  = cFr(fr, W=100, H=ROW_H, bg=FRM_BG[num1], Bd=(1, GR)) ;hf.pack_propagate(False)
-            hf._grid(R=row, C=i*3 +4, Cspan=3, Stk="nsew")
-            cLbl(hf, text=str(num1), bg=FRM_BG[num1], fg=FRM_FG[num1], font=(MUI,9,BD))._pack(expand=True)
+            hf  = cFr(fr, W=100, H=ROW_H, bg=FRM_BG[num1], Bd=(1, GR))
+            hf._grid(R=row, C=i*3 +4, Cspan=3)
+            cLbl(hf, text=str(num1), bg=FRM_BG[num1], fg=FRM_FG[num1], font=(MUI,9,BD))._grid()
 
             b_2 = [r for r in boats_5 if r not in out]
             for i2, num2 in enumerate(b_2, 1):
-                fr2 = cFr(fr, W=20, H=ROW_H, bg=FRM_BG[num2], Rel=GR, bd=1)
-                fr2.pack_propagate(False)
-                fr2._grid(R=row +i2, C=i*3 +4, Stk="nsew")
+                fr2 = cFr(fr, W=20, H=ROW_H, bg=FRM_BG[num2], Bd=(1,GR))
+                fr2._grid(R=row +i2, C=i*3 +4)
                 cLbl( fr2, text=str(num2), bg=FRM_BG[num2], fg=FRM_FG[num2], font=(MUI,9,BD)
-                     )._pack(expand=True)
+                     )._grid()
 
                 key   = (num1, num2)
-                label = f"拡連複 {num1} ≡ {num2} "
+                label = f"{num1} ≡ {num2}"
 
-                self._grid_data_cell(fr, "KK", 110, ROW_H, row+i2, i*3+5, kk, key, label, 2)
+                self._grid_data_cell(fr, "KK", 110, ROW_H, row+i2, i*3+5, key, label, 2)
 
             try:    del out[0]
             except: pass
 
     #----------------------- 2連単 -------------------------
-    def _build_2T(self, parent, data:dict):
+    def _build_2T(self, parent):
 
         self._block_header(parent, "2連単")
         fr = cFr(parent, bg=PANEL_BG) ;fr._pack(px=0, py=1)
 
         for row, num1 in enumerate(range(1, 7)):
-            fr1 = cFr(fr, W=20, H=120, bg=FRM_BG[num1], Rel=GR, bd=1)
-            fr1.pack_propagate(False)
-            fr1._grid(R=row *5, C=0, Rspan=5, Stk="nsew")
+            fr1 = cFr(fr, W=20, H=120, bg=FRM_BG[num1], Bd=(1,GR))
+            fr1._grid(R=row *5, C=0, Rspan=5)
             cLbl( fr1, text=str(num1), bg=FRM_BG[num1], fg=FRM_FG[num1], font=(MUI,9,BD)
-                 )._pack(expand=True)
+                 )._grid()
 
             for row2,  num2 in enumerate([r for r in range(1, 7) if r != num1]):
-                fr2 = cFr(fr, W=20, H=30, bg=FRM_BG[num2], Rel=GR, bd=1)
-                fr2.pack_propagate(False)
-                fr2._grid(R=row *5 +row2, C=1, Stk="nsew")
+                fr2 = cFr(fr, W=20, H=30, bg=FRM_BG[num2], Bd=(1,GR))
+                fr2._grid(R=row *5 +row2, C=1)
                 cLbl( fr2, text=str(num2), bg=FRM_BG[num2], fg=FRM_FG[num2], font=(MUI,9,BD)
-                     )._pack(expand=True)
+                     )._grid()
 
                 key   = (num1, num2)
-                label = f"２連単  {num1} ー {num2} "
+                label = f"{num1} ー {num2}"
 
-                self._grid_data_cell(fr, "2T", 80, ROW_H, row*5+row2, 2, data, key, label)
+                self._grid_data_cell(fr, "2T", 80, ROW_H, row*5+row2, 2, key, label)
 
     #------------------------ 2連複 ------------------------
-    def _build_2F(self, parent, data:dict):
+    def _build_2F(self, parent):
 
         self._block_header(parent, "2連複")
         fr = cFr(parent, bg=PANEL_BG) ;fr._pack(px=0, py=1)
@@ -888,23 +869,21 @@ class OddsWindow(tk.Tk):
         boats = [2, 3, 4, 5, 6]
         row   = 0
         for i, num1 in enumerate(range(1, 6)):
-            fr1 = cFr(fr, W=20, H=30*(5 -i), bg=FRM_BG[num1], Rel=GR, bd=1)
-            fr1.pack_propagate(False)
-            fr1._grid(R=row, C=0, Rspan=5 -i, Stk="nsew")
+            fr1 = cFr(fr, W=20, H=30*(5 -i), bg=FRM_BG[num1], Bd=(1,GR))
+            fr1._grid(R=row, C=0, Rspan=5 -i)
             cLbl( fr1, text=str(num1), bg=FRM_BG[num1], fg=FRM_FG[num1], font=(MUI,9,BD)
-                 )._pack(expand=True)
+                 )._grid()
 
             for num2 in boats:
-                fr2 = cFr(fr, W=20, H=30, bg=FRM_BG[num2], Rel=GR, bd=1)
-                fr2.pack_propagate(False)
-                fr2._grid(R=row, C=1, Stk="nsew")
+                fr2 = cFr(fr, W=20, H=30, bg=FRM_BG[num2], Bd=(1,GR))
+                fr2._grid(R=row, C=1)
                 cLbl( fr2, text=str(num2), bg=FRM_BG[num2], fg=FRM_FG[num2], font=(MUI,9,BD)
-                     )._pack(expand=True)
+                     )._grid()
 
                 key   = (num1, num2)
-                label = f"２連複 {num1} ＝ {num2} "
+                label = f"{num1} ＝ {num2}"
 
-                self._grid_data_cell(fr, "2F", 80, ROW_H, row, 2, data, key, label)
+                self._grid_data_cell(fr, "2F", 80, ROW_H, row, 2, key, label)
 
                 row += 1
 
@@ -912,38 +891,30 @@ class OddsWindow(tk.Tk):
             except: pass
 
     #--------------------- 単勝/複勝 -----------------------
-    def _build_others(self, parent, title, bet_type, data):
+    def _build_others(self, parent, bt_str, bet_type):
 
-        self._block_header(parent, title)
+        self._block_header(parent, bt_str)
         frm = cFr(parent, bg=PANEL_BG) ;frm._pack(px=4, py=10)
 
         for row, num1 in enumerate(range(1, 7)):
-            fr = cFr(frm, W=20, H=30, bg=FRM_BG[num1], Rel=GR, bd=1)
-            fr._grid(R=row, C=0, Stk="nsew") ;fr.pack_propagate(False)
-            cLbl(fr, text=num1, bg=FRM_BG[num1], fg=FRM_FG[num1], font=(MUI,9,BD))._pack(Exp=True)
+            fr = cFr(frm, W=20, H=30, bg=FRM_BG[num1], Bd=(1,GR))
+            fr._grid(R=row, C=0)
+            cLbl(fr, text=num1, bg=FRM_BG[num1], fg=FRM_FG[num1], font=(MUI,9,BD))._grid()
 
             key   = (num1,)
-            label = f"{title}        {num1}    "
+            label = f"{num1}"
 
-            self._grid_data_cell(frm, bet_type, 80, ROW_H, row, 1, data,  key, label)
+            self._grid_data_cell(frm, bet_type, 80, ROW_H, row, 1,  key, label)
 
     #-------------------------------------------------------
-    def _grid_data_cell(self, fr, bet_type, W, H, row, col, data, key, label, span=1):
+    def _grid_data_cell(self, fr, bet_type, W, H, row, col, key, label, span=1):
 
-        odds = data.get(key, "").replace("-", " - ")
-        cut  = self._is_cut(key, bet_type)
-        high = bool(odds) and parse_odds_min(odds) >= HIGH_THRESH[bet_type]
-
-        if odds == "欠場": cell_bg, cell_fg = CUT_BG, "black"
-        elif cut:          cell_bg, cell_fg = CUT_BG, CUT_FG
-        else:              cell_bg, cell_fg = NORM_BG, "#CC0000" if high else "#222222"
-
-        cell = cFr(fr, bg=cell_bg, W=W, H=H, Bd=(1,GR))
-        cell.pack_propagate(False)
-        cell._grid(R=row, C=col, Cspan=span, Stk="nsew")
-        lb = cLbl( cell, text=odds, bg=cell_bg, fg=cell_fg, font=(MUI,10),
-                    Anc="e", cursor="hand2" if (odds and not cut) else ""  )
-        lb._pack(fill="both", expand=True, px=5)
+        bg, fg = NORM_BG, "#222222"
+        cell = cFr(fr, bg=bg, W=W, H=H, Bd=(1,GR))
+        cell.pack_propagate(False)##########
+        cell._grid(R=row, C=col, Cspan=span)
+        lb = cLbl(cell ,Anc="e", text="", bg=bg, fg=fg, font=(MUI,10), cursor="")
+        lb._pack(fill="both", expand=True, px=5)#############
 
         self.grid_items[(bet_type, key)] = { "cell":cell, "label":lb, "bet_type":bet_type,
                                               "key":key,  "title":label                    }
@@ -954,32 +925,45 @@ class OddsWindow(tk.Tk):
         self.cell_refs.clear()
 
         for ref_key, meta in self.grid_items.items():
-            bt      = meta["bet_type"]
-            key     = meta["key"]
-            cell    = meta["cell"]
-            lb      = meta["label"]
+            bt       = meta["bet_type"]
+            key      = meta["key"]
+            cell     = meta["cell"]
+            lb       = meta["label"]
             odds_str = self._current_odds_str(bt, key)
             cut      = self._is_cut(key, bt)
 
             if odds_str == "欠場":
-                cell_bg, cell_fg = CUT_BG, "black"
+                bg, fg = CUT_BG, "black"
             elif cut:
-                cell_bg, cell_fg = CUT_BG, CUT_FG
+                bg, fg = CUT_BG, CUT_FG
             else:
-                high    = bool(odds_str) and parse_odds_min(odds_str) >= HIGH_THRESH[bt]
-                cell_bg = NORM_BG
-                cell_fg = "#CC0000" if high else "#222222"
+                high = bool(odds_str) and parse_odds_min(odds_str) >= HIGH_THRESH[bt]
+                bg   = NORM_BG
+                fg   = "#CC0000" if high else "#222222"
 
             if any(s[0] == bt and s[1] == key for s in self.selected):
-                cell_bg = HIL_BG
-
+                bg = HIL_BG
             elif self._is_linked_3T_from_selected(bt, key):
-                cell_bg = INCLUDE_BG
-            cell.config(bg=cell_bg)
-            lb.config( bg=cell_bg, fg=cell_fg, text=odds_str,
+                bg = INCLUDE_BG
+
+            cell.config(bg=bg)
+            lb.config( bg=bg, fg=fg, text=odds_str,
                        cursor=("hand2" if (odds_str and not cut) else "") )
 
             self._bind_grid_item(bt, key, meta["title"], cell, lb, bool(odds_str and not cut))
+
+        self._update_sub_panel()
+
+    #-------------------------------------------------------
+    def _clear_grid_cells(self):
+
+        self.cell_refs.clear()
+
+        for ref_key, meta in self.grid_items.items():
+            meta["cell"].config(bg=NORM_BG)
+            meta["label"].config(bg=NORM_BG, fg="#222222", text="", cursor="")
+            meta["cell"].unbind("<Button-1>")
+            meta["label"].unbind("<Button-1>")
 
         self._update_sub_panel()
 
@@ -1026,10 +1010,10 @@ class OddsWindow(tk.Tk):
             idx, _ = existing[0]
             self.selected.pop(idx)
         else:
-            self.selected.append((bet_type, key, label, ""))
+            self.selected.append((bet_type, key, label))
 
         self._refresh_grid_cells()
-        self._refresh_tree()
+        self._refresh_table()
 
     #-------------------------------------------------------
     def _is_cut(self, combo_key:tuple, bet_type:str) -> bool:
@@ -1095,7 +1079,7 @@ class OddsWindow(tk.Tk):
             return False
 
     #================= ベットテーブル更新 ==================
-    def _refresh_tree(self):
+    def _refresh_table(self):
 
         for w in self.inner.winfo_children(): w.destroy()
         self.tbl_rows.clear()
@@ -1103,55 +1087,46 @@ class OddsWindow(tk.Tk):
         valid_odds = []
 
         for ri, row_data in enumerate(self.selected):
+
             bt, key, label = row_data[0], row_data[1], row_data[2]
-            alloc_str      = row_data[3] if len(row_data) > 3 else ""
+            alloc          = row_data[3] if len(row_data) > 3 else None
+            var            = tk.IntVar(value=alloc)
             odds_str       = self._current_odds_str(bt, key)
             v              = parse_odds_min(odds_str)
 
             if v > 0: valid_odds.append(v)
 
-            row_bg = TBL_BG if ri % 2 == 0 else ALT_BG
-            row_fr = cFr(self.inner, bg=row_bg, H=CELL_H)
-            row_fr._grid(R=ri*2, C=0, Stk="ew") ;row_fr.Pgate()
+            bg = TBL_BG if ri % 2 == 0 else ALT_BG
+            fr = cFr(self.inner, bg=bg, H=CELL_H) ;fr._grid(R=ri*2, C=0)
 
-            for ci, (_, w) in enumerate(self._COL_DEF):
-                row_fr.Cconf(ci, Min=w)
+            for ci, (_, w) in enumerate(COL_DEF):
+                fr.Cconf(ci, Min=w)
 
-            cBtn( row_fr, text="×", font=(GUI,8,BD), fg="#CC2222", bg=row_bg, Bd=(1,GR),
-                  Com=lambda b=bt, k=key:self._delete_row(b, k) 
+            cBtn( fr, text="×", font=(GUI,8,BD), fg="#CC2222", bg=bg, Bd=(1,GR),
+                  Com=lambda b=bt, k=key:self._delete_row(b,k) 
                  )._grid(R=0, C=0)
 
-            cLbl( row_fr, text=self._type_label(bt), bg=row_bg, font=(MUI,9), Anc=CT
-                 )._grid(R=0, C=1)
+            cLbl(fr, text=LABELS[bt], bg=bg, font=(MUI,9))._grid(R=0, C=1)
+            cLbl(fr, text=label,      bg=bg, font=(MUI,9))._grid(R=0, C=2)
 
-            txt = label.split(" ",1)[1] if " " in label else label
-            cLbl( row_fr, text=txt, bg=row_bg, font=(MUI,9), Anc=CT
-                 )._grid(R=0, C=2)
-
-            cLbl( row_fr, text=f"{odds_str}      x", bg=row_bg, font=(MUI,10), px=4
+            cLbl( fr, text=f"{odds_str}      x", bg=bg, font=(MUI,10), px=4
                  )._grid(R=0, C=3, Stk="e")
 
-            var = tk.StringVar(value=alloc_str)
-            ent = cSpbx( row_fr, W=1, Txtv=var, font=(MUI,10), Bd=(1,GR),
-                                Frm=0, To=100, Inc=1, Jst="right", bg="#FFFEF0" )
-            ent._grid(R=0, C=4, px=(3,0), py=2)
+            cSpbx( fr, W=1, Txtv=var, font=(MUI,10), Bd=(1,GR),Frm=0, To=100, Inc=1
+                  )._grid(R=0, C=4, px=(3,0), py=2)
 
-            cLbl(row_fr, text="00 円  =", bg=row_bg, font=(MUI,9), Anc="sw")._grid(R=0, C=5)
+            cLbl(fr, text="00 円  =", bg=bg, font=(MUI,9), Anc="sw")._grid(R=0, C=5)
 
-            ret_lbl = cLbl(row_fr, text="", bg=row_bg, font=(MUI,10), Anc="e")
+            ret = f"{round(alloc *100 * parse_odds_min(odds_str)):,} 円" if alloc else ""
+
+            ret_lbl = cLbl(fr, text=ret, bg=bg, font=(MUI,10), Anc="e")
             ret_lbl._grid(R=0, C=6, px=(0,35))
-
-            if alloc_str:
-                try:
-                    amt = int(alloc_str) *100
-                    ret_lbl.config(text=f"{round(amt * parse_odds_min(odds_str)):,} 円")
-                except: pass
             #-----------------
             def _on_alloc_change(*a, idx_=ri, av=var, os_=odds_str, rl=ret_lbl):
                 raw = av.get()
                 try:
                     amt = int(raw) *100
-                    rl.config(text=f"{round(amt * parse_odds_min(os_)):,} 円   ")
+                    rl.config(text=f"{round(amt * parse_odds_min(os_)):,} 円")
                 except:
                     rl.config(text="")
 
@@ -1164,10 +1139,6 @@ class OddsWindow(tk.Tk):
 
             self.tbl_rows.append((var, ret_lbl, bt, key, odds_str))
 
-        #if self.selected:
-        #    cFr( self.inner, bg=SEP_C, H=1
-        #        )._grid(R=len(self.selected)*2, C=0, Cspan=6, Stk="ew")
-
         self.lbl_count.config(text=f"{len(self.selected)} 点")
         self._update_total_bet()
 
@@ -1177,13 +1148,6 @@ class OddsWindow(tk.Tk):
             self.lbl_synth.config(text=f"{sv:.1f}", fg=color, font=(MUI,11))
         else:
             self.lbl_synth.config(text="- -.-", fg="white", font=(MUI,11))
-
-    #-------------------------------------------------------
-    def _type_label(self, bt:str) -> str:
-
-        return {  "TT":"単勝",  "FF":"複勝", "KK":"拡連複",
-                  "2T":"2連単", "2F":"2連複",
-                  "3F":"3連複", "3T":"3連単"                }.get(bt, bt)
 
     #-------------------------------------------------------
     def _update_total_bet(self):
@@ -1259,9 +1223,8 @@ class OddsWindow(tk.Tk):
             lbl_syn = cLbl(self.sub_pannel, text="--.-", font=(MUI,9,BD), bg=PANEL_BG, Anc="e", W=4)
             lbl_syn._grid(R=row, C=3, px=(0,8), py=1, Stk="w")
 
-            btn_sel = cBtn( self.sub_pannel, text="全選択", font=(MUI,8), bg="#4A6A9A", fg="white",
-                             Rel=RA, Com=lambda b=bt: self._select_all_valid(b) )
-            btn_sel._grid(R=row, C=4, py=1)
+            cBtn( self.sub_pannel, text="全選択", font=(MUI,8), bg="#4A6A9A", fg="white",
+                   Rel=RA, Com=lambda b=bt:self._select_all_valid(b) )._grid(R=row, C=4, py=1)
 
             self.sub_pannel_widgets[bt] = {"count":lbl_cnt, "synth":lbl_syn}
 
@@ -1298,7 +1261,7 @@ class OddsWindow(tk.Tk):
                 widgets["synth"].config(text="ーー.ー", fg="#222222")
 
     #---------------- 全選択処理 ---------------------------
-    def _select_all_valid(self, bet_type: str):
+    def _select_all_valid(self, bet_type:str):
 
         changed = False
 
@@ -1314,15 +1277,36 @@ class OddsWindow(tk.Tk):
 
             if v > 0 and odds_str != "欠場" and not cut:
                 if not any(s[0] == bt and s[1] == key for s in self.selected):
-                    self.selected.append((bt, key, meta["title"], ""))
+                    self.selected.append((bt, key, meta["title"]))
                     changed = True
 
         if changed:
             self._refresh_grid_cells()
-            self._refresh_tree()
+            self._refresh_table()
+
+   # ----------------------------------
+    def _toggle_amount(self, k:int):
+
+        current_state = self.amount.get(k, False)
+        for amt in self.amount:
+            self.amount[amt] = False
+            
+        if not current_state:
+            self.amount[k] = True
+
+        self._update_amount_buttons()
 
     # ----------------------------------
-    def _fetch_Players(self, date:str, venue_id:int, race_no:int):
+    def _update_amount_buttons(self):
+
+        for btn, k in zip(self.amount_btns, [1,3,5,10]):
+            if self.amount.get(k, False):
+                btn._config(**YEL2_ON)
+            else:
+                btn._config(**AMOUNT_BT)
+
+    # ----------------------------------
+    def _fetch_Players(self):
 
         sql = """
             SELECT rp.frame_no      AS fr_no,
@@ -1334,11 +1318,12 @@ class OddsWindow(tk.Tk):
                AND rp.race_no  =?
           ORDER BY frame_no
              """
-        rows         = dal.fetch_all(sql, (date, venue_id, race_no))
-        self.players = {i:p for i, p in rows} if rows else {}
+        rows = dal.fetch_all(sql, (self.date, self.venue_id, self.race_no))
+
+        return {i:p for i, p in rows} if rows else {}
 
     # ----------------------------------
-    def _fetch_deadline(self, date:str, venue_id:int, race_no:int):
+    def _fetch_deadline(self):
 
         sql = """
             SELECT deadline_vote AS dline
@@ -1347,9 +1332,8 @@ class OddsWindow(tk.Tk):
                AND venue_id =? 
                AND race_no  =?
              """
-        out = dal.fetch_one(sql, (date, venue_id, race_no))
 
-        return out
+        return dal.fetch_one(sql, (self.date, self.venue_id, self.race_no))[0]
 
     # ----------------------------------
     def _on_charge(self, reload:bool=False):
@@ -1362,11 +1346,10 @@ class OddsWindow(tk.Tk):
                     break
 
             if not amount:
-                messagebox.showwarning("入金", "入金する金額を選択してください。")
+                messagebox.showwarning("入金", "入金 金額を選択してください")
                 return
-
             venue_name = VENUES[self.venue_id]
-            if not messagebox.askyesno("入金確認", f"【 {amount:,} 円 】入金を行いますか？"):
+            if not messagebox.askyesno("入金確認", f"【 {amount*1000:,} 円 】入金 実行します"):
                 return
 
         k  = os.environ.get("MBRACE_KANYUSHA", "")
@@ -1375,7 +1358,7 @@ class OddsWindow(tk.Tk):
         bp = os.environ.get("MBRACE_BETPW", "")
 
         if not all([k, a, ap, bp]):
-            messagebox.showerror("設定エラー", "加入者番号・暗証番号・パスワードが環境変数に設定されていません。")
+            messagebox.showerror("設定エラー", "各 ID/PW が設定されていません")
             return
         kw   = "入金処理" if not reload else "残高確認"
         prog = tk.Toplevel(self)
@@ -1389,18 +1372,21 @@ class OddsWindow(tk.Tk):
             buyer = None
             try:
                 buyer = SeleniumBuyer( kanyusha_no=k,
-                                          ansyo_no=a,
-                                           auth_pw=ap,
-                                            bet_pw=bp,
-                                          headless=False,
-                                           timeout=10     )
+                                         ansyo_no=a,
+                                          auth_pw=ap,
+                                           bet_pw=bp,
+                                         headless=False,
+                                          timeout=10     )
                 buyer.login(venue_id=self.venue_id)
                 new_balance = buyer.execute_charge(amount=amount, reload=reload)
 
                 self.after(0, lambda:self._complete_charge(prog, new_balance, amount, reload))
 
             except Exception as e:
-                self.after(0, lambda:(prog.destroy(), messagebox.showerror("エラー", f"{e}")))
+                err_type = type(e).__name__
+                err_msg  = str(e)
+                self.after(0, lambda:( prog.destroy(),
+                                       messagebox.showerror(f"{err_type}", f"{err_msg}") ))
             finally:
                 if buyer:
                     buyer.shutdown()
@@ -1416,29 +1402,9 @@ class OddsWindow(tk.Tk):
 
         self.remain.config(text=new_balance)
         if not reload:
-            messagebox.showinfo("入金完了", f"{amount:,}円 入金\n残高: {new_balance}")
+            messagebox.showinfo("入金完了", f"{amount*1000:,}円 入金\n残高: {new_balance}")
         else:
             messagebox.showinfo("更新完了", f"\n残高: {new_balance}")
- # ----------------------------------
-    def _toggle_amount(self, k: int):
-
-        current_state = self.amount.get(k, False)
-        for amt in self.amount:
-            self.amount[amt] = False
-            
-        if not current_state:
-            self.amount[k] = True
-
-        self._update_amount_buttons()
-
-    # ----------------------------------
-    def _update_amount_buttons(self):
-
-        for btn, k in zip(self.amount_btns, TRANSFER):
-            if self.amount.get(k, False):
-                btn._config(**YEL2_ON)
-            else:
-                btn._config(**AMOUNT_BT)
 
     # ======================== 購入ダイアログ ========================
     def _open_purchase_dialog(self):
@@ -1447,8 +1413,8 @@ class OddsWindow(tk.Tk):
             tk.messagebox.showwarning("購入", "購入対象が選択されていません")
             return
 
-        no_amount = [ s[2] for s in self.selected if not (len(s) > 3 and s[3].strip()) ]
-        not_int   = [ s[2] for s in self.selected if not s[3].isdigit()]
+        no_amount = [ s[2] for s in self.selected if not (len(s) > 3 and s[3]) ]
+        not_int   = [ s[2] for s in self.selected if len(s) > 3 and not isinstance(s[3],int)]
 
         if no_amount:
             msg = "金額未入力の組み合わせがあります:\n"
@@ -1467,7 +1433,7 @@ class OddsWindow(tk.Tk):
 
         dlg = tk.Toplevel(self)
         dlg.title("自動購入 設定")
-        dlg.geometry("480x450+2000+700")
+        dlg.geometry("420x370+2060+700")
         dlg.resizable(False, False)
         dlg.grab_set()
         dlg.configure(bg="#f5f5f5")
@@ -1506,12 +1472,12 @@ class OddsWindow(tk.Tk):
         tk.Checkbutton( opt_frm, text="ヘッドレス（ブラウザ非表示）",
                         variable=headless_var, bg="#f5f5f5", font=(MUI,9) ).pack(anchor="w")
 
-        n_bets    = sum(1 for s in self.selected if len(s) > 3 and s[3].strip())
+        n_bets    = sum(1 for s in self.selected if len(s) > 3 and s[3])
         total_yen = 0
 
         for s in self.selected:
             try:
-                total_yen += int(s[3].replace(",", "")) * 100
+                total_yen += s[3] *100
             except Exception:
                 pass
 
@@ -1526,7 +1492,7 @@ class OddsWindow(tk.Tk):
             ap = ent_authpw.get().strip()
             bp = ent_betpw.get().strip()
             if not all([k, a, ap, bp]):
-                tk.messagebox.showwarning("入力不足", "全項目を入力してください。", parent=dlg)
+                tk.messagebox.showwarning("入力不足", "全項目を入力してください", parent=dlg)
                 return
             dlg.destroy()
             self._run_purchase(k, a, ap, bp, dry_run=dry_var.get(), headless=headless_var.get())
@@ -1636,10 +1602,10 @@ def main():
     parser.add_argument("--interval", default=1,  type=int, help="更新間隔(分)")
     args = parser.parse_args()
 
-    app = OddsWindow( date         = args.date,
-                      venue_id     = args.venue,
-                      race_no      = args.race,
-                      interval_min = args.interval, )
+    app = OddsWindow( date     = args.date,
+                      venue_id = args.venue,
+                      race_no  = args.race,
+                      interval = args.interval, )
     app.mainloop()
 
 #===========================================================

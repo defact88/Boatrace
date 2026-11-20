@@ -20,10 +20,14 @@ BT_KEY = "ファン感謝３Ｄａｙｓボートレースバトルトーナメ�
 HEADERS = [ "モーター", "使用 節数", "使用レース", " 1着 率 ", "2連対率",   "3連対率",
             "優出 回数", "優勝 回数", "部品交換 回数", "セット交換"    ]
 
-PARTS = [ ("プロペラ", "プロペラ"), ("ピストン", "ピストン"), ("ピストンリング", "リング"),
-          ("電気一式", "電気"), ("キャブレター", "キャブ"), ("シリンダ", "シリンダ"),
-          ("クランクシャフト", "シャフト"),("ギヤケース", "ギヤ"),
-          ("キャリアボデー", "キャリアボデー")                                        ]
+PARTS = [ ("ピストンリング","リング"),("キャブレター","キャブ"),("電気一式","電気"), 
+          ("ギヤケース","ギヤ"),("プロペラ","プロペラ"), ("ピストン×１","ピストン×１"),
+          ("ピストン×２","ピストン×２"),("シリンダ","シリンダ"),
+          ("クランクシャフト","シャフト"), ("キャリアボデー","キャリボ")                  ]
+
+IMPACT = ["プロペラ","ピストン×１","ピストン×２","シリンダ","シャフト","キャリボ"]
+
+SET_PARTS = {'ピストン×２', 'シリンダ'}
 
 GUI, MUI       = "Yu Gothic UI", "Meiryo UI"
 BD             = "bold"
@@ -79,11 +83,8 @@ FIN  = [ dict(font=(MUI, 8,BD), bg="white", Anc=CT),
 
 SLIT =  dict(font=(MUI, 7   ), bg="white", Anc=CT)
 
-SET_PARTS = {'ピストン', 'シリンダ'}
-
-
 #-----------------------------
-def _to_date(x) -> date:
+def to_date(x) -> date:
 
     if isinstance(x, date): return x
     if isinstance(x,  str): return dt.fromisoformat(x)
@@ -92,7 +93,7 @@ def _to_date(x) -> date:
 #-----------------------------
 def _date(d:str, md:bool=False) -> str:
 
-    d = _to_date(d)
+    d = to_date(d)
     if md: return f"{d.month}月 {d.day}日"
     else:  return f"{d.year}年    {d.month}月 {d.day}日"
 #-----------------------------
@@ -104,7 +105,7 @@ def w_txt(s:str) -> str:
 
 #=====================================================================
 class MotorAnalysisWindow(tk.Toplevel):
-    def __init__(self, master, motor_no:int, venue_id:int, upd_m:int):
+    def __init__(self, master, motor_no:int, date_iso:str, venue_id:int, upd_m:str):
         super().__init__(master)
 
         self.title("")
@@ -112,13 +113,11 @@ class MotorAnalysisWindow(tk.Toplevel):
 
         self.motor_no = motor_no
         self.venue_id = venue_id
-        if (int(upd_m[:2]) < dt.now().month) or (  int(upd_m[:2]) == dt.now().month and
-                                                  int(upd_m[:-2]) <= dt.now().day       ):
-            y = dt.now().year
-        else:
-            y = dt.now().year -1
+
+        c = to_date(date_iso)
+        y = c.year-1 if date_iso < f"{c.year}-{upd_m}" else c.year
         self.date_from = f"{y}-{upd_m}"
-        self.date_to   = dt.now().strftime("%Y-%m-%d")
+        self.date_to   = date_iso
         self._build_ui()
         self._refresh_data()
 
@@ -136,9 +135,9 @@ class MotorAnalysisWindow(tk.Toplevel):
         fr_left._grid(R=0, C=0, padx=(0,20), Stk=ALL) ;fr_left.Pgate()
 
         fr_stats = cFr(fr_left, W=200, H=302, Bd=(1,SD))
-        fr_parts = cFr(fr_left, W=200, H=302, Bd=(1,SD))
+        fr_parts = cFr(fr_left, W=200, H=332, Bd=(1,SD))
         fr_stats._grid(R=0, C=0,            Stk=ALL) ;fr_stats.Pgate()
-        fr_parts._grid(R=1, C=0, py=(76,0), Stk=ALL) ;fr_parts.Pgate()
+        fr_parts._grid(R=1, C=0, py=(46,0), Stk=ALL) ;fr_parts.Pgate()
 
         fr_stats.Cconf(0, Min= 99) ;fr_stats.Cconf(1, Min=99)
         fr_parts.Cconf(0, Min=110) ;fr_parts.Cconf(1, Min=88) ;fr_parts.Rconf(0, Min=30)
@@ -158,7 +157,7 @@ class MotorAnalysisWindow(tk.Toplevel):
         cLbl(fr_parts, Anc="w", text="交換部品", **HDR_BF, font=(MUI,9))._grid(R=0, C=1, Stk=ALL)
         self.parts_labels[0] = lbl
 
-        for r, txt in zip(range(1,11), PARTS):
+        for r, txt in zip(range(1,12), PARTS):
             fr_parts.Rconf(r, Min=30)
             cLbl(fr_parts, text=txt[0], **BTN_BF, font=(MUI,9), Bd=(1,RD))._grid(R=r, C=0, Stk=ALL)
             lb = cLbl(fr_parts, text="-", bg="white", font=(MUI,10), Bd=(1,GR))
@@ -236,9 +235,9 @@ class MotorAnalysisWindow(tk.Toplevel):
             self.stat_labels[0].config(text=f"{str(self.motor_no)} 号機")
             self.stat_labels[1].config(text=f"{rows1['series_cnt']} 節")
             self.stat_labels[2].config(text=f"{rc} 回")
-            self.stat_labels[3].config(text=f"{(rows1['win1']/rc*100):.1f}%")
-            self.stat_labels[4].config(text=f"{(rows1['win2']/rc*100):.1f}%")
-            self.stat_labels[5].config(text=f"{(rows1['win3']/rc*100):.1f}%")
+            self.stat_labels[3].config(text=f"{(rows1['win1']/rc*100):.1f} %")
+            self.stat_labels[4].config(text=f"{(rows1['win2']/rc*100):.1f} %")
+            self.stat_labels[5].config(text=f"{(rows1['win3']/rc*100):.1f} %")
             self.stat_labels[6].config(text=f"{rows1['fin']}")
             self.stat_labels[7].config(**opt)
 
@@ -298,6 +297,7 @@ class MotorAnalysisWindow(tk.Toplevel):
         self.counter = Counter()
 
         for r, rows in enumerate(series_groups):
+            self.parts[r] = {}
             fr_block = cFr(self.fr_body, W=337, H=178, Bd=(1,SD))
             fr_block._grid(R=r, C=0, py=(0,20))
 
@@ -355,19 +355,20 @@ class MotorAnalysisWindow(tk.Toplevel):
                 cLbl(fr_data, text=txt, **FIN[i], fg=fg, Bd=(1,GR)  )._grid(R=2, C=c, Stk=ALL)
 
                 if row["parts"]:
-                    rep_parts = [s.strip("×１２３４") for s in row["parts"].split(",")]
+                    rep_parts = [s for s in row["parts"].split(",")]
+                    rep_parts = [(s.strip("×１２３４") if "リング" in s else s) for s in rep_parts ]
                     self.counter.update(rep_parts)
                     set_parts += 1 if SET_PARTS.issubset(rep_parts) else 0
-                    self.parts[row["date"]] = Counter(rep_parts)
+                    self.parts[r][c] = Counter(rep_parts)
 
-                opt = dict(   bg="#fffdbb"  if len(rep_parts)          else "white",
-                              fg="red"      if "プロペラ" in rep_parts else "black",
-                            font=(MUI,8,BD) if "プロペラ" in rep_parts else (MUI,8)  )
+                opt = dict(   bg="#fffdbb"  if len(rep_parts)      else "white",
+                              fg="red"      if any(p in rep_parts for p in IMPACT) else "black",
+                            font=(MUI,8,BD) if any(p in rep_parts for p in IMPACT) else (MUI,8)  )
                 lbl = cLbl( fr_data, text=f"{len(rep_parts)}" if rep_parts else "", Bd=(1,GR),
                             **opt )
                 lbl._grid(R=3, C=c, Stk=ALL)
                 if rep_parts:
-                    lbl.bind("<Button-1>", lambda e, d=row["date"]:self._show_parts(d)) 
+                    lbl.bind("<Button-1>", lambda e, r=r, c=c, d=row["date"]:self._show_parts(r,c,d)) 
                     lbl._config(cursor="hand2")
 
                 if row["f_lvl"] != 0 or row["rank"] != 0:
@@ -391,17 +392,19 @@ class MotorAnalysisWindow(tk.Toplevel):
         self.stat_labels[8].config(text=rep_total)
         self.stat_labels[9].config(text=set_parts if set_parts else "-")
 
-        for r, key in enumerate(PARTS, 1):
-            cnt = self.counter[key[1]]
-            self.parts_labels[r]._config(text=cnt if cnt else "-")
+        self._all_parts()
     #-----------------------------------
-    def _show_parts(self, d):
+    def _show_parts(self, series, c,  d):
 
         self.parts_labels[0]._config(text=_date(d, md=True))
 
         for r, key in enumerate(PARTS, 1):
-            cnt = self.parts[d][key[1]]
-            self.parts_labels[r]._config(text=cnt if cnt else "")
+            cnt = self.parts[series][c][key[1]]
+            opt = dict(fg="red", font=(MUI,9,BD)) if key[1] in IMPACT and cnt else (
+                  dict(fg="black", font=(MUI,9)))
+            bg = "#fffdbb" if cnt else "white"
+            self.parts_labels[r]._config(text=cnt if cnt else "", bg=bg, **opt)
+
     #-----------------------------------
     def _all_parts(self):
 
@@ -409,7 +412,10 @@ class MotorAnalysisWindow(tk.Toplevel):
 
         for r, key in enumerate(PARTS, 1):
             cnt = self.counter[key[1]]
-            self.parts_labels[r]._config(text=cnt if cnt else "-")
+            opt = dict(fg="red", font=(MUI,9,BD)) if key[1] in IMPACT and cnt else (
+                  dict(fg="black", font=(MUI,9)))
+            bg = "white"
+            self.parts_labels[r]._config(text=cnt if cnt else "-", bg=bg, **opt)
     # --------------------------------------------
     def _point_for(self, grade:int|None, final:int|None, rank:int|None, s_name:str):
 

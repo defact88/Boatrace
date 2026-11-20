@@ -18,7 +18,7 @@ Y_SET   = [ -20, 20, -5,-50,-45, 60,
 
 Y_SET2  = [   5, 20,-10,  0, 20, 28,
              28, 18,  0, 35, 15, 28, 
-             28, 25,-20, 50, 20, 35,
+             28, 25,-15, 50, 20, 35,
              28, 25, 15, 15, 28, 25, ]
 
 #-----------------------------
@@ -36,7 +36,7 @@ def brouse_live(date_iso:str, v_id:int):
         for w in old_windows:
             w.close()
         if old_windows:
-            time.sleep(0.4)
+            time.sleep(0.5)
     except Exception:
         pass
 
@@ -53,27 +53,25 @@ def brouse_live(date_iso:str, v_id:int):
                          "-new-window", url]
 
     subprocess.Popen(cmd, shell=False)
-    time.sleep(0.9)
+    time.sleep(0.5)
 
-    user32 = ctypes.windll.user32
-    hwnd   = user32.GetForegroundWindow()
+    user32  = ctypes.windll.user32
+    hwnd    = user32.GetForegroundWindow()
     user32.MoveWindow(hwnd, 1296, 0, 1271, 748, True)
-
+    time.sleep(0.5)
     windows = gw.getWindowsWithTitle('Player')
-    if windows:
-        x, y = pyautogui.position()
-        win = windows[0]
-        win.activate()
-        time.sleep(0.5)
 
+    if windows:
+        x, y  = pyautogui.position()
+        win   = windows[0]
+        win.activate()
         bar_x = win.left +int(win.width * 0.38) +Y_SET[v_id-1]
-        bar_y = win.bottom - 55 
-        
+        bar_y = win.bottom - 53
+
+        time.sleep(0.8)
         pyautogui.click(bar_x, bar_y)
-        time.sleep(1.0)
         time.sleep(0.3)
-        pyautogui.click(win.left+100, win.bottom-35)
-        pyautogui.click(win.left+116, win.bottom-35)
+        pyautogui.click(win.left+112, win.bottom-35)
         pyautogui.moveTo(x, y)
 
 #=====================================================================
@@ -84,7 +82,7 @@ def brouse_replay(date_iso:str, v_id:int, race_no:int):
         for w in old_windows:
             w.close()
         if old_windows:
-            time.sleep(0.4)
+            time.sleep(0.5)
     except Exception:
         pass
 
@@ -102,28 +100,27 @@ def brouse_replay(date_iso:str, v_id:int, race_no:int):
                          "-new-window", url]
 
     subprocess.Popen(cmd, shell=False)
-    time.sleep(0.9)
+    time.sleep(0.5)
 
-    user32 = ctypes.windll.user32
-    hwnd   = user32.GetForegroundWindow()
+    user32  = ctypes.windll.user32
+    hwnd    = user32.GetForegroundWindow()
     user32.MoveWindow(hwnd, 1296, 0, 1271, 748, True)
-
+    time.sleep(0.5)
     windows = gw.getWindowsWithTitle('Player')
+
     if windows:
         x, y = pyautogui.position()
-        win = windows[0]
+        win  = windows[0]
         win.activate()
-        time.sleep(0.5)
-
         bar_x = win.left +int(win.width * 0.38) +Y_SET[v_id-1]
-        bar_y = win.bottom - 55 
-        
-        pyautogui.click(bar_x, bar_y)
-        time.sleep(1.0)
+        bar_y = win.bottom - 53
+
+        time.sleep(0.8)
         pyautogui.click(bar_x, bar_y)
         time.sleep(0.3)
-        pyautogui.click(win.left+100, win.bottom-35)
-        pyautogui.click(win.left+116, win.bottom-35)
+        pyautogui.click(bar_x, bar_y)
+        time.sleep(0.3)
+        pyautogui.click(win.left+112, win.bottom-35)
         pyautogui.moveTo(x, y)
 
 #=====================================================================
@@ -152,28 +149,27 @@ def brouse_tenji(date_iso:str, v_id:int, race_no:int):
                          "-new-window", url]
 
     subprocess.Popen(cmd, shell=False)
-    time.sleep(0.9)
+    time.sleep(0.5)
 
-    user32 = ctypes.windll.user32
-    hwnd   = user32.GetForegroundWindow()
+    user32  = ctypes.windll.user32
+    hwnd    = user32.GetForegroundWindow()
     user32.MoveWindow(hwnd, 1296, 0, 1271, 748, True)
-
+    time.sleep(0.5)
     windows = gw.getWindowsWithTitle('Player')
-    if windows:
-        x, y = pyautogui.position()
-        win = windows[0]
-        win.activate()
-        time.sleep(0.5)
 
+    if windows:
+        x, y  = pyautogui.position()
+        win   = windows[0]
+        win.activate()
         bar_x = win.left +int(win.width * 0.28) +Y_SET2[v_id-1]
-        bar_y = win.bottom - 55 
-        
-        pyautogui.click(bar_x, bar_y)
-        time.sleep(1.0)
+        bar_y = win.bottom - 53 
+
+        time.sleep(0.8)
         pyautogui.click(bar_x, bar_y)
         time.sleep(0.3)
-        pyautogui.click(win.left+100, win.bottom-35)
-        pyautogui.click(win.left+116, win.bottom-35)
+        pyautogui.click(bar_x, bar_y)
+        time.sleep(0.3)
+        pyautogui.click(win.left+114, win.bottom-35)
         pyautogui.moveTo(x, y)
 
 #=====================================================================

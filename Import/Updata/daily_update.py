@@ -1,5 +1,5 @@
 ﻿# -*- coding: utf-8 -*-
-# C:\boatrace\Import\daily_insert.py
+# C:\boatrace\Import\daily_update.py
 
 from __future__ import annotations
 from pathlib    import Path
@@ -12,7 +12,7 @@ from queries import Query
 import Dal as dal
 
 BASE      = Path(r"C:\boatrace")
-LOG_PATH  = Path(r"C:\boatrace\Archive\logs\daily_insert")
+LOG_PATH  = Path(r"C:\boatrace\Archive\logs\daily_update")
 BEF_PATH  = Path(r"C:\boatrace\Import\Updata\ETL_Before_info.py")
 ODDS_PATH = Path(r"C:\boatrace\Import\Updata\ETL_odds_data.py")
 PAY_PATH  = Path(r"C:\boatrace\Import\Updata\ETL_payouts_data.py")
@@ -148,7 +148,7 @@ def run_ETL(date_f:str, date_t:str, background:bool):
 
     else:
         ETL_Before_info.main(date_f, date_t)
-        ETL_odds_data.main(date_f, date_t, quiet_mode=True)
+        ETL_odds_data.main(date_f, date_t, quiet_mode=background)
         ETL_payouts_data.main(date_f, date_t, quiet_mode=True)
         get_player_schedule.get_schedule(registed_players=True)
 

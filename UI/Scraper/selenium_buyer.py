@@ -8,7 +8,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by  import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support    import expected_conditions as EC
-from selenium.common.exceptions    import TimeoutException, NoSuchElementException
+from selenium.common.exceptions    import TimeoutException, NoSuchElementException, NoAlertPresentException
 import undetected_chromedriver as uc
 import os, re, time, concurrent.futures, json
 
@@ -27,8 +27,7 @@ fh.setFormatter(formatter)
 logger.addHandler(fh)
 
 TOP_PAGE     = "https://www.boatrace.jp"
-LOGIN_URL    = f"{TOP_PAGE}/owpc/pc/login?authAfterUrl=/%3FvoteTagId%3DcommonHead"
-BASE_BET     = "https://ib.mbrace.or.jp/tohyo-ap-pctohyo-web"
+LOGIN_URL    = f"{TOP_PAGE}/owpc/pc/login"
 
 KACHISHIKI_SEL = { "TT":"#betkati1 a",
                    "FF":"#betkati2 a",
@@ -53,7 +52,10 @@ SEL_CONF_AMT    = "#distamoTotal"
 SEL_CONF_PW     = "#transferBetPassword"
 
 #=====================================================================
-class PurchaseError(Exception):  pass
+class PurchaseError(Exception):
+    def __init__(self, message: str = ""):
+        super().__init__(message)
+        logger.error(f"{type(self).__name__}: {message}")
 class LoginError(PurchaseError): pass
 class BetError(PurchaseError):   pass
 
@@ -86,7 +88,15 @@ class SeleniumBuyer:
         opts.binary_location = (r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe")
 
         if headless: opts.add_argument("--headless=new")
+        block_domains = [
+           "MAP ://gunosy.com 127.0.0.1",
+           "MAP *.yahoo.co.jp 127.0.0.1",
+           "MAP *.googleadservices.com 127.0.0.1",
+           "MAP *.doubleclick.net 127.0.0.1",
+           "MAP *.googletagmanager.com 127.0.0.1",
+           "MAP *.google-analytics.com 127.0.0.1",]
 
+        opts.add_argument(f"--host-resolver-rules={','.join(block_domains)}")
         prefs = {
             "credentials_enable_service": False,
             "profile.password_manager_enabled": False,
@@ -99,6 +109,8 @@ class SeleniumBuyer:
         opts.add_argument("--restore-last-session=false") 
         opts.add_argument("--disable-session-crashed-bubble")
         opts.add_argument("--disable-notifications")
+        opts.add_argument("--host-resolver-rules=MAP tr.gunosy.com 127.0.0.1")
+        opts.add_argument("--disable-features=BraveShields")
         opts.add_argument("--disable-features=BraveRewards,BraveAds,BraveWallet")
         opts.add_argument("--disable-features=IsolateOrigins,site-per-process")
         opts.page_load_strategy = 'eager' 
@@ -121,7 +133,7 @@ class SeleniumBuyer:
     #-----------------------------------------------------------------
     def _navigate_to_bet_window(self):
 
-        self._driver.set_window_size(1000, 950)
+        self._driver.set_window_size(1200, 950)
         self._driver.set_window_position(1000, 450)
 
         self._driver.get(TOP_PAGE)
@@ -130,7 +142,7 @@ class SeleniumBuyer:
         handles_before = set(self._driver.window_handles)
 
         try:
-            self._wait(3).until(EC.element_to_be_clickable((By.ID,"commonHead"))).click()
+            self._driver.find_element(By.ID,"commonHead").click()
             logger.info("「ログイン」ボタン検知 OK → クリック")
         except TimeoutException:
             logger.warning("「ログイン」ボタンク検知 NG")
@@ -140,12 +152,11 @@ class SeleniumBuyer:
             for fid, val in [ ("in_KanyusyaNo", self.kanyusha_no),
                               ("in_AnsyoNo",    self.ansyo_no),
                               ("in_PassWord",   self.auth_pw)     ]:
-                el = self._driver.find_element(By.ID, fid)
-                el.send_keys(val)
+                self._driver.find_element(By.ID, fid).send_keys(val)
 
             handles_before = set(self._driver.window_handles)
-            btn            = self._driver.find_element(By.NAME, "TENTP017A_2")
-            ActionChains(self._driver).move_to_element(btn).click().perform()
+            btn = self._wait(1).until(EC.element_to_be_clickable((By.NAME, "TENTP017A_2")))
+            self._driver.execute_script("arguments[0].click();", btn)
             logger.info("「ログイン」ボタン クリック →")
 
         except TimeoutException:
@@ -153,7 +164,7 @@ class SeleniumBuyer:
 
         if len(self._driver.window_handles) == 1:
             try:
-                self._wait(1).until(EC.element_to_be_clickable((By.ID,"commonHead"))).click()
+                self._driver.find_element(By.ID,"commonHead").click()
                 logger.info("「投票」ボタン検知 OK → クリック")
             except TimeoutException:
                 logger.warning("「投票」ボタンク検知 NG")
@@ -181,13 +192,26 @@ class SeleniumBuyer:
         self._driver.set_window_position(800, 300)
 
         selector = f"#jyo{venue_id:02d} a"
-        logger.info(f"場選択実行: {venue_id} →")
 
+        logger.info(f"場選択実行: {venue_id} →")
         try:
             btn = self._wait(3).until( EC.element_to_be_clickable((By.CSS_SELECTOR, selector)))
             btn.click()
-        except TimeoutException:
-            raise LoginError("場選択ボタンが見つかりません")
+        except Exception:
+            logger.info(f"告知ウィンドウ確認→クローズ")
+            try:
+                cb = self._wait(3).until(EC.element_to_be_clickable(( By.CSS_SELECTOR,
+                                                                          "#isAllread" )))
+                cb.click()
+                self._driver.find_element(By.ID ,"newsoverviewdispCloseButton").click()
+
+            except Exception:
+                raise LoginError("告知ウィンドウ クローズ失敗")
+            try:
+                btn = self._driver.find_element(By.CSS_SELECTOR, selector)
+                btn.click()
+            except Exception:
+                raise LoginError("場選択ボタンクリック失敗")
 
         try:
             self._wait(3).until(lambda d:"betcom" in d.current_url or "nextrace" in d.current_url)
@@ -229,13 +253,7 @@ class SeleniumBuyer:
 
         for item in selected:
             bet_type, key, label = item[0], item[1], item[2]
-            alloc_str            = item[3] if len(item) > 3 else ""
-
-            try:
-                lot = int(alloc_str.replace(",", ""))
-            except ValueError:
-                result["skipped"].append(label)
-                continue
+            lot                = item[3] if len(item) > 3 else ""
 
             bets.append((bet_type, key, label, lot))
 
@@ -555,7 +573,7 @@ class SeleniumBuyer:
                 raise BetError(f"「入金」タブ クリック失敗: {e}")
             #===========
             try:
-                unit_amount  = amount // 1000
+                unit_amount  = amount
                 amount_input = self._driver.find_element(By.CSS_SELECTOR, "#chargeInstructAmt")
                 amount_input.send_keys(str(unit_amount))
                 time.sleep(0.3)
@@ -573,53 +591,48 @@ class SeleniumBuyer:
                 raise BetError("パスワード入力フォーム検知失敗")
             #===========
             try:
-                vote_btn = self._driver.find_element(By.CSS_SELECTOR, "#executeCharge a")
-                vote_btn.click()
+                self._driver.find_element(By.CSS_SELECTOR, "#executeCharge a").click()
                 logger.info("「入金する」ボタン クリック")
                 time.sleep(0.3)
             except Exception as e:
-                raise BetError(f"「入金する」ボタン クリック失敗: {e2}")
+                raise BetError(f"「入金する」ボタン クリック失敗: {e}")
             #===========
             try:
-                ok_btn = self._driver.find_element(By.CSS_SELECTOR, "#ok")
-                ok_btn.click()
+                self._driver.find_element(By.CSS_SELECTOR, "#ok").click()
                 logger.info("確認ダイアログ「OK」ボタン クリック")
                 time.sleep(0.3)
             except Exception as e:
                 logger.warning(f"確認ダイアログ「OK」ボタン 検知失敗: {e}")
             #===========
             try:
-                close_btn = self._driver.find_element(By.CSS_SELECTOR, "#closeChargecomp a")
-                close_btn.click()
+                self._driver.find_element(By.CSS_SELECTOR, "#closeChargecomp a").click()
                 logger.info("入金結果画面「閉じる」ボタン クリック")
-                time.sleep(0.3)
+                time.sleep(0.5)
             except TimeoutException:
                 logger.warning("入金結果画面「閉じる」ボタン 検知失敗")
 
-        #===========
-        try:
-            deposit_tab = self._driver.find_element(By.ID, "gnavi01")
-            deposit_tab.click()
-            time.sleep(0.3)
-            logger.info("「入金・精算」タブ クリック")
-        except Exception as e:
-            raise BetError(f"「入金・精算」タブ クリック失敗: {e}")
-        #===========
-        try:
-            nyukin_link = self._driver.find_element(By.CSS_SELECTOR, "#charge a")
-            nyukin_link.click()
-            time.sleep(0.3)
-            logger.info("「入金」タブ クリック")
-        except Exception as e:
-            raise BetError(f"「入金」タブ クリック失敗: {e}")
-        #===========
-        try:
-            vote_btn = self._driver.find_element(By.CSS_SELECTOR, "#closeCharge a")
-            vote_btn.click()
-            logger.info("「キャンセル」ボタン クリック完了")
-            time.sleep(0.3)
-        except Exception as e:
-            raise BetError(f"「キャンセル」ボタン クリック失敗: {e2}")
-        #===========
+            #===========
+            try:
+                deposit_tab.click()
+                time.sleep(0.3)
+                logger.info("「入金・精算」タブ クリック")
+            except Exception as e:
+                raise BetError(f"「入金・精算」タブ クリック失敗: {e}")
+            #===========
+            try:
+                nyukin_link.click()
+                time.sleep(0.3)
+                logger.info("「入金」タブ クリック")
+            except Exception as e:
+                raise BetError(f"「入金」タブ クリック失敗: {e}")
+            #===========
+            time.sleep(0.5)
+            try:
+                self._driver.find_element(By.ID, "closeCharge").click()
+                logger.info("「キャンセル」ボタン クリック完了")
+                time.sleep(0.3)
+            except Exception as e:
+                raise BetError(f"「キャンセル」ボタン クリック失敗: {e}")
+            #===========
 
         return self.get_balance()

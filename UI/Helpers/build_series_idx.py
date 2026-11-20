@@ -24,6 +24,8 @@ RE_FINAL = re.compile(    r"(?<!準)"
                           r"|関ヶ原決戦|王座決定戦|団体・優勝"
                           r"|澤乃井ファイ|ファイナル\s*$)",re.I )
 
+IMPACT = ["プロペラ","ピストン","シリンダ","シャフト","キャリボ"]
+
 FRAME_COLORS   = { 0: dict(bg="white",   fg="#000000"),
                    1: dict(bg="#FFFFFF", fg="#000000"),
                    2: dict(bg="#000000", fg="#FFFFFF"),
@@ -254,10 +256,11 @@ def _assign_series_idx(self, slots, lineup):
                e.course,
                e.slit_ADJ,
                e.finish_rank,
-               e.fault_code
+               e.fault_code,
+               b.rep_parts as repr
           FROM        Races r
           JOIN Race_entries e ON e.race_id = r.race_id
-
+     LEFT JOIN  Before_info b ON b.entry_id = e.entry_id
          WHERE e.player_id IN ({p_ph})
            AND r.date      IN ({d_ph})
            AND r.venue_id  = ?
@@ -287,8 +290,9 @@ def _assign_series_idx(self, slots, lineup):
         C    = ((f"{slit:.2f}").strip('-'))[1:] if slit else ""
         D    = row["finish_rank"] or row["fault_code"]
         E    = row["frame_no"]
+        F    = [s.strip("×１２３４") for s in (row["repr"] or "").split(",") if s]
 
-        return (A, B, C, D, E)
+        return (A, B, C, D, E, F)
     # --------------
     for lane in range(1, 7):
         p_id  = lineup[self.frame_order[lane -1]]
@@ -297,7 +301,7 @@ def _assign_series_idx(self, slots, lineup):
         for col_cells in cells:
             col_cells[0].unbind("<Button-1>")
             col_cells[3].unbind("<Button-1>")
-            for r in range(4):
+            for r in range(5):
                 col_cells[r]._config(text="", bg=BG_COL, Bd=(1,GR), fg="black", Csr="")
 
         for i in range(7):
@@ -308,24 +312,28 @@ def _assign_series_idx(self, slots, lineup):
             if d_iso < self.date and len(row) >= 1:
                 cells[i*2 +1][0]._config(text="", bg=BG_COL)
 
-            L     = _conv_one(row[0]) if len(row) >= 1 else None
-            R     = _conv_one(row[1]) if len(row) >= 2 else None
+            L = _conv_one(row[0]) if len(row) >= 1 else None
+            R = _conv_one(row[1]) if len(row) >= 2 else None
 
-            if L: _paint_abcd(self, cells[i*2   ], L[0], L[1], L[2], L[3], L[4], d_iso)
-            if R: _paint_abcd(self, cells[i*2 +1], R[0], R[1], R[2], R[3], R[4], d_iso)
+            if L: _paint_abcd(self, cells[i*2   ], L[0], L[1], L[2], L[3], L[4], L[5], d_iso)
+            if R: _paint_abcd(self, cells[i*2 +1], R[0], R[1], R[2], R[3], R[4], R[5], d_iso)
 
 # ----------------------------------------------------------
-def _paint_abcd(self, cells:list, r_no:int, course:int, st:str, rank:str, f_no:int, d:str):
+def _paint_abcd(self, cells:list, r_no:int, cou:int, st:str, rnk:str, f_no:int, rep:int, d:str):
 
     col = FRAME_COLORS[f_no]
-    fg  = "red" if rank in ("F", "L", "S", "K") else "black"
+    fg  = "red" if rnk in ("F", "L", "S", "K") else "black"
+    opt = dict(   bg="#fffdbb"    if len(rep)                      else "white",
+                  fg="red"        if any(p in rep for p in IMPACT) else "black",
+                  font=(MUI,8,BD) if any(p in rep for p in IMPACT) else (MUI,8) )
 
-    cells[0]._config(text=w_txt(f"{r_no}R"), font=(GUI,8,BD), **RN_OPT, Csr="hand2", Anc="n", py=5)
-    cells[1]._config(text=course,            font=(MUI,8,BD), **col, Bd=(3,GR))
+    cells[0]._config(text=w_txt(f"{r_no}R"), font=(GUI,8,BD), **RN_OPT, Csr="hand2")
+    cells[1]._config(text=cou,               font=(MUI,8,BD), **col, Bd=(3,GR))
     cells[2]._config(text=st,                font=(MUI,8),    fg=fg, bg=WHITE, Bd=(1,GR))
-    cells[3]._config(text=rank,              font=(MUI,8,BD), fg=fg, bg=WHITE, Bd=(1,GR), Csr="hand2")
-    cells[0].bind("<Button-1>", lambda e:self._reload_for(d, self.venue_id, r_no, result=True))
-    cells[3].bind("<Button-1>", lambda e:brouse_replay(d, self.venue_id, r_no))
+    cells[3]._config(text=rnk,               font=(MUI,8,BD), fg=fg, bg=WHITE, Bd=(1,GR), Csr="hand2")
+    cells[4]._config(text=len(rep) if rep else "",  **opt, Bd=(1,GR))
+    cells[3].bind("<Button-1>", lambda e:self._reload_for(d, self.venue_id, r_no, result=True))
+    cells[0].bind("<Button-1>", lambda e:brouse_replay(d, self.venue_id, r_no))
 
 # --------------- 2走インデックス 表示/更新 ----------------
 def _assign_other_run(self, lineup):

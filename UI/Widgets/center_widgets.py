@@ -50,45 +50,45 @@ class LaneCenterManager:
         for child in fr.winfo_children(): child.destroy()
 
         for r in range(8):
-            if r == 0: fr.Rconf(r, W=1, minsize=21)
+            if r == 0: fr.Rconf(r, W=1, minsize=24)
             else:      fr.Rconf(r, W=1, minsize=24)
         for c in range(8):
             if c <= 3: fr.Cconf(c, W=1, minsize=51)
             else:      fr.Cconf(c, W=1, minsize=38)
 
-        self.totl = cLbl(fr, W=5, text="", font=(GUI,9,BD), **BTN_BF, Bd=(1,RD), Csr="hand2")
-        self.totl._grid(R=0, C=0, Stk=ALL, px=0, py=0)
-        self.totl.bind("<Button-1>", lambda e: self._change_disp())
+        self.totl = cLbl(fr, text="", font=(GUI,9,BD), **BTN_BF, Bd=(1,RD), Csr="hand2")
+        self.totl._grid(R=0, C=0, px=0, py=0)
+        self.totl.bind("<Button-1>", lambda e:self._change_disp())
 
         for rnk in range(1, 4):
-            rbtn = cLbl(fr, W=6, text=f"{rnk} 着", font=(GUI,8,BD), **HDR_OFF, Csr="hand2")
-            rbtn.bind("<Button-1>",lambda e, r=rnk: self._toggle_subject_rank(r))
-            rbtn._grid(R=0, C=rnk, Stk=ALL)
+            rbtn = cLbl(fr, text=f"{rnk} 着", font=(GUI,8,BD), **HDR_OFF, Csr="hand2")
+            rbtn.bind("<Button-1>",lambda e, r=rnk:self._toggle_subject_rank(r))
+            rbtn._grid(R=0, C=rnk)
             rbtn.grid_propagate(True)
             self.dist_refs["rank_btn"][rnk] = rbtn
 
         for cou in range(1, 7):
-            cbtn = cBtn(fr, W=1, text=f"{cou} コース", font=(MUI,7,BD), **HDR_OFF, Csr="hand2",
-                                  Com=lambda c=cou: self._on_subject_course_btn(c) )
-            cbtn._grid(R=cou, C=0, Stk=ALL)
+            cbtn = cBtn(fr, text=f"{cou} コース", font=(MUI,7,BD), **HDR_OFF, Csr="hand2",
+                                  Com=lambda c=cou:self._on_subject_course_btn(c) )
+            cbtn._grid(R=cou, C=0)
             cbtn.grid_propagate(True)
             self.dist_refs["course_btn"][cou] = cbtn
 
             for rnk in range(1, 4):
                 cell = cFr(fr, W=5)
-                cell._grid(R=cou, C=rnk, Stk=ALL)
+                cell._grid(R=cou, C=rnk)
                 cell.grid_propagate(True)
-                cv   = cCvs(cell, W=49, H=22, Bd=(1,RD)) ;cv.place(x=-2, y=-2)
+                cv   = cCvs(cell, W=49, H=22, Bd=(1,RD)) ;cv.place(x=-2, y=-3)
                 self.dist_refs["cells"][(cou, rnk)] = cv
 
         for col, (label, _) in enumerate(self.move_cols):
-            cLbl(fr, text=label, font=(GUI,7,BD), Bd=(1,RD), **HDR_BF)._grid(R=0, C=col+4, Stk=ALL)
+            cLbl(fr, text=label, font=(GUI,7,BD), Bd=(1,RD), **HDR_BF)._grid(R=0, C=col+4)
 
         for row in range(1, 7):
             for col, (label, _) in enumerate(self.move_cols):
                 bg   = BLANK_C if row >= 2 and col == 0 else "white"
-                cell = cLbl(fr, W=4, text="", bg=bg, Anc=CT, Bd=(1,RD))
-                cell._grid(R=row, C=col+4, Stk=ALL)
+                cell = cLbl(fr, W=4, text="", bg=bg, Bd=(1,RD))
+                cell._grid(R=row, C=col+4)
                 cell.grid_propagate(True)
                 self.dist_refs["move_cells"][(row, label)] = cell
 
@@ -145,7 +145,6 @@ class LaneCenterManager:
                 lb_wm = self.dist_refs["move_cells"][(row, label)]
                 cnt   = wmvs.get(key, 0)
                 opt   = WM_OPTS[0] if row == self.subj_c else WM_OPTS[1]
-                if col >= 4: opt = WM_OPTS[2]
                 lb_wm.config(text=cnt if cnt else "", **opt)
 
     #-------------------------------------------------------

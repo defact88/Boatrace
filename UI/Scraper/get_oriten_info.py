@@ -3,6 +3,7 @@
 
 import Dal as dal
 import argparse, sys, re, random, time
+import xml.etree.ElementTree as ET
 from datetime  import datetime as dt, date
 from bs4       import BeautifulSoup
 from curl_cffi import requests
@@ -21,6 +22,7 @@ _GRP   = "/modules/yosou/group-cyokuzen.php?day={ymd}&race={r}&kind=2&if=1"
 _ASP   = "/asp/kyogi/{v:02d}/pc/{page}{r:02d}.htm"
 
 SPEC = {  1: ("/modules/yosou/cyokuzen.php?day={ymd}&race={r}",                   False),
+          2: ("/xml/kaisai/{ymd}/race_table_original_{r:02d}.xml?rand={rand}",    False),
           4: (_ASP.replace("{page}", "yoso05"),                                   True ),
           5: ("/modules/yosou/oriten.php?day={ymd}&race={r}",                     False),
           6: (_GRP,                                                               False),
@@ -69,7 +71,7 @@ def build_url(venue_id:int, ymd:str, race_no:int) -> str:
     tpl = SPEC[venue_id][0]
     host = VENUE[venue_id] if venue_id in NO_WWW else "www." + VENUE[venue_id]
 
-    return "https://" + host + tpl.format(ymd=ymd, r=race_no, v=venue_id)
+    return "https://" + host + tpl.format(ymd=ymd, r=race_no, v=venue_id, rand=random.random())
 # ----------------------------------------------------------
 def fetch_html(url:str) -> str:
 
@@ -218,9 +220,26 @@ def parse_gamagori(html:str) -> dict:
         out[int(no)] = rec
 
     return out
+# ----------------------------------------------------------
+def parse_toda(xml_text:str) -> dict:
+
+    xml_text = re.sub(r"^\s*<\?xml[^>]*\?>", "", xml_text.lstrip("\ufeff"))
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return {}
+
+    out = {}
+    for rec in root.iter("record"):
+        no = (rec.findtext("teiban") or "").strip()
+        if not no.isdigit() or not 1 <= int(no) <= 6: continue
+        out[int(no)] = { "time_lap":          _to_float(rec.findtext("rnd")),
+                         "time_turning":      _to_float(rec.findtext("cnr")),
+                         "time_acceleration": _to_float(rec.findtext("str")), }
+    return out
 
 # ----------------------------------------------------------
-PARSERS = {4:parse_heiwajima, 7:parse_gamagori, 24:parse_omura}
+PARSERS = { 2: parse_toda, 4: parse_heiwajima, 7: parse_gamagori, 24: parse_omura }
 
 def parse_oriten(html:str, venue_id:int=None) -> dict:
 

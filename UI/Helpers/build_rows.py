@@ -33,6 +33,7 @@ def days_ago(d:str, range:int):
 def make_rows(self):
 
     lineup     = query_players(self.date, self.venue_id, self.race_no)
+    prg        = query_program(self)
     entry_rows = [None] *7
     data_rows  = [None] *7
 
@@ -62,7 +63,7 @@ def make_rows(self):
         query_v   = Query(d_f, d_t, player_id=pid, venue_id=self.venue_id, q_results=True)
         v_ave     = query_v._pack(by_course=True)[0]
         own_rate  = rate["own"][0]["rate"]
-        mo_ave    = query_motor_ave(d_t, self.venue_id, row['mo_no'])
+        mo_ave    = query_motor_ave(d_t, self.venue_id, row['mo_no'], prg["upd_m"])
 
         entry_rows[fno] = { "frno":row["frame_no"],
                              "pid":row["player_id"],
@@ -153,11 +154,11 @@ def query_program(self):
         """
         SELECT rp.date,
                rp.venue_id,
-               v.venue_name  AS vname,
-               v.upd_motor   AS upd_m,
-               v.upd_boat    AS upd_b,
-               v.water_type  AS w_typ,
-               v.home_region AS h_reg,
+               v.venue_name    AS vname,
+               v.upd_motor     AS upd_m,
+               v.upd_boat      AS upd_b,
+               v.water_type    AS w_typ,
+               v.home_region   AS h_reg,
                rp.series_title,
                rp.day_no,
                rp.race_no,
@@ -294,7 +295,10 @@ def query_oriten(frame_no:int, d_iso:str, venue_id:int, race_no:int):
     return row
 
 # ====================================================================
-def query_motor_ave(d_iso:str, venue_id:int, motor_no:int):
+def query_motor_ave(date_t:str, venue_id:int, motor_no:int, upd_m:str):
+
+    c = to_date(date_t)
+    date_f = f"{c.year-1}-{upd_m}" if date_t < f"{c.year}-{upd_m}" else f"{c.year}-{upd_m}"
 
     cur = dal._cursor()
     row = cur.execute("""
@@ -308,13 +312,13 @@ def query_motor_ave(d_iso:str, venue_id:int, motor_no:int):
           FROM Race_entries e
           JOIN       Venues v ON v.venue_id = e.venue_id
 
-         WHERE e.date BETWEEN date(printf('%04d-%02d-01', strftime('%Y','now'), v.upd_motor))
+         WHERE e.date BETWEEN ?
                           AND ?
            AND e.venue_id = ?
            AND e.motor_no = ?
            AND e.fault_code != 'K'
          """,
-         (d_iso, venue_id, motor_no)).fetchone()
+         (date_f, date_t, venue_id, motor_no)).fetchone()
 
     row = dict(row) if row else dict.fromkeys([d[0] for d in cur.description])
 

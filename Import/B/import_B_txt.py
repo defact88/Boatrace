@@ -1,5 +1,5 @@
 ﻿# -*- coding: utf-8 -*-
-# C:\boatrace\Inport\import_B_txt.py
+# C:\boatrace\Import\import_B_txt.py
 
 from __future__ import annotations
 from datetime   import datetime as dt, timedelta, timezone, date
@@ -32,8 +32,8 @@ HEADERS = { "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:142.0) Ge
             "Sec-Fetch-Mode": "navigate",
             "Sec-Fetch-Site": "none",
             "Sec-Fetch-User": "?1",
-            "Connection": "keep-alive",
-}
+            "Connection": "keep-alive",  }
+
 # ------ ユーティリティ ------
 def zhhmm_to_hhmm(s:str):
 
@@ -65,6 +65,7 @@ def url_candidates(d:date):
     yymmdd = d.strftime("%y%m%d")
 
     return f"http://www1.mbrace.or.jp/od2/B/{yyyymm}/b{yymmdd}.lzh"
+
 # ----------------------- DL/展開 --------------------------
 def download(url:str, out:Path):
 
@@ -102,7 +103,7 @@ def ensure_txt_for_date(d:date):
     got      = download(u, out)
 
     if got: lzh_path = got
-    else: raise FileNotFoundError("Bファイルを取得できませんでした。")
+    else: raise FileNotFoundError("Bファイル取得失敗")
 
     txt_path:Optional[Path] = None
     lhf                     = lhafile.Lhafile(str(lzh_path))
@@ -118,7 +119,7 @@ def ensure_txt_for_date(d:date):
             break
 
     if txt_path is None:
-        raise FileNotFoundError("LZH内にTXTが見つかりませんでした。")
+        raise FileNotFoundError("LZH内にTXTが見つかりません")
 
     return txt_path, lzh_path
 
@@ -558,8 +559,6 @@ def main(argv=None) -> int:
         print(f"          UPDATE : (all_ladies) rows = {updated2}")
 
         if d == today: time.sleep(1)
-
-    print("done.")
 
     return 0
 
