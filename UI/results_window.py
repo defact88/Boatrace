@@ -53,8 +53,8 @@ PAY_ROW_BG  = ["#FFFFFF", "#F4F8FF"]
 FRM_BG      = {1:"#FFFFFF", 2:"#333333", 3:"#D40000", 4:"#0066CC", 5:"#FFD400", 6:"#008A2E"}
 FRM_FG      = {1:"#000000", 2:"#FFFFFF", 3:"#FFFFFF", 4:"#FFFFFF", 5:"#000000", 6:"#FFFFFF"}
 
-PAY_HDR_H   = 25   # 払戻一覧 ヘッダー  高さ
-PAY_ROW_H   = 32   # 払戻一覧 セル      高さ
+PAY_HDR_H   = 27   # 払戻一覧 ヘッダー  高さ
+PAY_ROW_H   = 34   # 払戻一覧 セル      高さ
 PAY_LBL_W   = 55   # 払戻一覧 レースno, 幅
 PAY_3T_W    = 173  # 払戻一覧 3連単     幅
 PAY_3F_W    = 173  # 払戻一覧 3連複     幅
@@ -66,11 +66,11 @@ RES_BOAT_W  = 160  # 結果一覧 セル幅
 RES_LBL_W   = 50   # 結果一覧 レースno, 幅
 RES_MOVE_W  = 60   # 結果一覧 決まり手  幅
 
-SUM_HDR_H   = 30   # 着位分布 ヘッダー   高さ
+SUM_HDR_H   = 25   # 着位分布 ヘッダー   高さ
 SUM_LBL_W   = 55   # 着位分布 縦軸ラベル 幅
 SUM_COL_W   = 174  # 着位分布 セル       幅
-SUM_ROW_H   = 57   # 着位分布 セル       高さ
-BAR_TRACK_W = 165  # 着位分布 棒グラフ   幅
+SUM_ROW_H   = 50   # 着位分布 セル       高さ
+BAR_TRACK_W = 172  # 着位分布 棒グラフ   幅
 BAR_H       = 10   # 着位分布 棒グラフ   高さ
 
 # ------------------
@@ -190,9 +190,9 @@ class ResultsWindow(tk.Tk):
         self.top_frame    = cFr(body, bg=MAIN_BG)
         self.bottom_frame = cFr(body, bg=MAIN_BG)
 
-        self.payout_frame._pack(fill="x",              side="top", px=10, py=(8,5))
+        self.payout_frame._pack(fill="x",              side="top", px=10, py=(8,12))
         self.top_frame._pack(   fill="x",              side="top",        py=(0,0))
-        self.bottom_frame._pack(fill="both", Exp=True, side="top",        py=(5,8))
+        self.bottom_frame._pack(fill="both", Exp=True, side="top",        py=(12,8))
 
     # ----------------- モード切替トグル -------------------
     def _toggle_summary_mode(self):
@@ -227,7 +227,8 @@ class ResultsWindow(tk.Tk):
                    re.finish_rank AS f_rank,
                    re.fault_code,
                    re.win_move,
-                   p.name         AS player_name
+                   p.name         AS player_name,
+                   p.sex
               FROM Race_entries re JOIN Players p 
                 ON p.player_id = re.player_id
              WHERE re.date     = ?
@@ -337,7 +338,7 @@ class ResultsWindow(tk.Tk):
         for col, (_, _, _, w) in enumerate(bet_cols):
             tbl.Cconf(col + 1, minsize=w)
 
-        cLbl(tbl, text="", **HDR_BF, Bd=(1,RD))._grid(R=0, C=0, Stk=ALL)
+        cLbl(tbl, text="", **HDR_BF, Bd=(1,RD))._grid(R=0, C=0)
 
         span = {}
 
@@ -346,7 +347,7 @@ class ResultsWindow(tk.Tk):
             if col == 3: span = dict(Cspan=3)
 
             cLbl( tbl, text=label, font=(MUI,9), Anc=CT, Bd=(1,RD), **HDR_BF,
-                 )._grid(R=0, C=col +1, **span, Stk=ALL)
+                 )._grid(R=0, C=col +1, **span)
 
         for row in range(1, 13):
 
@@ -356,7 +357,7 @@ class ResultsWindow(tk.Tk):
             pd     = self.payout_rows.get(row)
 
             cLbl( tbl, text=f"{row} R    ", font=(MUI,8,BD) , Anc="e", Bd=(1,RD), **HDR_BF
-                 )._grid(R=row, C=0, Stk=ALL)
+                 )._grid(R=row, C=0)
 
             for col, (_, ck, pk, _) in enumerate(bet_cols):
 
@@ -368,7 +369,7 @@ class ResultsWindow(tk.Tk):
                 px1        = 15 if col <= 1 else 30
                 px2        = 10 if col <= 2 else 23
 
-                cell = cFr(tbl, bg=row_bg, Bd=(1,GR)) ;cell._grid(R=row, C=col +1, Stk=ALL)
+                cell = cFr(tbl, bg=row_bg, Bd=(1,GR)) ;cell._grid(R=row, C=col +1)
 
                 cLbl(cell, text=combo_txt,  bg=row_bg, font=(GUI,10,BD), Anc="w"
                      )._pack(side="left",  px=(px1,0))
@@ -404,7 +405,7 @@ class ResultsWindow(tk.Tk):
     def _render_race_row(self, tbl, row, r_no, data):
 
         cLbl( tbl, text=f"{r_no:2} R", font=(MUI,9,BD), bg=MAIN_BG, Anc="e"
-             )._grid(R=row, C=0, px=(0,20), Stk=ALL)
+             )._grid(R=row, C=0, px=(0,20))
 
         for i in range(6):
             entry = data[i] if i < len(data) else None
@@ -412,13 +413,13 @@ class ResultsWindow(tk.Tk):
 
         w_m = next((e["win_move"] for e in data if e.get("f_rank") == 1 and e.get("win_move")), "" )
 
-        cLbl( tbl, text=wid_txt(w_m), font=(MUI,9), bg=MAIN_BG, Anc=CT
-             )._grid(R=row, C=7, px=(10,0), Stk=ALL)
+        cLbl( tbl, text=wid_txt(w_m), font=(MUI,9,BD), bg=MAIN_BG, Anc=CT
+             )._grid(R=row, C=7, px=(10,0))
 
     # ------------------------------------------------------
     def _render_boat_cell(self, tbl, row, col, entry):
 
-        cell = cFr(tbl, bg=MAIN_BG) ;cell._grid(R=row, C=col, Stk=ALL, px=0, py=6)
+        cell = cFr(tbl, bg=MAIN_BG) ;cell._grid(R=row, C=col, px=0, py=6)
 
         if entry is None: return
 
@@ -430,12 +431,12 @@ class ResultsWindow(tk.Tk):
              )._pack(side="left", fill="y")
 
         is_fault = entry["fault_code"] != "N"
-        name_bg  = ABSENT_BG if is_fault else MAIN_BG
+        name_bg  = ABSENT_BG if is_fault else "#ffe5f8" if entry["sex"] == "女" else MAIN_BG
 
-        fr = cFr(cell, bg=name_bg) ;fr._pack(side="left", fill="both", px=(5,5), Exp=True)
+        fr = cFr(cell, bg=name_bg) ;fr._pack(side="left", fill="x", px=10, Exp=True)
 
-        cLbl( fr, text=entry["player_name"], bg=name_bg, font=(MUI,8), Anc="w"
-             )._pack(side="left", Exp=True, fill="both", px=(20,0))
+        cLbl( fr, text=entry["player_name"], bg=name_bg, font=(MUI,8)
+             )._pack(side="left", Exp=True, fill="x", px=10)
 
         if is_fault:
             cLbl( fr, text=entry["fault_code"], bg=name_bg, fg=FAULT_FG, font=(MUI,10,BD)
@@ -470,8 +471,8 @@ class ResultsWindow(tk.Tk):
             frame = fr1  if rank <= 3 else fr2
             row   = rank if rank <= 3 else rank-4
 
-            cLbl( frame, text=f"{rank} 着", **HDR_BF, font=(MUI,9), Anc=CT, Bd=(1,RD)
-                 )._grid(R=row, C=0, Stk=ALL)
+            cLbl( frame, text=f"{rank} 着", **HDR_BF, font=(MUI,8), Anc=CT, Bd=(1,RD)
+                 )._grid(R=row, C=0)
 
             for course in range(1, 7):
                 cnt = rank_cnt.get((course, rank), 0)
@@ -480,27 +481,27 @@ class ResultsWindow(tk.Tk):
 
                 if rank <= 3: rate3[course] += pct
 
-        cLbl(fr1, text="", **HDR_BF, Bd=(1,RA))._grid(R=0, C=0, Stk=ALL)
+        cLbl(fr1, text="", **HDR_BF, Bd=(1,RA))._grid(R=0, C=0)
         for course in range(1, 7):
             r  = rate3[course]
-            cv = cCvs(fr1, W=172, H=30, Bd=(1,RA) ,**HDR_B, HLth=0) ;cv._grid(R=0, C=course)
-            cv.create_text( 60, 15, font=(MUI,9,BD), fill="white",  text=f"{course} コース")
-            cv.create_text(140, 15, font=(MUI,9,BD), fill="yellow", text=f"{r:.0f} % ")
+            cv = cCvs(fr1, W=172, H=25, Bd=(1,RA) ,**HDR_B, HLth=0) ;cv._grid(R=0, C=course)
+            cv.create_text( 68, 12, font=(MUI,8,BD), fill="white",  text=f"{course} コース")
+            cv.create_text(140, 12, font=(MUI,8,BD), fill="yellow", text=f"{r:.0f} % ")
 
     # ------------------------------------------------------
     def _render_pct_cell(self, parent, row, col, pct):
 
-        cell = cFr(parent, bg=WHITE, Bd=(1,GR)) ;cell._grid(R=row, C=col, Stk=ALL)
+        cell = cFr(parent, bg=WHITE, Bd=(1,GR)) ;cell._grid(R=row, C=col)
 
         bar_track = cFr(cell, bg=WHITE, W=BAR_TRACK_W, H=BAR_H)
-        bar_track._pack(py=(14,4)) ;bar_track.pack_propagate(False)
+        bar_track._pack(py=(11,5)) ;bar_track.pack_propagate(False)
 
         bar_w = int(BAR_TRACK_W * max(0.0, min(100.0, pct)) / 100.0)
         if bar_w > 0:
             cFr(bar_track, bg=BAR_COLOR, W=bar_w, H=BAR_H)._pack(side="left", fill="y")
 
             txt = f"{pct:.0f} %" if pct else "" 
-            cLbl(cell, text=txt , bg=WHITE, font=(MUI,9))._pack(py=(0,6))
+            cLbl(cell, text=txt , bg=WHITE, font=(MUI,8))._pack(py=(2,2))
 
     #------------------- 日程切替 ボタン -------------------
     def _mk_day_buttons(self, parent:tk.Frame):

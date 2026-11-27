@@ -13,7 +13,7 @@ import Dal as dal
 
 BASE      = Path(r"C:\boatrace")
 LOG_PATH  = Path(r"C:\boatrace\Archive\logs\daily_update")
-BEF_PATH  = Path(r"C:\boatrace\Import\Updata\ETL_Before_info.py")
+BFR_PATH  = Path(r"C:\boatrace\Import\Updata\ETL_Before_info.py")
 ODDS_PATH = Path(r"C:\boatrace\Import\Updata\ETL_odds_data.py")
 PAY_PATH  = Path(r"C:\boatrace\Import\Updata\ETL_payouts_data.py")
 SCH_PATH  = Path(r"C:\boatrace\Import\Updata\get_player_schedule.py")
@@ -109,48 +109,40 @@ def call_B(d_iso:str, overwrite:bool=False, background:bool=False):
     import_B_txt.main(argv)
 
 #-----------------------------------------------------------
-def run_ETL(date_f:str, date_t:str, background:bool):
+def run_background(date_f:str, date_t:str):
 
-    if background:
-        for prc, _path in ( ("B_info", BEF_PATH), ("odds", ODDS_PATH),
-                            ("payouts", PAY_PATH), ("schedule", SCH_PATH) ):
+    for prc, _path in ( ("Bfr_info", BFR_PATH),  (   "odds", ODDS_PATH),
+                        ("payouts",  PAY_PATH),  ("schedule", SCH_PATH) ):
 
-            d    = f"{date_f}" if date_f == date_t else f"{date_f} - {date_t}"
-            file = f"{prc}_{d}.log"
-            log  = LOG_PATH / prc / file
+        d    = f"{date_f}" if date_f == date_t else f"{date_f} - {date_t}"
+        file = f"{prc}_{d}.log"
+        log  = LOG_PATH / prc / file
 
-            log.parent.mkdir(parents=True, exist_ok=True)
+        log.parent.mkdir(parents=True, exist_ok=True)
 
-            argv = ["--regist_player",] if prc == "schedule" else ["--date_from", date_f, "--date_to", date_t,]
+        argv = ["--date_from", date_f, "--date_to", date_t,]
 
-            startupinfo             = subprocess.STARTUPINFO()
-            startupinfo.dwFlags    |= subprocess.STARTF_USESHOWWINDOW
-            startupinfo.wShowWindow = 0 
+        startupinfo             = subprocess.STARTUPINFO()
+        startupinfo.dwFlags    |= subprocess.STARTF_USESHOWWINDOW
+        startupinfo.wShowWindow = 0 
 
-            with open(log, "w", encoding="utf-8") as log_file:
-                cmd = [sys.executable, str(_path),]
-                cmd.append(argv)
-                opt = dict( creationflags= subprocess.CREATE_NO_WINDOW,
-                                   stdout= log_file,
-                                   stderr= log_file,
-                                    stdin= subprocess.DEVNULL,
-                                      cwd= str(BASE),                    )
-                try:
-                    proc = subprocess.Popen(cmd, **opt)
+        with open(log, "w", encoding="utf-8") as log_file:
+            cmd = [sys.executable, str(_path),]
+            cmd.append(argv)
+            opt = dict( creationflags= subprocess.CREATE_NO_WINDOW,
+                               stdout= log_file,
+                               stderr= log_file,
+                                stdin= subprocess.DEVNULL,
+                                  cwd= str(BASE),                    )
+            try:
+                proc = subprocess.Popen(cmd, **opt)
 
-                except subprocess.TimeoutExpired:
-                    proc.terminate()
-                    proc.wait(timeout=3)
-                    print("Terminated by stop request")
-
-                except Exception as e:
-                    print(str(e))
-
-    else:
-        ETL_Before_info.main(date_f, date_t)
-        ETL_odds_data.main(date_f, date_t, quiet_mode=background)
-        ETL_payouts_data.main(date_f, date_t, quiet_mode=True)
-        get_player_schedule.get_schedule(registed_players=True)
+            except subprocess.TimeoutExpired:
+                proc.terminate()
+                proc.wait(timeout=3)
+                print("Terminated by stop request")
+            except Exception as e:
+                print(str(e))
 
 #-----------------------------------------------------------
 def update_overall(date_iso:str, overwrite:bool=False):
@@ -158,22 +150,25 @@ def update_overall(date_iso:str, overwrite:bool=False):
     date_f = days_ago(date_iso, 270)
     date_t = date_iso
     data1  = Query( date_f, date_t, q_results=True, exclude_rookie=[True,False]
-                      )._pack(by_course=True)
+                   )._pack(by_course=True)
     data2  = Query( date_f, date_t, q_results=True, exclude_rookie=[True,False], exclude_venue=3
-                      )._pack(by_course=True)
-
-    json1 = json.dumps(data1, ensure_ascii=False)
-    json2 = json.dumps(data2, ensure_ascii=False)
+                   )._pack(by_course=True)
+    data3  = Query( date_f, date_t, q_results=True, exclude_rookie=[True,False],
+                    exclude_venue=3, grade=(2,3,4,5)
+                   )._pack(by_course=True)
+    json1  = json.dumps(data1, ensure_ascii=False)
+    json2  = json.dumps(data2, ensure_ascii=False)
+    json3  = json.dumps(data3, ensure_ascii=False)
 
     sql = "REPLACE" if overwrite else "IGNORE"
 
     try:
         dal.execute(f"""
                 INSERT OR {sql}
-                          INTO Daily_Overall(date, all_venue, excld_edo)
-                        VALUES (?, ?, ?)
+                          INTO Daily_Overall(date, all_venue, excld_edo, excld_gen)
+                        VALUES (?, ?, ?, ?)
                     """,
-                    (date_iso, json1, json2) )
+                    (date_iso, json1, json2, json3) )
 
         print(f" [Daily_Overall] {date_iso} created.")
 
@@ -214,19 +209,26 @@ def main():
 
     d = date_f
     while d <= date_t:
-
+        print(f"【{d}】 daily update...")
         if not args.overwrite and ensure_programs(d):
-            print(f" [import B_file] already imported \n")
-            call_K(yesterday(d), args.background)
+            print(f" [B_file] already imported \n")
         else:
             call_B(d, args.overwrite, args.background)
-            call_K(yesterday(d),      args.background)
+        call_K(yesterday(d), args.background)
 
         update_overall(d, args.overwrite)
         d = days_pass(d, 1)
 
+    if args.background:
+        run_background(yesterday(date_f), yesterday(date_t))
+    else:
+        date_f, date_t = yesterday(date_f), yesterday(date_t)
+        ETL_Before_info.main(date_f, date_t)
+        ETL_odds_data.main(date_f, date_t, quiet_mode=args.background)
+        #ETL_payouts_data.main(date_f, date_t, quiet_mode=True)
+
     update_FLstate()
-    run_ETL(yesterday(date_f), yesterday(date_t), args.background)
+    get_player_schedule.get_schedule(registed_players=True)
 
     sys.exit(0)
 

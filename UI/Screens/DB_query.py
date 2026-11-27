@@ -23,7 +23,7 @@ FINAL    = ["", "0", "1"]
 # ==============================================================================
 class DBQueryScreen(tk.Frame):
 
-    def __init__(self, parent, app:App):
+    def __init__(self, parent, app):
         super().__init__(parent)
 
         self.app     = app

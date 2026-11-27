@@ -69,8 +69,8 @@ def _this_season_start(today:date) -> date:
 #===============================================================================
 class PlayerClassificationWindow(tk.Toplevel):
 
-    def __init__( self, master, regist_period:int=None, region:str=None):
-        super().__init__(master)
+    def __init__( self, parent, regist_period:int=None, region:str=None):
+        super().__init__(parent)
 
         self.title("")
         self.geometry("866x970+420+93")

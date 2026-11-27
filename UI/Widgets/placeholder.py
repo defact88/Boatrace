@@ -239,7 +239,7 @@ def build_sub_placeholder(self, parent:tk.Frame): #  1188  318
     fr_wdir.Rconf(0, Min=48) ;fr_wdir.Cconf(0, Min=55)
 
     lb_venue = cTxt(fr_venu, font=(MUI,9,BD),W=2, fg="yellow", **HDR_B, Bd=(2,RA), Csr="hand2", py=2)
-    lb_venue.bind("<Button-1>",lambda e:self.app.open_v_analys(self.venue_id))
+    lb_venue.bind("<Button-1>",lambda e:self.app.open_v_analys(self.venue_id, self.is_absent))
     lb_venue._grid(R=0, C=0)
 
     cLbl(fr_updt, text="モーター更新後", **HDR_7)._grid(R=0, C=0, px=(0,0), py=(2,0))
@@ -270,7 +270,7 @@ def build_sub_placeholder(self, parent:tk.Frame): #  1188  318
     self.bt_exE = cBtn(fr_pnlB, W= 8, font=(GUI,8,BD), text="！江戸川", py=3)
     self.bt_fly = cBtn(fr_pnlB, W= 7, font=(MUI,8,BD), text="Flying")
     self.bt_nfl = cBtn(fr_pnlB, W= 7, font=(MUI,8,BD), text="！Flying")
-    self.bt_grd = cBtn(fr_pnlB, W= 8, font=(MUI,8,BD), text="一般 除外")
+    self.bt_exG = cBtn(fr_pnlB, W= 8, font=(MUI,8,BD), text="一般 除外")
     self.bt_mrk = cBtn(fr_pnlB, W= 7, font=(MUI,8,BD), text=" マーク ")
     self.bt_ort = cBtn(fr_pnlB, W= 9, font=(GUI,8,BD), text="オ リ 展")
     self.bt_prt = cBtn(fr_pnlB, W= 9, font=(GUI,8,BD), text="交換 部品")
@@ -279,7 +279,7 @@ def build_sub_placeholder(self, parent:tk.Frame): #  1188  318
     self.bt_exE._config(Csr="hand2", Com=lambda:_switch_btn(self, self.bt_exE, "exclude_edo"))
     self.bt_fly._config(Csr="hand2", Com=lambda:_switch_btn(self, self.bt_fly, "flying"))
     self.bt_nfl._config(Csr="hand2", Com=lambda:_switch_btn(self, self.bt_nfl, "not_flying"))
-    self.bt_grd._config(Csr="hand2", Com=lambda:_switch_btn(self, self.bt_grd, "limited_grade"))
+    self.bt_exG._config(Csr="hand2", Com=lambda:_switch_btn(self, self.bt_exG, "exclude_gen"))
     self.bt_mrk._config(Csr="hand2", Com=lambda:_switch_btn(self, self.bt_mrk, "on_mark"))
     self.bt_ort._config(Csr="hand2", Com=lambda:_toggle_btn(self, "disp_oriten", True )) 
     self.bt_prt._config(Csr="hand2", Com=lambda:_toggle_btn(self, "disp_oriten", False))
@@ -288,16 +288,16 @@ def build_sub_placeholder(self, parent:tk.Frame): #  1188  318
     self.bt_exE._grid(R=0, C=1, py=(0,2), px=(5,0))
     self.bt_fly._grid(R=0, C=2, py=(0,2))
     self.bt_nfl._grid(R=0, C=3, py=(0,2))
-    self.bt_grd._grid(R=0, C=4, py=(0,2))
+    self.bt_exG._grid(R=0, C=4, py=(0,2))
     self.bt_mrk._grid(R=0, C=5, py=(0,2), px=(0,10))
     self.bt_ort._grid(R=0, C=6, py=(0,2))
     self.bt_prt._grid(R=0, C=7, py=(0,2))
 
-    _config_btn(self, self.flying,        self.bt_fly, None, (1,GR), HL_GRN)
-    _config_btn(self, self.not_flying,    self.bt_nfl, None, (1,GR), HL_GRN)
-    _config_btn(self, self.exclude_edo,   self.bt_exE, None, (1,GR), HL_GRN)
-    _config_btn(self, self.limited_grade, self.bt_grd, None, (1,GR), HL_GRN)
-    _config_btn(self, self.on_mark,       self.bt_mrk, None, (1,GR), HL_GRN)
+    _config_btn(self, self.flying,      self.bt_fly, None, (1,GR), HL_GRN)
+    _config_btn(self, self.not_flying,  self.bt_nfl, None, (1,GR), HL_GRN)
+    _config_btn(self, self.exclude_edo, self.bt_exE, None, (1,GR), HL_GRN)
+    _config_btn(self, self.exclude_gen, self.bt_exG, None, (1,GR), HL_GRN)
+    _config_btn(self, self.on_mark,     self.bt_mrk, None, (1,GR), HL_GRN)
     _config_btn(self, self.disp_oriten, self.bt_ort,  self.bt_prt,  (1,SK), HL_ORN)
     _config_btn(self, self.figB_result, self.bt_rslt, self.bt_befr, (1,SK), YEL2_BF)
 
@@ -404,7 +404,6 @@ def _on_graph_btn(self, frame, s_lane):
 def _switch_btn(self, btn:tk.Button, flag_name:str):
 
     setattr(self, flag_name, not getattr(self, flag_name))
-
     _config_btn(self, getattr(self,flag_name), btn, None, (1,RD), HL_GRN)
 
     self._update_main_entries()

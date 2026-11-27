@@ -49,20 +49,18 @@ RE_FINAL = re.compile(r"(?:"
     r")",re.I)
 
 #-----------------------------
-def _deg_from_txt(txt:str|None):
+def _venue_dir_deg(venue_id:int):
 
-    if not txt: return None
+    row = dal.fetch_one("""
+              SELECT direction
+                FROM Venues
+               WHERE venue_id=?
+              """,
+              (venue_id,) )
 
-    return TXT2DEG.get(txt.strip(), None)
-
-#-----------------------------
-def _venue_dir_deg(c:sqlite3.Connection, venue_id:int):
-
-    cur = c.execute("SELECT direction FROM Venues WHERE venue_id=?", (venue_id,))
-    row = cur.fetchone()
     if not row or row[0] is None: return None
 
-    return _deg_from_txt(str(row[0]))
+    return TXT2DEG.get(row[0])
 
 #-----------------------------
 def _get_title(body:str):
@@ -81,11 +79,9 @@ def _get_date(name:str):
     return f"20{y:02d}-{m:02d}-{d:02d}"
 
 #-------------------------------------------------
-def to_upsert(c:dal.transaction, r:Dict):
+def to_upsert(r:Dict):
 
-    pre_cnt = c.total_changes
-
-    cur = c.execute("""
+    cur = dal.execute("""
               INSERT INTO races( race_id,  date,       venue_id,    race_no,
                                  day_no,   race_title, grade,       series_title,
                                  weather,  wind_dir,   wind_spd,    wave_hgt,
@@ -110,14 +106,12 @@ def to_upsert(c:dal.transaction, r:Dict):
                                    status       = excluded.status  
                       """,r)
 
-    return 1 if c.total_changes > pre_cnt else 0
+    return cur
 
 #-------------------------------------------------
-def to_insert(c:dal.transaction, r:Dict):
+def to_insert(r:Dict):
 
-    pre_cnt = c.total_changes
-
-    c.execute("""
+    cur = dal.execute("""
         INSERT OR IGNORE INTO races(
             race_id,  date,       venue_id,    race_no,
             day_no,   race_title, grade,       series_title,
@@ -129,7 +123,7 @@ def to_insert(c:dal.transaction, r:Dict):
             :weather,  :wind_dir,   :wind_spd,    :wave_hgt,
             :distance, :is_final,   :is_prefinal, :status       ) """,r)
 
-    return 1 if c.total_changes > pre_cnt else 0
+    return cur
 
 #-----------------------------
 def _get_subblocks(body: str):
@@ -159,76 +153,74 @@ def upsert_Races(venue_id:int, body:str, filename:str, overwrite:bool=False):
     md = RE_DATE_LINE.search(body)
 
     if md:
-        day_no       = int(md.group(1))
-        yyyy, mm, dd = map(int, md.groups()[1:4])
-        date_iso     = f"{yyyy:04d}-{mm:02d}-{dd:02d}"
+        day_no     = int(md.group(1))
+        yyyy,mm,dd = map(int, md.groups()[1:4])
+        date_iso   = f"{yyyy:04d}-{mm:02d}-{dd:02d}"
     else:
-        date_iso     = _get_date(filename)
+        date_iso   = _get_date(filename)
 
     s_title       = _get_title(body)
     cancelled_set = {int(m.group(1)) for m in RE_CANCEL_LINE.finditer(body)}
     subblocks     = _get_subblocks(body)
     header_set    = {rno for (rno, _s, _e) in subblocks}
+    vdeg          = _venue_dir_deg(venue_id)
+    cnt_ins, cnt_upd, cnt_canc = 0, 0, 0
 
-    with dal.transaction() as c:
-        cnt_ins, cnt_upd, cnt_canc = 0, 0, 0
-        vdeg                       = _venue_dir_deg(c, venue_id)
+    for (race_no, start, end) in subblocks:
+        head = RE_RACE_HEAD.search(body, start, end)
+        if not head: continue
 
-        for (race_no, start, end) in subblocks:
-            head = RE_RACE_HEAD.search(body, start, end)
-            if not head: continue
+        race_title    = head.group(2)[:6].strip()
+        distance      = int(head.group(3))
+        weather       = head.group(4).strip()
+        wind_dir_text = head.group(5).strip()
+        wdeg          = TXT2DEG.get(wind_dir_text)
 
-            race_title    = head.group(2)[:6].strip()
-            distance      = int(head.group(3))
-            weather       = head.group(4).strip()
-            wind_dir_text = head.group(5).strip()
-            wdeg          = _deg_from_txt(wind_dir_text)
+        if wdeg is None or vdeg is None: wind_dir = None
+        else:
+            relative = ((wdeg + 180) % 360 - vdeg + 360) % 360
+            step     = int(round(relative / 22.5)) % 16
+            wind_dir = step + 1 
 
-            if wdeg is None or vdeg is None: wind_dir = None
-            else:
-                relative = ((wdeg + 180) % 360 - vdeg + 360) % 360
-                step     = int(round(relative / 22.5)) % 16
-                wind_dir = step + 1 
+        wind_spd    = int(head.group(6))
+        wave_hgt    = int(head.group(7))
+        is_final    = _is_final(race_title)
+        is_prefinal = 1 if RE_PREFINAL.search(race_title) else 0
+        status      = "held"
+        race_id     = int(f"{yyyy % 100:02d}{mm:02d}{dd:02d}{venue_id:02d}{race_no:02d}")
 
-            wind_spd    = int(head.group(6))
-            wave_hgt    = int(head.group(7))
-            is_final    = _is_final(race_title)
-            is_prefinal = 1 if RE_PREFINAL.search(race_title) else 0
-            status      = "held"
-            race_id     = int(f"{yyyy % 100:02d}{mm:02d}{dd:02d}{venue_id:02d}{race_no:02d}")
+        d = dict( race_id      = race_id,
+                  date         = date_iso,
+                  venue_id     = venue_id,
+                  race_no      = race_no,
+                  day_no       = day_no,
+                  race_title   = race_title,
+                  grade        = None,
+                  series_title = s_title,
+                  weather      = weather,
+                  wind_dir     = wind_dir,
+                  wind_spd     = wind_spd,
+                  wave_hgt     = wave_hgt,
+                  distance     = distance,
+                  is_final     = is_final,
+                  is_prefinal  = is_prefinal, 
+                  status       = status,      )
 
-            d = dict( race_id      = race_id,
-                      date         = date_iso,
-                      venue_id     = venue_id,
-                      race_no      = race_no,
-                      day_no       = day_no,
-                      race_title   = race_title,
-                      grade        = None,
-                      series_title = s_title,
-                      weather      = weather,
-                      wind_dir     = wind_dir,
-                      wind_spd     = wind_spd,
-                      wave_hgt     = wave_hgt,
-                      distance     = distance,
-                      is_final     = is_final,
-                      is_prefinal  = is_prefinal, 
-                      status       = status,      )
+        if overwrite: cnt_upd += to_upsert(d)
+        else:         cnt_ins += to_insert(d)
 
-            if overwrite: cnt_upd += to_upsert(c, d)
-            else:         cnt_ins += to_insert(c, d)
+    for race_no in sorted(n for n in cancelled_set if n not in header_set):
+        can_rid = int(f"{yyyy % 100:02d}{mm:02d}{dd:02d}{venue_id:02d}{race_no:02d}")
 
-        for race_no in sorted(n for n in cancelled_set if n not in header_set):
-            can_rid = int(f"{yyyy % 100:02d}{mm:02d}{dd:02d}{venue_id:02d}{race_no:02d}")
+        to_upsert( dict(
+            race_id  = can_rid, date         = date_iso, venue_id    = venue_id,
+            race_no  = race_no, day_no       = day_no,   race_title  = None,
+            grade    = None,    series_title = s_title,  weather     = None,
+            wind_dir = None,    wind_spd     = None,     wave_hgt    = None,
+            distance = None,    is_final     = 0,        is_prefinal = 0,     
+            status   = "cancelled",                                               ))
 
-            to_upsert( c, dict(
-                race_id  = can_rid, date         = date_iso, venue_id    = venue_id,
-                race_no  = race_no, day_no       = day_no,   race_title  = None,
-                grade    = None,    series_title = s_title,  weather     = None,
-                wind_dir = None,    wind_spd     = None,     wave_hgt    = None,
-                distance = None,    is_final     = 0,        is_prefinal = 0,     
-                status   = "cancelled",                                               ))
-
-            cnt_canc += 1
+        cnt_canc += 1
 
     return (date_iso, {"ins_r":cnt_ins, "upd_r":cnt_upd, "cnt_canc":cnt_canc})
 

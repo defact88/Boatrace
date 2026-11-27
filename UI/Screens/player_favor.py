@@ -9,15 +9,16 @@ from pathlib   import Path
 from itertools import zip_longest
 
 from Custum_func import cFr, cLbl, cBtn, cCvs, cSrb, cEnt, cSpbx
+from Window      import PlayerAnalysisWindow
 import Dal as dal, get_player_schedule
 
 FAVORITE_JSON = Path(r"C:\boatrace\tmp\json\favorite_players.json")
 
 DATE_KEYS = [("fy","%Y"), ("fm","%m"), ("fd","%d"), ("ty","%Y"), ("tm","%m"), ("td","%d")]
 
-VENUES  = [ " 桐生 ", " 戸田 ", "江戸川", "平和島", "多摩川", "浜名湖", " 蒲郡 ", " 常滑 ",
-            "  津  ", " 三国 ", "びわこ", "住之江", " 尼崎 ", " 鳴門 ", " 丸亀 ", " 児島 ",
-            " 宮島 ", " 徳山 ", " 下関 ", " 若松 ", " 芦屋 ", " 福岡 ", " 唐津 ", " 大村 ", ]
+VENUES  = [ ""," 桐生 ", " 戸田 ", "江戸川", "平和島", "多摩川", "浜名湖", " 蒲郡 ", " 常滑 ",
+               "  津  ", " 三国 ", "びわこ", "住之江", " 尼崎 ", " 鳴門 ", " 丸亀 ", " 児島 ",
+               " 宮島 ", " 徳山 ", " 下関 ", " 若松 ", " 芦屋 ", " 福岡 ", " 唐津 ", " 大村 ", ]
 
 G_LIST  = [ ["SG",(5,)], ["G1",(4,3)] ,["G2",(2,)], ["一般",(0,1)] ]
 GRADES  = ["一般", "G3", "G2", "G1", "PG1", "SG"]
@@ -200,7 +201,7 @@ class PlayerFavorScreen(tk.Frame):
             col = (c if c < 3 else c +1)*2
             var = tk.IntVar(value=None)
             cSpbx(fr_date, **opts1[n], **opts2, Txtv=var)._grid(R=1, C=col, px=2, py=4, ipady=1)
-            cLbl(fr_date, text=texts[n], **MAIN_OPT)._grid(R=1, C=col+1, Stk=ALL) 
+            cLbl(fr_date, text=texts[n], **MAIN_OPT)._grid(R=1, C=col+1) 
             self.date_vars[keys[0]] = var
 
         cBtn( fr_dbtn, W=8, text="直近 1年",  **BTN_OPT, **FG, Com=lambda:self._past_days(365)
@@ -600,12 +601,15 @@ class PlayerFavorScreen(tk.Frame):
                     bgfg = CELL_OPT
 
                 lbl = cLbl(self.inner2, text=val, **bgfg)
-                lbl._grid(R=r, C=c, Stk=ALL)
+                lbl._grid(R=r, C=c)
                 if c == 12 and matched["r1"]:
                     lbl.bind("<Button-1>", lambda e, v=vid, r=rno1:self.app.open_race_window(d, v, 270, False, r))
                     lbl._config(cursor="hand2")
                 elif c == 14 and matched["r2"]:
                     lbl.bind("<Button-1>", lambda e, v=vid, r=rno2:self.app.open_race_window(d, v, 270, False, r))
+                    lbl._config(cursor="hand2")
+                elif c == 0:
+                    lbl.bind("<Button-1>", lambda e, pid=data[k]:self.app.open_p_analys(pid))
                     lbl._config(cursor="hand2")
                 else:
                     lbl.bind("<Button-1>", lambda e, idx=r, p=pid: self._select_regist_row(idx, p))
@@ -728,7 +732,12 @@ class PlayerFavorScreen(tk.Frame):
                 fg  = "yellow" if k == "rate" else "white"
                 lbl = cLbl(self.inner, text=data[k], bg=BLACK1, fg=fg, font=(MUI,11), Bd=(1,GR))
                 lbl._grid(R=r, C=c, Stk=ALL)
-                lbl.bind("<Button-1>", lambda e, idx=r:self._select_row(idx))
+                if c == 0:
+                    lbl.bind("<Button-1>", lambda e, pid=data[k]:self.app.open_p_analys(pid))
+                    lbl._config(cursor="hand2")
+                else:
+                    lbl.bind("<Button-1>", lambda e, idx=r:self._select_row(idx))
+                    lbl._config(cursor="")
                 self.cells[(r, c)] = lbl
 
     # --------------------------------------------

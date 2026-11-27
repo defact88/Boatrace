@@ -248,7 +248,7 @@ class FileManagementGUI(tk.Tk):
                                    bg="#AACCFF", fg="#000000", command=self.on_execute )
         self.btn_upd  = tk.Button( self.frame_act, text="日時 更新",**btn_opt3,
                                    bg="#66CC99", fg="#000000",
-                                   command=lambda:self.on_launch(DAILY_PATH, aug=" --days 5", cmd=True) )
+                                   command=lambda:self.on_launch(DAILY_PATH, aug=" --days 3", cmd=True) )
         self.btn_cmt  = tk.Button( self.frame_act, text="Commit",  **btn_opt2,
                                    bg="#66CC99", fg="#000000",
                                    command=lambda:self.on_launch(BAT_COMMIT, cmd=True) )

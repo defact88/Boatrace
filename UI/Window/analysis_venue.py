@@ -79,8 +79,8 @@ def _to_date(x) -> date:
 # ======== Venues Analysis (per venue) =======================================
 class VenueAnalysisWindow(tk.Toplevel):
 
-    def __init__(self, master, venue_id):
-        super().__init__(master)
+    def __init__(self, parent, venue_id, is_absent):
+        super().__init__(parent)
 
         self.title("")
         self.geometry("1020x720+1100+200")
@@ -94,11 +94,10 @@ class VenueAnalysisWindow(tk.Toplevel):
         self.period       = 12
         self.adjustment   = False
         self.grade_key    = [0, 1, 2, 3, 4, 5]
-
         self.date_from    = date.today()
         self.date_to      = date.today()
-
         self.grade_state  = {(0,1):True, (2,):True, (3,4):True, (5,):True}
+        self.is_absent    = is_absent
 
         self.filter_state = {     "wind_2":False,
                                   "wind_3":False,

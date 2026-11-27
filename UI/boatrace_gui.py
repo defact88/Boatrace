@@ -11,10 +11,13 @@ from collections  import deque
 import Dal as dal
 from Custum_func   import cFr, cLbl, cBtn, cSrb
 from player_picker import open_player_picker
-from Screens       import ( RaceSelectScreen, DBOpsScreen, DBSchemScreen, DBQueryScreen,
-                            PlayerFavorScreen, AnalysisOddsScreen )
-from Window        import ( RaceWindow, PlayerAnalysisWindow, VenueAnalysisWindow,
-                            MotorAnalysisWindow )
+from Screens       import RaceSelectScreen
+from Screens       import DBOpsScreen, DBSchemScreen, DBQueryScreen
+from Screens       import PlayerFavorScreen
+from Screens       import AnalysisOddsScreen
+from Window        import RaceWindow
+from Window        import PlayerAnalysisWindow
+from Window        import VenueAnalysisWindow, MotorAnalysisWindow
 
 # ====================================================================
 
@@ -176,19 +179,22 @@ class App(tk.Tk):
     # ============== 日時更新 実行 ===============
     def _start_daily_update(self):
 
-        cmd = [(sys.executable or "python"), DAILY_INSERT, "--overwrite", "--background"]
+        cmd = [(sys.executable or "python"), DAILY_INSERT, "--background"]
         try:
             proc = subprocess.run( cmd, stdout=  subprocess.DEVNULL,
-                                        stderr=  subprocess.DEVNULL,
                                         stdin=   subprocess.DEVNULL,
+                                        stderr=  subprocess.PIPE,
                                         timeout= 60,
+                                        text=    True,
+                                        check=   True,
                                         cwd=     str(Path(DAILY_INSERT).parent), )
-            self.result["ok"]  = True if proc.returncode == 0 else False
-            self.result["err"] = ("日時更新 実行エラー", f"rc =[{proc.returncode}]")
-        except Exception as e:
-            self.result["err"] = ("日時更新 起動エラー", str(e))
+            if proc.returncode == 0: self.result["ok"]  = True
+            else: self.result["err"] = ("日時更新 実行エラー", f"rc =[{proc.returncode}]")
+
+        except proc.CalledProcessError as e:
+            self.result["err"] = ("日時更新 実行エラー", f"{e.stderr}")
         except proc.TimeoutExpired:
-            self.result["err"] = ("日時更新 実行エラー", "timeout 60sec passed")
+            self.result["err"] = ("日時更新 起動エラー", "timeout (60sec)")
         finally:
             self.result["finished"] = True
 
@@ -280,7 +286,7 @@ class App(tk.Tk):
     def open_race_window(self, d_iso:str, venue_id:int, range_d:int, sub_window:bool, race_no=1):
 
         try:
-            win = RaceWindow(self.contanr, self, d_iso, venue_id, race_no, range_d, sub_window)
+            win = RaceWindow(self, self, d_iso, venue_id, race_no, range_d, sub_window)
             win.grab_set()
         except Exception as e:
             messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
@@ -295,10 +301,10 @@ class App(tk.Tk):
             messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
 
     # ====== 開催場詳細ウィンドウ ======
-    def open_v_analys(self, venue_id):
+    def open_v_analys(self, venue_id, is_absent):
 
         try:
-            win = VenueAnalysisWindow(self, venue_id)
+            win = VenueAnalysisWindow(self, venue_id, is_absent)
             win.grab_set()
         except Exception as e:
             messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")

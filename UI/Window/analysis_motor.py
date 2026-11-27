@@ -105,8 +105,8 @@ def w_txt(s:str) -> str:
 
 #=====================================================================
 class MotorAnalysisWindow(tk.Toplevel):
-    def __init__(self, master, motor_no:int, date_iso:str, venue_id:int, upd_m:str):
-        super().__init__(master)
+    def __init__(self, parent, motor_no:int, date_iso:str, venue_id:int, upd_m:str):
+        super().__init__(parent)
 
         self.title("")
         self.geometry("606x700+600+150")

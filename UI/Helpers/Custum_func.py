@@ -280,8 +280,8 @@ class cLbl(tk.Label):
         if Txtv is not None: kwargs['textvariable']        = Txtv
         if Img  is not None: kwargs['image']               = Img
         if Csr  is not None: kwargs['cursor']              = Csr
-        if HLbg is not None: kwargs['highlightbackground'] = hlbg
-        if HLth is not None: kwargs['highlightthickness']  = hlth
+        if HLbg is not None: kwargs['highlightbackground'] = HLbg
+        if HLth is not None: kwargs['highlightthickness']  = HLth
         if px   is not None: kwargs['padx']                = px
         if py   is not None: kwargs['pady']                = py
         if Wrap is not None: kwargs['wraplength']          = Wrap
@@ -501,10 +501,11 @@ class cSrb(tk.Scrollbar):
 
 # カスタム短縮表記 SpinBox ---------------------------------
 class cSpbx(tk.Spinbox):
-    def __init__( self, master=None, *, W=None, Frm=None, To=None, Inc=None, Val=None,
-                                      Rel=None, Bd=None, Txtv=None, Jst=None, **kwargs ):
+    def __init__( self, master=None, *, W=None, H=None, Frm=None, To=None, Inc=None, Val=None,
+                  Rel=None, Bd=None, Txtv=None, Jst=None, px=None, py=None, **kwargs ):
 
         if W    is not None: kwargs['width']        = W
+        if H    is not None: kwargs['height']       = H
         if Frm  is not None: kwargs['from_']        = Frm
         if To   is not None: kwargs['to']           = To
         if Inc  is not None: kwargs['increment']    = Inc
@@ -512,6 +513,8 @@ class cSpbx(tk.Spinbox):
         if Bd   is not None: kwargs['bd']           = Bd[0] ;kwargs['relief'] = Bd[1]
         if Rel  is not None: kwargs['relief']       = Rel
         if Txtv is not None: kwargs['textvariable'] = Txtv
+        if px   is not None: kwargs['padx']         = px
+        if py   is not None: kwargs['pady']         = py
 
         kwargs['justify'] = Jst if Jst else "right"
 
@@ -541,3 +544,54 @@ class cSpbx(tk.Spinbox):
         if py  is not None: kwargs['pady']   = py
 
         self.pack(**kwargs)
+
+# カスタム短縮表記 Checkbutton ---------------------------------
+class cCkbt(tk.Checkbutton):
+    def __init__( self, master=None, *, W=None, H=None, Var=None, onV=None, offV=None,
+                  txtV=None, Actbg=None, Actfg=None, Disfg=None, Rel=None, Bd=None,
+                  Wrap=None, Anc=None, Jst=None, px=None, py=None, **kwargs ):
+
+        if W     is not None: kwargs['width']              = W
+        if H     is not None: kwargs['height']             = H
+        if Var   is not None: kwargs['variable']           = Var
+        if onV   is not None: kwargs['onvalue']            = onV
+        if offV  is not None: kwargs['offvalue']           = offV
+        if txtV  is not None: kwargs['textvariable']       = txtV
+        if Actbg is not None: kwargs['activebackground']   = Actbg
+        if Actfg is not None: kwargs['activeforeground']   = Actfg
+        if Disfg is not None: kwargs['disabledforeground'] = Disfg
+        if Rel   is not None: kwargs['relief']             = Rel
+        if Bd    is not None: kwargs['bd']                 = Bd[0] ;kwargs['relief'] = Bd[1]
+        if Wrap  is not None: kwargs['wraplength']         = Wrap
+        if Anc   is not None: kwargs['anchor']             = Anc
+        if Jst   is not None: kwargs['justify']            = Jst
+        if px    is not None: kwargs['padx']               = px
+        if py    is not None: kwargs['pady']               = py
+
+        super().__init__(master, **kwargs)
+
+    # ------------------------
+    def _grid(self, R=None, C=None, Cspan=None, Rspan=None, Stk=None, px=None, py=None, **kwargs):
+
+        if R     is not None: kwargs['row']        = R
+        if C     is not None: kwargs['column']     = C
+        if Cspan is not None: kwargs['columnspan'] = Cspan
+        if Rspan is not None: kwargs['rowspan']    = Rspan
+        if Stk   is not None: kwargs['sticky']     = Stk
+        if px    is not None: kwargs['padx']       = px
+        if py    is not None: kwargs['pady']       = py
+
+        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
+
+        self.grid(**kwargs)
+
+    # ------------------------
+    def _pack(self, Anc=None, Exp=None, px=None, py=None, **kwargs):
+
+        if Exp is not None: kwargs['expand'] = Exp
+        if Anc is not None: kwargs['anchor'] = Anc
+        if px  is not None: kwargs['padx']   = px
+        if py  is not None: kwargs['pady']   = py
+
+        self.pack(**kwargs)
+

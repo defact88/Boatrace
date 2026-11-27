@@ -43,11 +43,12 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
     EDGE1    = "#000010" ;EDGE2    = "#689d9b"
     lane_col = "#7dd8f6" ;subj_col = "#8ddde9"
 
-    on_mark = getattr(self, "on_mark", None)
-    rows2   = getattr(self, "overall", None) if not rows2 else rows2
-    cv      = tk.Canvas(frame, width=W, height=H) ;cv.place(x=-2, y=-2)
-    lane_H  = H // 6
-    s_frno  = order[s_lane -1] if s_lane else None
+    on_mark   = getattr(self, "on_mark",   None)
+    rows2     = getattr(self, "overall",   None) if not rows2 else rows2
+    is_absent = getattr(self, "is_absent", [])
+    cv        = tk.Canvas(frame, width=W, height=H) ;cv.place(x=-2, y=-2)
+    lane_H    = H // 6
+    s_frno    = order[s_lane -1] if s_lane else None
 
     for lane in range(1,7):
 
@@ -63,7 +64,7 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
         own_rows = rows1[frno  ]["own"] if rows1[frno].get("own", None) else rows1
         oth_rows = rows1[s_frno]["oth"] if s_lane else None
 
-        if frno in self.is_absent: continue
+        if frno in is_absent: continue
 
         if on_mark:
             cy  = sL +3
@@ -97,8 +98,9 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
                     c1, c2, c3 = colorA, colorB, colorC
                     total      = rate1 + rate2 + rate3
                     o_a_total  = rows2[lane]["rate"][1] +rows2[lane]["rate"][2] +rows2[lane]["rate"][3]
-                    edge       = "red" if  total*1.7 < o_a_total     else ("blue"
-                                       if  total   > o_a_total*1.3 else EDGE2   )
+                    edge       = "red" if  total < o_a_total*0.65 else ("blue"
+                                       if  total > o_a_total*1.25 else EDGE2   )
+                    print(rows2[lane]["cnt"])
 
                     s_y  = cy
                     e_y  = s_y +4
@@ -116,8 +118,8 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
                     cv.create_rectangle(seg2, s_y, seg3, e_y, fill=c1, outline=edge, width=1)
 
         else:
-            s1 = sL +15 ;e1 = s1 +10       # ｸﾞﾗﾌ1 始端/終端(Y)
-            s2 = e1 +2  ;e2 = s2 +5        # ｸﾞﾗﾌ2 始端/終端(Y)
+            s1 = sL +15 ;e1 = s1 +11       # ｸﾞﾗﾌ1 始端/終端(Y)
+            s2 = e1 +1  ;e2 = s2 +6        # ｸﾞﾗﾌ2 始端/終端(Y)
             edge = EDGE1
             wid  = 1
 
@@ -133,8 +135,8 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
                 if s_lane != 0:
                     total     = rate1 + rate2 + rate3
                     o_a_total = rows2[lane]["rate"][1] + rows2[lane]["rate"][2] + rows2[lane]["rate"][3]
-                    edge = "red" if  total < o_a_total*0.6 else ("blue"
-                                  if  total > o_a_total*1.3 else EDGE1   )
+                    edge = "red" if  total < o_a_total*0.65 else ("blue"
+                                 if  total > o_a_total*1.25 else EDGE1   )
                     wid  = 2 if edge == "blue" else 1
 
             seg1 =       int(W * rate1)
@@ -146,10 +148,12 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
                 cv.create_rectangle(seg1, s1, seg2, e1, fill=color2, outline=edge, width=wid)
             if seg3 != seg2:
                 cv.create_rectangle(seg2, s1, seg3, e1, fill=color1, outline=edge, width=wid)
+
             if rows2:
                 rateA = nz(rows2[lane]["rate"][1]) ;segA =        int(W * rateA)
                 rateB = nz(rows2[lane]["rate"][2]) ;segB = segA + int(W * rateB)
                 rateC = nz(rows2[lane]["rate"][3]) ;segC = segB + int(W * rateC)
+
                 cv.create_rectangle(       0, s2, segA, e2, fill=colorC, outline=EDGE2, width=1)
                 if segB != segA:
                     cv.create_rectangle(segA, s2, segB, e2, fill=colorB, outline=EDGE2, width=1)

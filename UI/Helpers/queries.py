@@ -60,6 +60,7 @@ class Query():
                                                               if wind_dir else None, wind_dir ),
                         "water_type":(" AND v.water_type  = ?", lambda s:[water_type]),
                           "venue_id":(" AND r.venue_id    = ?", lambda s:[venue_id]),
+                     "exclude_venue":(" AND r.venue_id   != ?", lambda s:[exclude_venue]),     
                         "all_ladies":(" AND r.all_ladies  = ?", lambda s:[all_ladies]),
                         "stabilizer":(" AND r.stabilizer  = ?", lambda s:[stabilizer]),
                            "weather":(" AND r.weather     = ?", lambda s:[weather]),
@@ -69,8 +70,7 @@ class Query():
                        "finish_rank":(" AND e.finish_rank = ?", lambda s:[finish_rank]),
                         "fault_code":(" AND e.fault_code  = ?", lambda s:[fault_code]),
                        "fault_level":(" AND e.fault_level = ?", lambda s:[fault_level]),
-                          "slit_ADJ":(" AND e.slit_ADJ    = ?", lambda s:[slit_ADJ]),
-                     "exclude_venue":(" AND r.venue_id   != ?", lambda s:[exclude_venue]),      }
+                          "slit_ADJ":(" AND e.slit_ADJ    = ?", lambda s:[slit_ADJ]),       }
 
         if q_results:     self.rows1 = self._q_statistics_results()
         if q_self_others: self.rows2 = self._q_relative_others()

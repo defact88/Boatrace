@@ -19,7 +19,6 @@ from Widgets.widgets          import framing_held_type_icon
 VENUES = [ "桐生", "戸田", "江戸川","平和島","多摩川","浜名湖","蒲郡","常滑", "津",
            "三国","びわこ","住之江","尼崎",  "鳴門",  "丸亀",  "児島","宮島", "徳山",
            "下関","若松",  "芦屋",  "福岡",  "唐津",  "大村",                         ]
-VENUE_ID = { name:i+1 for i, name in enumerate(VENUES) }
 
 GRADE_IDX     = { 0:"一般戦", 1:"G3", 2:"G2", 3:"G1", 4:"PG1", 5:"SG" }
 HELD_TYPE_IDX = { 0:"通常", 1:"ﾓｰﾆﾝｸﾞ" ,2:"ｻﾏｰﾀｲﾑ", 3:"ﾅｲﾀｰ", 4:"ﾐｯﾄﾞﾅｲﾄ" }
@@ -28,12 +27,12 @@ GUI, MUI               = "Yu Gothic UI", "Meiryo UI"
 GR, SD, RD, RA, SK, BD = "groove", "solid", "ridge", "raised", "sunken", "bold"
 ALL, CT                = "nsew", "center"
 
-GRADE_OPT = [ {"font":(MUI, 10    ), "bg":"white",   "fg":"black"   },
-              {"font":(MUI, 10    ), "bg":"white",   "fg":"black"   },
-              {"font":(MUI, 10, BD), "bg":"#d2ffd1", "fg":"#ff3939" },
-              {"font":(MUI, 10, BD), "bg":"#d2ffd1", "fg":"#ff3939" },
-              {"font":(MUI, 10, BD), "bg":"#d2ffd1", "fg":"#ff3939" },
-              {"font":(MUI, 10, BD), "bg":"#72c5ff", "fg":"#ff3939" }  ]
+GRADE_OPT = [ {"font":(MUI,10,BD), "bg":"white",   "fg":"black"  },
+              {"font":(MUI,10,BD), "bg":"white",   "fg":"black"  },
+              {"font":(MUI,10,BD), "bg":"#d2ffd1", "fg":"#ff3939"},
+              {"font":(MUI,10,BD), "bg":"#0000ff", "fg":"white"  },
+              {"font":(MUI,10,BD), "bg":"#0000ff", "fg":"white"  },
+              {"font":(MUI,10,BD), "bg":"#ff3939", "fg":"white"  }  ]
 
 MAIN_BG  = "#F0F4FA"
 HDR_BG   = "#2B4A7A"
@@ -97,16 +96,11 @@ class RaceSelectScreen(tk.Frame):
         self.sub_window = False
         self.cells:dict[int, dict[str,tk.Widget]] = {}
 
-        fr_root = cFr(self,    W=830, H=630, px=21)
-        fr_root._grid(R=0, C=0, py=(0,28))
+        fr_root = cFr(self,         W=830, H=630, px=21) ;fr_root._grid(R=0, C=0, py=(0,28))
 
-        fr_hedr      = cFr(fr_root, W=788, H= 50)
-        fr_ctrl      = cFr(fr_root, W=788, H= 50)
-        self.fr_grid = cFr(fr_root, W=788, H=522, Bd=(1,SD))
-
-        fr_hedr._grid(     R=0, C=0)
-        fr_ctrl._grid(     R=1, C=0)
-        self.fr_grid._grid(R=2, C=0)
+        fr_hedr      = cFr(fr_root, W=788, H= 50)                 ;fr_hedr._grid(R=0, C=0)
+        fr_ctrl      = cFr(fr_root, W=788, H= 50)                 ;fr_ctrl._grid(R=1, C=0)
+        self.fr_grid = cFr(fr_root, W=788, H=522, Bd=(1,SD)) ;self.fr_grid._grid(R=2, C=0)
 
         fr_hedr.Cconf(0, Min=130) ;fr_hedr.Rconf(0, Min=50)
         fr_hedr.Cconf(1, Min=448)
@@ -119,30 +113,28 @@ class RaceSelectScreen(tk.Frame):
         fr_ctrl.Cconf(3, Min=120)
 
         cBtn( fr_hedr, W=9, text="メイン 画面", font=(MUI,9), bg="white",
-               Com=lambda:self.app.show_screen("Main") )._grid(R=0, C=0, Stk="w")
-
-        cLbl( fr_hedr, W=30, Anc=CT, text="Race Window 表示レース  選 択", font=(GUI,11,BD)
-             )._grid(R=0, C=1, Stk=ALL)
-
-        cLbl(fr_hedr, W=11, text="データ算出期間", font=(MUI,10))._grid(R=0, C=2, Stk="w")
+               Com=lambda:self.app.show_screen("Main") )._grid(  R=0, C=0, Stk="w")
+        cLbl(fr_hedr, text="Race Window 表示レース  選 択", font=(GUI,11,BD))._grid(R=0, C=1)
+        cLbl(fr_hedr, text="データ算出期間", font=(MUI,10))._grid(R=0, C=2, Stk="w")
         self.ent_range = cEnt(fr_hedr, W=8, Txtv=self.range_var, font=(MUI,10), Jst="right")
-        self.ent_range._grid(R=0, C=3, Stk="we")
-        cLbl(fr_hedr, W= 3, text="日",             font=(MUI,10))._grid(R=0, C=4, Stk="w")
-
-        self.btn_prev = cBtn( fr_ctrl, W=5, text="＜", font=(MUI,8,BD), Bd=(1,RA), **BTN_BF,
-                                                                  Com=lambda:self._shift_date(-1) )
-        self.btn_next = cBtn( fr_ctrl, W=5, text="＞", font=(MUI,8,BD), Bd=(1,RA), **BTN_BF,
-                                                                  Com=lambda:self._shift_date( 1) )
-        self.btn_sub  = cBtn( fr_ctrl, W=8, text="SUB OFF", font=(MUI,9), bg="white", Rel=RA,
-                                                                  Com=lambda:self._odds_on() )
+        self.ent_range._grid(                                     R=0, C=3, Stk="we")
+        cLbl(fr_hedr, W= 3, text="日",       font=(MUI,10))._grid(R=0, C=4, Stk="w")
 
         txt = f"{to_date(self.date).month} 月 {to_date(self.date).day} 日    開催一覧"
-        self.lbl_date  = cLbl(fr_ctrl, text=txt, font=(MUI,10), bg=MAIN_BG)
 
-        self.btn_prev._grid( R=0, C=0, Stk="e")
-        self.lbl_date._grid( R=0, C=1, Stk=ALL)
-        self.btn_next._grid( R=0, C=2, Stk="w")
-        self.btn_sub._grid(  R=0, C=3, Stk="e")
+        self.bt_prev = cBtn(fr_ctrl, W=5, text="＜", font=(MUI,8,BD), Bd=(1,RA), **BTN_BF)
+        self.lb_date = cLbl(fr_ctrl,      text=txt,  font=(MUI,10), bg=MAIN_BG)
+        self.bt_next = cBtn(fr_ctrl, W=5, text="＞", font=(MUI,8,BD), Bd=(1,RA), **BTN_BF)                                                    
+        self.bt_sub  = cBtn(fr_ctrl, W=8, text="SUB OFF", font=(MUI,9), bg="white", Rel=RA)
+
+        self.bt_prev._config(Com=lambda:self._shift_date(-1)) 
+        self.bt_next._config(Com=lambda:self._shift_date( 1))
+        self.bt_sub._config( Com=lambda:self._odds_on()     )
+
+        self.bt_prev._grid(R=0, C=0, Stk="e")
+        self.lb_date._grid(R=0, C=1)
+        self.bt_next._grid(R=0, C=2, Stk="w")
+        self.bt_sub._grid( R=0, C=3, Stk="e")
 
         for r in range(4):
             self.fr_grid.Rconf(r, Min=130)
@@ -151,15 +143,96 @@ class RaceSelectScreen(tk.Frame):
 
         self._render_for_date()
 
-    #---------------------------------------------
-    def _odds_on(self):
+    # --------------------------------------------
+    def _render_for_date(self):
 
-        if self.sub_window:
-            self.btn_sub._config(text="SUB OFF", **GRAY_OFF)
+        txt = f"{to_date(self.date).month} 月 {to_date(self.date).day} 日    開催一覧"
+        self.lb_date.config(text=txt)
+        dayinfo = self._load_day_info(self.date)
+ 
+        for vid, vname in enumerate(VENUES, start=1):
+            info = dayinfo.get(vid, None)
+            self._render_cell((vid-1)//6, (vid-1)%6, vid, vname, info)
+
+    # --------------------------------------------
+    def _render_cell(self, row:int, col:int, v_id:int, v_name:str, info:dict|None):
+
+        widg = self.cells.get(v_id)
+
+        if widg is None:                   #786  520
+            fr_cell = cFr(self.fr_grid, W=131, H=130, Bd=(1,GR), bg=MAIN_BG)
+            fr_cell._grid(R=row, C=col)
+
+            fr_cell.Rconf(0, Min=25) ;fr_cell.Cconf(0, Min=83)
+            fr_cell.Rconf(1, Min=21) ;fr_cell.Cconf(1, Min=48)
+            fr_cell.Rconf(2, Min=48)
+            fr_cell.Rconf(3, Min=30)
+
+            lb_hedr = cLbl(fr_cell, text=v_name, font=(GUI,9,BD), Bd=(1,RA), **HDR_BF)
+            lb_topL = cLbl(fr_cell, text="",Anc="e")
+            lb_topR = cLbl(fr_cell, text="")
+            lb_cntr = cLbl(fr_cell, text="",     font=(MUI,8), Wrap=125)
+            lb_btmL = cLbl(fr_cell, text="",     font=(MUI,9,BD))
+            lb_btmR = cLbl(fr_cell, text="",     font=(MUI,9,BD))
+
+            lb_hedr._grid(R=0, C=0, Cspan=2)
+            lb_topL._grid(R=1, C=0, Stk="we", py=(3.0), px=(7,0))
+            lb_topR._grid(R=1, C=1, Stk="we", py=(3.0), px=(0,7))
+            lb_cntr._grid(R=2, C=0, Cspan=2)
+            lb_btmL._grid(R=3, C=0,           py=(0,3))
+            lb_btmR._grid(R=3, C=1,           py=(0,3))
+
+            widg = self.cells[v_id] = {  "frm":fr_cell, "hedr":lb_hedr, "cntr":lb_cntr,
+                                        "topL":lb_topL, "topR":lb_topR,
+                                        "btmL":lb_btmL, "btmR":lb_btmR,                 }
+
+        if info is None:
+            widg["frm" ]._config(bg=MAIN_BG)
+            widg["topL"]._config(text="", bg=MAIN_BG, fg="black")
+            widg["topR"]._config(text="", bg=MAIN_BG, fg="black")
+            widg["cntr"]._config(text="", bg=MAIN_BG, fg="black")
+            widg["btmL"]._config(text="", bg=MAIN_BG, fg="black")
+            widg["btmR"]._config(text="", bg=MAIN_BG, fg="black")
+
+            framing_held_type_icon(self, widg["topR"], 0)
+
+            self._apply_click_binding(widg, v_id, enabled=False)
+
         else:
-            self.btn_sub._config(text="SUB  ON", **YELL2_ON)
+            grade   = GRADE_IDX[info["grade"] or 0]
+            day_lbl = self._calc_day_label(self.date, v_id)
+            g_opt   = GRADE_OPT[info["grade"] or 0]
+            h_type  = info["held_type"]
+            title   = info["title"]
 
-        self.sub_window = not self.sub_window
+            if info["status"] == "cancelled":
+                nr_opt = dict(text="中止", fg="red")
+            else:
+                nr_opt = ( dict(text=f"{info['next_race']}R", fg="blue") if info["next_race"]
+                           else dict(text="終了", fg="red") )
+
+            widg["frm" ]._config(                 bg="white")
+            widg["topL"]._config(text=f"{grade:3}", **g_opt)
+            widg["topR"]._config(text=f"",        **g_opt)
+            widg["cntr"]._config(text=f"{title}", bg="white")
+            widg["btmL"]._config(text=day_lbl,    bg="white")
+            widg["btmR"]._config(**nr_opt,        bg="white")
+
+            framing_held_type_icon(self, widg["topR"], h_type)   
+
+            self._apply_click_binding(widg, v_id, enabled=True)
+
+    # --------------------------------------------
+    def _apply_click_binding(self, cell:dict, v_id:int, enabled:bool):
+
+        if enabled:
+            for w in cell.values():
+                w.config(cursor="hand2")
+                w.bind("<Button-1>", lambda e:self._open_race_window(v_id, self.sub_window))
+        else:
+            for w in cell.values():
+                w.config(cursor="")
+                w.unbind("<Button-1>")
 
     # ---------- public hooks ----------
     def on_show(self):
@@ -172,96 +245,15 @@ class RaceSelectScreen(tk.Frame):
         self.date = days_pass(self.date, diff_days)
         self._render_for_date()
 
-    # --------------------------------------------
-    def _render_for_date(self):
+    #---------------------------------------------
+    def _odds_on(self):
 
-        txt = f"{to_date(self.date).month} 月 {to_date(self.date).day} 日    開催一覧"
-        self.lbl_date.config(text=txt)
-        dayinfo = self._load_day_info(self.date)
- 
-        for vid, vname in enumerate(VENUES, start=1):
-            info = dayinfo.get(vid, None)
-            self._render_cell((vid-1)//6, (vid-1)%6, vid, vname, info)
-
-    # --------------------------------------------
-    def _render_cell(self, row:int, col:int, v_id:int, v_name:str, info:dict|None):
-
-        widg = self.cells.get(v_id)
-
-        if widg is None:
-            fr_cell = cFr(self.fr_grid, W=131, H=130, Bd=(1,GR), bg=MAIN_BG)
-            fr_cell._grid(R=row, C=col, Stk=ALL)
-
-            fr_cell.Rconf(0, Min=25) ;fr_cell.Cconf(0, Min=83)
-            fr_cell.Rconf(1, Min=21) ;fr_cell.Cconf(1, Min=48)
-            fr_cell.Rconf(2, Min=50)
-            fr_cell.Rconf(3, Min=30)
-
-            lb_hedr = cLbl(fr_cell, Anc=CT,  text=v_name, font=(GUI,10,BD), Bd=(1,RD), **HDR_BF)
-            lb_topL = cLbl(fr_cell, Anc="e", text="",     font=(MUI,9), bg=MAIN_BG)
-            lb_topR = cLbl(fr_cell, Anc=CT,  text="")
-            lb_cntr = cLbl(fr_cell, Anc=CT,  text="",     font=(MUI,8), Wrap=127)
-            lb_btmL = cLbl(fr_cell, Anc=CT,  text="",     font=(MUI,9))
-            lb_btmR = cLbl(fr_cell, Anc=CT,  text="",     font=(MUI,9))
-
-            lb_hedr._grid(R=0, C=0, Cspan=2, Stk=ALL)
-            lb_topL._grid(R=1, C=0,          Stk="we", py=(3.0), px=(5,0))
-            lb_topR._grid(R=1, C=1,          Stk="we", py=(3.0), px=(0,5))
-            lb_cntr._grid(R=2, C=0, Cspan=2, Stk=ALL)
-            lb_btmL._grid(R=3, C=0,          Stk=ALL)
-            lb_btmR._grid(R=3, C=1,          Stk=ALL)
-
-            widg = self.cells[v_id] = {    "frm":fr_cell, "hedr":lb_hedr, "cntr":lb_cntr,
-                                          "topL":lb_topL, "topR":lb_topR,
-                                          "btmL":lb_btmL, "btmR":lb_btmR,
-                                        "clicks":(lb_topL, lb_cntr, lb_topR, lb_btmL, lb_btmR) }
-
-        if info is None:
-            widg["frm" ].configure(bg=MAIN_BG)
-            widg["topL"].configure(text="", bg=MAIN_BG, fg="black")
-            widg["topR"].configure(text="", bg=MAIN_BG, fg="black")
-            widg["cntr"].configure(text="", bg=MAIN_BG, fg="black")
-            widg["btmL"].configure(text="", bg=MAIN_BG, fg="black")
-            widg["btmR"].configure(text="", bg=MAIN_BG, fg="black")
-
-            framing_held_type_icon(self, widg["topR"], 0)
-
-            self._apply_click_binding(widg, v_id, enabled=False)
-
+        if self.sub_window:
+            self.bt_sub._config(text="SUB OFF", **GRAY_OFF)
         else:
-            grade     = GRADE_IDX[info["grade"] or 0]
-            day_lbl   = self._calc_day_label(self.date, v_id)
-            g_opt     = GRADE_OPT[info["grade"] or 0]
-            h_type    = info["held_type"]
-            title     = info["title"]
+            self.bt_sub._config(text="SUB  ON", **YELL2_ON)
 
-            if info["status"] == "cancelled":
-                next_race = "中止"
-            else:
-                next_race = f"{info['next_race']}R" if info["next_race"] else "終了"
-
-            widg["frm"].config(bg="white")
-            widg["topL"].configure(text=f"{grade}", **g_opt)
-            widg["topR"].configure(text=f"",        **g_opt)
-            widg["cntr"].configure(text=f"{title}", bg="white")
-            widg["btmL"].configure(text=day_lbl,    bg="white")
-            widg["btmR"].configure(text=next_race,  bg="white")
-
-            framing_held_type_icon(self, widg["topR"], h_type)   
-
-            self._apply_click_binding(widg, v_id, enabled=True)
-
-    # --------------------------------------------
-    def _apply_click_binding(self, cell:dict, v_id:int, enabled:bool):
-
-        if enabled:
-            for w in cell["clicks"]:
-                w.configure(cursor="hand2")
-                w.bind("<Button-1>", lambda e:self._open_race_window(v_id, self.sub_window))
-        else:
-            for w in cell["clicks"]:
-                w.configure(cursor="")
-                w.unbind("<Button-1>")
+        self.sub_window = not self.sub_window
 
     # --------------------------------------------
     def _open_race_window(self, venue_id:int, odds_window:bool):
@@ -303,7 +295,7 @@ class RaceSelectScreen(tk.Frame):
             if items["date"] == d_iso:
                 if items["final_day"]:   return "最終日"
                 if items["day_no"] == 1: return "初日"
-                else:                    return f"{items["day_no"]}日目"
+                else:                    return f"{items["day_no"]} 日目"
 
         return "ー"
 

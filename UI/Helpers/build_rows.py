@@ -51,7 +51,7 @@ def make_rows(self):
             opt |= dict(not_flying=True)
         if self.exclude_edo:
             opt |= dict(exclude_venue=3)
-        if self.limited_grade:
+        if self.exclude_gen:
             opt |= dict(grade=[5, 4, 3, 2])
             d_f  = days_ago(self.date, 365)
 

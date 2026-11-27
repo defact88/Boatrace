@@ -779,7 +779,7 @@ class SummarizeTodayInfo:
 
         for bt in ("3T", "3F", "2T", "2F", "TT", "FF", "KK"):
             sql = f"""
-                SELECT EXISTS( SELECT COUNT(1)
+                SELECT EXISTS( SELECT 1
                                  FROM Odds_{bt}
                                 WHERE race_id=?
                                 LIMIT 1           )

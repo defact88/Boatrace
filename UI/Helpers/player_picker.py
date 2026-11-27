@@ -134,4 +134,5 @@ def open_player_picker(self):
             tree.insert("", tk.END, values=[r["player_id"], r["name"], r["regions"]])
     #-----┘
     load("", "", "")
+
 #=====================================================================

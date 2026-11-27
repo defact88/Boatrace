@@ -8,7 +8,7 @@ from datetime import datetime as dt, date, timedelta, timezone
 from pathlib  import Path
 
 import Dal as dal
-from .analysis_player import PlayerAnalysisWindow
+from Window           import PlayerAnalysisWindow
 from queries          import Query
 from Custum_func      import cFr, cLbl, cBtn
 from Custum_object    import CstmDict
@@ -30,17 +30,20 @@ GUI, MUI, HNH, CBR = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambr
 GR, SD, RD, RA, SK = "groove", "solid", "ridge", "raised", "sunken"
 ALL, CT ,BD        = "nsew", "center", "bold"
 
-VENUES = [ "桐生", "戸田", "江戸川", "平和島", "多摩川", "浜名湖", "蒲郡", "常滑",
-            "津",  "三国", "びわこ", "住之江",  "尼崎",   "鳴門",  "丸亀", "児島",
-           "宮島", "徳山",  "下関",   "若松",   "芦屋",   "福岡",  "唐津", "大村", ]
+VENUES     = [ "桐生", "戸田", "江戸川", "平和島", "多摩川", "浜名湖", "蒲郡", "常滑",
+                "津",  "三国", "びわこ", "住之江",  "尼崎",   "鳴門",  "丸亀", "児島",
+               "宮島", "徳山",  "下関",   "若松",   "芦屋",   "福岡",  "唐津", "大村", ]
 
-GRADE_IDX = { 0:"一般", 1:"G3", 2:"G2", 3:"G1", 4:"PG1", 5:"SG" }
+GRADE_IDX  = { 0:"一般", 1:"G3", 2:"G2", 3:"G1", 4:"PG1", 5:"SG" }
 
-PARTS = { "ピストン":"ピストン", "ピストン×２":"ピストン×２", "リング×１":"リング×１",
-          "リング×２":"リング×２", "リング×３":"リング×３", "リング×４":"リング×４",
-          "電気":"電気一式",  "キャブ":"キャブレター", "プロペラ":"プロペラ",
-          "シリンダ":"シリンダ", "シャフト":"クランクシャフト", "ギヤ":"ギヤケース",
-          "キャリボ":"キャリアボデー"                                                      }
+CORE_PARTS = ("プロペラ","ピストン×１","ピストン×２","キャリボ","シャフト","ギヤ","シリンダ")
+
+PARTS      = { "ピストン×１":"ピストン×１","ピストン×２":"ピストン×２",
+               "リング×１":"リング×１","リング×２":"リング×２",
+               "リング×３":"リング×３","リング×４":"リング×４",
+               "電気":"電気一式",  "キャブ":"キャブレター", "プロペラ":"プロペラ",
+               "シリンダ":"シリンダ", "シャフト":"クランクシャフト", "ギヤ":"ギヤケース",
+               "キャリボ":"キャリアボデー"                                                }
 
 FRM_COLOR = { 1: dict(bg="#FFFFFF", fg="#000000"),
               2: dict(bg="#000000", fg="#FFFFFF"),
@@ -52,9 +55,9 @@ FRM_COLOR = { 1: dict(bg="#FFFFFF", fg="#000000"),
 CLS_COLOR = { "A1": dict(fill="#1378FF"),
               "A2": dict(fill="#00A00D"),
               "B1": dict(fill="#a7a7a7"),
-              "B2": dict(fill="#b20000"),     }
+              "B2": dict(fill="#b20000"), }
 
-RATE_OPT  = { 0:{"font":(MUI,8,BD), "fg":"black"},
+RATE_OPT  = { 0:{"font":(MUI,8,BD), "fg":"black"   },
               1:{"font":(MUI,8,BD), "fg":"#0014ff" },
               2:{"font":(MUI,8,BD), "fg":"#c60000" }  }
 
@@ -133,9 +136,9 @@ def w_txt(s:str) -> str:
 # --------------------------------------------------------------------
 class RaceWindow(tk.Toplevel):
 
-    def __init__( self, master, app, d_iso:str, venue_id:int,
+    def __init__( self, parent, app, d_iso:str, venue_id:int,
                   race_no:int=1, range_d:int=270, sub_window:bool=False ):
-        super().__init__(master)
+        super().__init__(parent)
 
         self.geometry("1220x1400+75+0")
         self.resizable(False, False)
@@ -162,8 +165,8 @@ class RaceWindow(tk.Toplevel):
         self.flying        = False
         self.not_flying    = False
         self.exclude_edo   = True if venue_id != 3 else False
+        self.exclude_gen   = False
         self.on_mark       = False
-        self.limited_grade = False
         self.s_lane        = 0
         self.disp_oriten   = False
         self.disp_parts    = True
@@ -171,7 +174,7 @@ class RaceWindow(tk.Toplevel):
         self.lane_managers = {}
         self.odds_proc     = CstmDict(proc=None, state=None)
         self.rslt_proc     = CstmDict(proc=None, state=None)
-        self.overall       = self._from_json(self.date, excld=self.exclude_edo)
+        self.overall       = {}
 
         if sub_window: self._start_odds_proc()
 
@@ -245,7 +248,7 @@ class RaceWindow(tk.Toplevel):
 
         # 初期表示更新
         self._reload_for(self.date, self.venue_id, self.race_no)
-        self.app.bind_all("<Button-4>", self._assaign_button)
+        self.bind_all("<Button-4>", self._assaign_button)
 
     #----------------- 日程切替 ボタン ---------------------
     def _mk_day_buttons(self, fr:tk.Frame):
@@ -458,7 +461,7 @@ class RaceWindow(tk.Toplevel):
     def _update_main_entries(self):
 
         self.entry_rows, self.data_rows = make_rows(self)
-
+        self.overall   = self._fetch_overall()
         self.is_absent = []
         for frn in reversed(range(1, 7)):
              if self.entry_rows[frn]["absn"]:
@@ -483,9 +486,8 @@ class RaceWindow(tk.Toplevel):
             elif float(row["stav"]) >= 0.2 : stav_opt = ST_OPT[2]
             elif float(row["stav"]) <= 0.12: stav_opt = ST_OPT[1]
             else:                            stav_opt = ST_OPT[0]
-
             if   row["rate1"] >= 33.3:      rate1_opt = RATE_OPT[1]
-            elif row["rate1"] <= 5.0:         rate1_opt = RATE_OPT[2]
+            elif row["rate1"] <= 5.0:       rate1_opt = RATE_OPT[2]
             else:                           rate1_opt = RATE_OPT[0]
             if   row["rate2"] >= 55:        rate2_opt = RATE_OPT[1]
             elif row["rate2"] <= 15:        rate2_opt = RATE_OPT[2]
@@ -548,7 +550,7 @@ class RaceWindow(tk.Toplevel):
             wdg_s["flyg"].config(text=f"{f_l}" if f_l else ""            )
             wdg_s["cnt" ].config(text=cnt , **cnt_opt)
 
-            framing_center_widgets(self, wdg_m["fr_Ctr"], lane, d_row, wdgt_no=self.wdgt_no)
+            framing_center_widgets(self, self.wdgt_no, wdg_m["fr_Ctr"], lane, d_row, self.overall)
 
             if bool(row["absn"]): apply_absent_bg(wdg_m["absent_fr"])
 
@@ -581,25 +583,24 @@ class RaceWindow(tk.Toplevel):
             rowA[frn] = self.data_rows[frn]["own"][lane]["st_ave"]
             cv        = self.widgets_sub[lane]["cnvs"] ;cv.delete("all")
             tilt      = row[frn]["tilt"] if row[frn]["tilt"] != -0.5 else "-"
-            tilt_fg   = "yellow" if row[frn]["tilt"] in (1.0, 1.5, 2.0, 2.5, 3.0) else "white"
+            tilt_fg   = "#47F1FE" if row[frn]["tilt"] in (1.0, 1.5, 2.0, 2.5, 3.0) else "white"
             exhi      = f"{row[frn]['exhi']:.2f}" if row[frn]['exhi'] else ""
 
-            if   float(row[frn]["exhi"] or 0) <= fast_ex -0.08: e_color= BLUE
-            elif float(row[frn]["exhi"] or 0) >= fast_ex +0.10: e_color="red" 
-            else:                                               e_color="black"
+            if   float(row[frn]["exhi"] or 0) <= fast_ex -0.08: e_color=["#0006FF", "#0000FF"]
+            elif float(row[frn]["exhi"] or 0) >= fast_ex +0.10: e_color=["red",     "red"    ] 
+            else:                                               e_color=["black",   "black"  ]
 
-            self.widgets_sub[lane]["tilt"].config(text=f"{tilt}", fg=tilt_fg)
-            self.widgets_sub[lane]["exhi"].config(text=w_txt(exhi), fg=e_color)
+            self.widgets_sub[lane]["tilt"].config(text=f"{tilt}",   fg=tilt_fg)
+            self.widgets_sub[lane]["exhi"].config(text=w_txt(exhi), fg=e_color[0])
 
             if self.disp_oriten:
                 #-------------
                 def get_grid_color(diff, max_d, worse):
 
-                    d = max_d if diff > max_d else diff
-
-                    rg = int(0 + 255 *(d / max_d))
-                    bg = f"#{rg:02x}{rg:02x}ff"
-                    fg = "red" if diff >= worse else "white" if rg < 130 else "black"
+                    d  = max_d if diff > max_d else diff
+                    rg = int(2 + 253 *(d / max_d))
+                    bg = f"#{rg:02x}{rg:02x}FE"
+                    fg = "red" if diff >= worse else "white" if rg < 125 else "black"
 
                     return bg, fg
                 #-------------
@@ -607,24 +608,31 @@ class RaceWindow(tk.Toplevel):
                 trn_val        = ortn[frn]["turn"] or 0
                 trn            = f"{trn_val:.2f}" if trn_val else ""
                 lap            = f"{lap_val:.2f}" if lap_val else ""
-                lap_bg, lap_fg = get_grid_color(lap_val -min_lap, 0.75, 1.50)
-                trn_bg, trn_fg = get_grid_color(trn_val -min_trn, 0.40, 0.80)
+                lap_bg, lap_fg = get_grid_color(lap_val -min_lap, 0.60, 1.10)
+                trn_bg, trn_fg = get_grid_color(trn_val -min_trn, 0.35, 0.70)
 
-                if exhi: cv.create_rectangle( 3, 2,  39, 41, fill="#f6f6f6", outline="")
-                if lap:  cv.create_rectangle(44, 2,  91, 41, fill=lap_bg,    outline="")
-                if trn:  cv.create_rectangle(96, 2, 140, 41, fill=trn_bg,    outline="")
+                if exhi: cv.create_rectangle( 3, 2,  39, 41, fill="#fEfefe", outline="")
+                if lap:  cv.create_rectangle(44, 8,  92, 35, fill=lap_bg,    outline="")
+                if trn:  cv.create_rectangle(96, 8, 141, 35, fill=trn_bg,    outline="")
 
-                cv.create_text( 20, 20, text=w_txt(exhi), font=(MUI,8,BD), fill=e_color)
-                cv.create_text( 68, 20, text=w_txt(lap),  font=(MUI,8,BD), fill=lap_fg )
-                cv.create_text(117, 20, text=w_txt(trn),  font=(MUI,8,BD), fill=trn_fg )
-                
+                #for x, y in [(-1,1),(1,0),(0,2),(0,-2)]:
+                #    if lap_fg == "black":
+                #        cv.create_text( 68+x, 20+y, text=w_txt(lap),font=(MUI,9,BD), fill="white")
+                #    if trn_fg == "black":
+                #        cv.create_text(117+x, 20+y, text=w_txt(trn),font=(MUI,9,BD), fill="white")
+                cv.create_text( 20, 20, text=w_txt(exhi), font=(MUI,8,BD), fill=e_color[1])
+                cv.create_text( 68, 20, text=w_txt(lap),  font=(MUI,8,BD), fill=lap_fg)
+                cv.create_text(117, 20, text=w_txt(trn),  font=(MUI,8,BD), fill=trn_fg)
+
                 cv.create_line(41, 0, 41, 44, fill="black", width=1)
                 cv.create_line(93, 0, 93, 44, fill="black", width=1)
 
+                #self.fg.bind_canvas_item(cv, id, "fill")
+                #MyColor.activate_all( self, {"背景":self.bg, "文字":self.fg})
+
             else:
-                g_p = ("プロペラ","ピストン","ピストン×２","キャリボ","シャフト","ギヤ","シリンダ")
                 for n, p in enumerate(row[frn]["repr"]):
-                    p_opt = dict(fill="red" if p in g_p else "black")
+                    p_opt = dict(fill="red" if p in CORE_PARTS else "black")
                     x     = 35 if n % 2 == 0 else 95
 
                     if   n < 2: cv.create_text(x, 21, text=f"{PARTS[p]}", font=(MUI,8), **p_opt)
@@ -763,19 +771,21 @@ class RaceWindow(tk.Toplevel):
             self.rslt_proc[0] = None
 
     #-----------------------------------
-    def _from_json(self, d_iso:str, excld:bool=False):
+    def _fetch_overall(self):
         #---------------
         def convert_keys_to_int(d:dict):
             return {int(k) if k.isdigit() else k:v for k, v in d.items()}
         #---------------
-        col = "excld_edo" if excld else "all_venue"
+        if self.exclude_gen:   col = "excld_gen"
+        elif self.exclude_edo: col = "excld_edo" 
+        else:                  col = "all_venue"
 
         row = dal.fetch_one(f"""
                       SELECT {col}
                         FROM Daily_Overall
                        WHERE date = ?
                       """,
-                      (d_iso,) )
+                      (self.date,) )
 
         if row:
             json_txt = row[0]

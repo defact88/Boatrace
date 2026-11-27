@@ -114,8 +114,8 @@ def ensure_empty_escape(path:Path, label:str, external:bool, ) -> bool:
     #---------------
     def move_to_escape(p:Path):
 
-        if path is DIR_INBOX: dir_esc = DIR_ESCAPE_TXT / p.name
-        if path is DIR_DL:    dir_esc = DIR_ESCAPE_DL / p.name
+        if p is DIR_INBOX: dir_esc = DIR_ESCAPE_TXT / p.name
+        if p is DIR_DL:    dir_esc = DIR_ESCAPE_DL / p.name
 
         dst = dir_esc / p.name
 
@@ -151,46 +151,29 @@ def ensure_empty_escape(path:Path, label:str, external:bool, ) -> bool:
     return True
 
 #-----------------------------------------------------------
-def bring_from_archive(d:dt):
+def download_lzh(d:dt):
 
-    ymd  = d.strftime("%y%m%d")
-    name = f"K{ymd}.TXT"
-    src  = DIR_ARC / name
-    dest = DIR_INBOX / name
-
-    try:
-        shutil.move(str(src), str(dest))
-        print(f"use Archived : {name}")
-        return dest
-    except Exception as e:
-        print(f"[警告] Archive -> INBOX 失敗: {name} ({e})")
-
-        return None
-
-#-----------------------------------------------------------
-def try_download(d:dt):
-
-    saved:List[Path] = []
-    yyyymm           = d.strftime("%Y%m")
-    yymmdd           = d.strftime("%y%m%d")
-    url              = f"http://www1.mbrace.or.jp/od2/K/{yyyymm}/k{yymmdd}.lzh"
-    out              = DIR_DL / f"K{d.strftime('%y%m%d')}.lzh"
+    yyyymm = d.strftime("%Y%m")
+    yymmdd = d.strftime("%y%m%d")
+    url    = f"http://www1.mbrace.or.jp/od2/K/{yyyymm}/k{yymmdd}.lzh"
+    out    = DIR_DL / f"K{d.strftime('%y%m%d')}.lzh"
 
     with requests.Session(impersonate="firefox") as session:
         session.headers.update(HEADERS)
         try:
-            time.sleep(random.uniform(1.6,2.2))
+            time.sleep(random.uniform(1.1,1.5))
             res = session.get(url, timeout=15)
-            if res.status_code != 200 or not res.content: return None
-    
-            out.write_bytes(res.content)
-            print(f"downloaded: {url} -> {out}")
-            saved.append(out)
-    
-        except Exception as e:
-            print(f"download失敗: {url} ({e})")
+            if res.status_code != 200 or not res.content:
+                return None
 
-    return saved
+            out.write_bytes(res.content)
+            print(f"     download : {url}")
+            return out
+
+        except Exception as e:
+            print(f" download失敗 : {url} ({e})")
+
+    return None
 
 #-----------------------------------------------------------
 def stage_DL_to_INBOX(files:List[Path]):
@@ -198,32 +181,25 @@ def stage_DL_to_INBOX(files:List[Path]):
     staged:List[Path] = []
 
     for f in files:
-        lhf = None
-        try:
-            lhf = lhafile.Lhafile(str(f))
-            for info in lhf.infolist():
-                nm   = Path(info.filename).name
-                data = lhf.read(info.filename)
-                outp = DIR_INBOX / nm.upper()
-                outp.write_bytes(data)
+        lhaf = lhafile.Lhafile(str(f))
+        name = lhaf.namelist()[0]
+        data = lhaf.read(name)
+        out  = DIR_INBOX / Path(name).name.upper() 
+        out.write_bytes(data)
 
-                print(f"extracted: {f.name} -> K_Files")
-                staged.append(outp)
-
-        except Exception as e:
-            print(f"解凍失敗: {f} ({e})")
+        print(f"    extracted : {f.name} -> {Path(name).name.upper()}")
+        staged.append(out)
 
     return staged
+
 #-----------------------------------------------------------
 def archive_and_cleanup(txts:List[Path]):
 
-    cnt_arc = 0
     for t in txts:
         dest = DIR_ARC / t.name
         try:
             if dest.exists(): dest.unlink()
             shutil.move(str(t), str(dest))
-            cnt_arc += 1
         except Exception as e: print(f"archive失敗: {t} ({e})")
 
     for d in (DIR_DL, DIR_INBOX):
@@ -265,16 +241,6 @@ def current_counts(dates:Optional[Set[str]]=None) -> Dict[str,int]:
     return {"races":races, "cancelled":cancel, "entries":entries}
 
 #-----------------------------------------------------------
-def decode_sjis(path:Path) -> str:
-
-    b = path.read_bytes()
-    for enc in ("cp932", "shift_jis"):
-        try: return b.decode(enc)
-        except Exception: pass
-
-    return b.decode("cp932", errors="ignore")
-
-#-----------------------------------------------------------
 def import_K_txt( paths:Iterable[Path], overwrite:bool, payouts_only:bool=False,
                                                            v_id=None, r_no=None ) -> dict:
 
@@ -284,7 +250,7 @@ def import_K_txt( paths:Iterable[Path], overwrite:bool, payouts_only:bool=False,
 
     for path in paths:
         cnts  = {"ins_r":0, "upd_r":0, "cnt_canc":0}
-        text  = decode_sjis(path)
+        text  = path.read_text(encoding="shift_jis", errors="ignore")
         _date = date_from_filename(path.name)
 
         if payouts_only: print(f"\n[{_date}]")
@@ -325,13 +291,14 @@ def parse_args(argv=None):
     ap.add_argument("--payouts_only", action="store_true", help="payouts only mode")
     args = ap.parse_args(argv)
 
-    main( args.date_from, args.date_to, args.overwrite, args.no_grade,
-                            args.payouts_only, args.external, args.DL_only )
+    main( args.date_from, args.date_to,
+          overwrite=args.overwrite, no_grade=args.no_grade, external=args.external,
+          payouts_only=args.payouts_only, DL_only=args.DL_only                      )
 
 #=====================================================================
 def main( date_f:str, date_t:str, venue_id:int=None, race_no:int=None,
-            overwrite:bool=False, no_grade:bool=False, external:bool=False,
-            payouts_only:bool=False, DL_only:bool=False                      ):
+          overwrite:bool=False, no_grade:bool=False, external:bool=False,
+          payouts_only:bool=False, DL_only:bool=False                     ):
 
     range_mode = bool(date_f and date_t)
 
@@ -348,7 +315,6 @@ def main( date_f:str, date_t:str, venue_id:int=None, race_no:int=None,
             d1 = to_date(date_t)
         except ValueError:
             print("日付は YYYY-MM-DD で指定してください"); return 2
-
         if d1 < d0:
             print("終了日以前に開始日は指定できません");   return 2
 
@@ -357,20 +323,19 @@ def main( date_f:str, date_t:str, venue_id:int=None, race_no:int=None,
         for d in daterange(d0, d1):
             ymd      = d.strftime("%y%m%d")
             arc_path = DIR_ARC / f"K{ymd}.TXT"
+            dest     = DIR_INBOX / f"K{ymd}.TXT"
             total_f += 1
 
             if arc_path.exists():
                 if not DL_only:
-                    moved = bring_from_archive(d)
-                    if moved: staged_txts.append(moved)
+                    shutil.move(str(arc_path), str(dest))
+                    print(f"use Archived : {arc_path.name}")
+                    staged_txts.append(dest)
                 continue
 
-            saved = try_download(d)
-            if not saved:
-                print(f"[警告] {to_str(d)}の Kﾌｧｲﾙ 取得失敗")
-                continue
-
-            downloaded.extend(saved)
+            saved = download_lzh(d)
+            if saved:
+                downloaded.append(saved)
 
         if downloaded:
             staged_txts.extend(stage_DL_to_INBOX(downloaded))
@@ -380,7 +345,7 @@ def main( date_f:str, date_t:str, venue_id:int=None, race_no:int=None,
     if DL_only:
         if staged_txts:
             archive_and_cleanup(staged_txts)
-            print( f"[INFO] --DL_only-- : DL/解凍後 Archive へ移動")
+            print( f"[INFO] --DL_only-- : DL/解凍後 Archive")
         else:
             print("[INFO] --DL_only-- : 処理対象なし")
         return 0

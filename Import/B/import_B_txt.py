@@ -7,7 +7,7 @@ from pathlib    import Path
 from typing     import Iterable, Iterator, List, Optional, Tuple, Dict
 from curl_cffi  import requests
 from bs4        import BeautifulSoup, FeatureNotFound, XMLParsedAsHTMLWarning
-import argparse, re, sqlite3, shutil, lhafile, warnings, time, random, sys
+import argparse, re, sqlite3, shutil, lhafile, warnings, time, sys, random, io
 import Dal as dal
 
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
@@ -20,10 +20,6 @@ DIR_B_TXT    = BASE / r"Archive\B\B_TXT"
 DIR_HTML     = BASE / r"Archive\B\HTML"
 DIR_TEXT     = BASE / r"Archive\B\TEXT"
 
-ZEN_DIGITS   = str.maketrans("０１２３４５６７８９", "0123456789")
-ZEN_TIME     = str.maketrans("０１２３４５６７８９：", "0123456789:")
-RE_TEL_CLOSE = re.compile(r"電話投票締切予定(?P<hhmm>[０-９]{2}：[０-９]{2})")
-
 HEADERS = { "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:142.0) Gecko/20100101 Firefox/142.0",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "ja,en-US;q=0.7,en;q=0.3",
@@ -34,14 +30,47 @@ HEADERS = { "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:142.0) Ge
             "Sec-Fetch-User": "?1",
             "Connection": "keep-alive",  }
 
-# ------ ユーティリティ ------
-def zhhmm_to_hhmm(s:str):
+RE_TEL_CLOSE = re.compile(r"電話投票締切予定(?P<hhmm>[０-９]{2}：[０-９]{2})")
+RE_DAY_NO    = re.compile(r"第\s*([0-9０-９]{1,2})日")
+RE__HEADER   = re.compile(r"^\s*([0-9０-９]{1,2})Ｒ\s+(.+?)\s+Ｈ")
+RE_DETAIL    = re.compile( r"^\s*(?P<frame>\d)"
+                           r"\s(?P<pid>\d{4})"
+                           r"\D{1,2}\s*\D{1,2}"
+                           r"(?P<age>\d{2})"
+                           r"(?P<branch>\D{2})"
+                           r"(?P<wt>\d{2})"
+                           r"\D\d"
+                           r"\s*\d{1,3}\.\d{2}"
+                           r"\s*\d{1,3}\.\d{2}"
+                           r"\s*\d{1,3}\.\d{2}"
+                           r"\s*\d{1,3}\.\d{2}"
+                           r"\s*(?P<motor_no>\d{1,3})"
+                           r"\s*(?P<motor_ave>\d{1,3}\.\d{2})"
+                           r"\s*(?P<boat_no>\d{1,3})"
+                           r"\s*(?P<boat_ave>\d{1,3}\.\d{2})"  )
 
-    return s.translate(ZEN_TIME)
+RE_JCD       = re.compile(r"[?&]jcd=(\d{2})\b")
+RE_HD        = re.compile(r"[?&]hd=(\d{8})\b")
+
+GRADE_MAP = { "is-SGa"  :5, "is-SGb" :5,
+              "is-PG1a" :4, "is-PG1b":4,
+              "is-G1a"  :3, "is-G1b" :3,
+              "is-G2a"  :2, "is-G2b" :2,
+              "is-G3a"  :1, "is-G3b" :1,
+              "is-ippan":0               }
+
+# ------ ユーティリティ ------
+def zen_to_hhmm(s:str):
+
+    zen_time = str.maketrans("０１２３４５６７８９：","0123456789:")
+
+    return s.translate(zen_time)
 # ----------------------------
 def to_halfwidth_digits(s:str):
 
-    return s.translate(ZEN_DIGITS)
+    zen_digits = str.maketrans("０１２３４５６７８９", "0123456789")
+
+    return s.translate(zen_digits)
 # ----------------------------
 def make_entry_id(d:date, venue_id:int, race_no:int, frame_no:int):
 
@@ -55,92 +84,54 @@ def jst_today():
 
     return dt.now(JST).date()
 # ----------------------------
-def target_date(args:argparse.Namespace):
-
-    return dt.strptime(args.date, "%Y-%m-%d").date() if args.date else jst_today()
-# ----------------------------
-def url_candidates(d:date):
+def url_candidate(d:date):
 
     yyyymm = d.strftime("%Y%m")
     yymmdd = d.strftime("%y%m%d")
 
     return f"http://www1.mbrace.or.jp/od2/B/{yyyymm}/b{yymmdd}.lzh"
 
-# ----------------------- DL/展開 --------------------------
-def download(url:str, out:Path):
+# ---------------------- download --------------------------
+def download_lzh(url:str):
 
     with requests.Session(impersonate="firefox") as session:
         session.headers.update(HEADERS)
         try:
-            time.sleep(random.uniform(1.6,2.4))
+            time.sleep(random.uniform(1.1,1.5))
             r = session.get(url, timeout=30)
             if r.status_code != 200 or not r.content:
-                print(f"    not found : {url} (status={r.status_code})")
+                print(f" not found : {url} (status={r.status_code})")
                 return None
 
-            out.write_bytes(r.content)
-            print(f"    downloaded : {url} -> {out}")
-            return out
+            print(f"     download : {url}")
+            return r.content
 
-        except Exception as e: print(f"  download失敗 : {url} ({e})")
+        except Exception as e:
+            print(f"download失敗 : {url} ({e})")
 
         return None
 
-# ----------------------------------------------------------
+# ------------------ ｱｰｶｲﾌﾞ確認/DL/解凍 --------------------
 def ensure_txt_for_date(d:date):
 
     yymmdd   = d.strftime("%y%m%d")
     arch_txt = DIR_B_TXT / f"B{yymmdd}.TXT"
 
     if arch_txt.exists():
-        print(f"   [use archive] : {arch_txt}")
-        return arch_txt, None
+        print(f" use Archived : B{yymmdd}.TXT")
+        return arch_txt
 
-    lzh_path = None
-    u        = url_candidates(d)
-    suffix   = Path(u).suffix.lower()
-    out      = DIR_DL / f"B{yymmdd}{suffix.upper()}"
-    got      = download(u, out)
+    url       = url_candidate(d)
+    lzh_bytes = download_lzh(url)
+    if not lzh_bytes: raise FileNotFoundError("Bファイル DL 失敗")
+    lhaf      = lhafile.Lhafile(io.BytesIO(lzh_bytes))
+    data      = lhaf.read(lhaf.namelist()[0])
+    txt_path  = DIR_DL / f"B{yymmdd}.TXT"
+    txt_path.write_bytes(data)
 
-    if got: lzh_path = got
-    else: raise FileNotFoundError("Bファイル取得失敗")
+    print(f"    extracted : b{yymmdd}.lzh -> B{yymmdd}.TXT")
 
-    txt_path:Optional[Path] = None
-    lhf                     = lhafile.Lhafile(str(lzh_path))
-
-    for info in lhf.infolist():
-        nm = Path(info.filename).name
-
-        if nm.upper().endswith(".TXT"):
-            data     = lhf.read(info.filename)
-            txt_path = DIR_DL / nm.upper()
-            txt_path.write_bytes(data)
-            print(f"        extracted : {lzh_path.name} -> {txt_path}")
-            break
-
-    if txt_path is None:
-        raise FileNotFoundError("LZH内にTXTが見つかりません")
-
-    return txt_path, lzh_path
-
-# --------- パーサ(B) --------
-re_day_no      = re.compile(r"第\s*([0-9０-９]{1,2})日")
-re_race_header = re.compile(r"^\s*([0-9０-９]{1,2})Ｒ\s+(.+?)\s+Ｈ")
-re_detail      = re.compile( r"^\s*(?P<frame>\d)"
-                             r"\s(?P<pid>\d{4})"
-                             r"\D{1,2}\s*\D{1,2}"
-                             r"(?P<age>\d{2})"
-                             r"(?P<branch>\D{2})"
-                             r"(?P<wt>\d{2})"
-                             r"\D\d"
-                             r"\s*\d{1,3}\.\d{2}"
-                             r"\s*\d{1,3}\.\d{2}"
-                             r"\s*\d{1,3}\.\d{2}"
-                             r"\s*\d{1,3}\.\d{2}"
-                             r"\s*(?P<motor_no>\d{1,3})"
-                             r"\s*(?P<motor_ave>\d{1,3}\.\d{2})"
-                             r"\s*(?P<boat_no>\d{1,3})"
-                             r"\s*(?P<boat_ave>\d{1,3}\.\d{2})"    )
+    return txt_path
 
 # ----------------------------------------------------------
 def split_venue_blocks(text:str):
@@ -175,18 +166,18 @@ def parse_block(venue_id:int, block_lines:List[str], file_date:date):
     day_no       = 0
 
     for idx, line in enumerate(block_lines[:10]):
-        if idx == 4: series_title = line.strip()
+        if idx == 4:
+            series_title = line.strip()
         if idx == 6:
-            m   = re_day_no.search(line)
+            m = RE_DAY_NO.search(line)
             if m: day_no = int(to_halfwidth_digits(m.group(1)))
 
     i = 11
-
     while i + 10 < len(block_lines):
-        head    = block_lines[i : i + 5]
-        details = block_lines[i + 5 : i + 11]
+        head    = block_lines[i   :  i+5]
+        details = block_lines[i+5 : i+11]
         i      += 12
-        m       = re_race_header.search(head[0])
+        m       = RE__HEADER.search(head[0])
         if not m: continue
 
         race_no       = int(to_halfwidth_digits(m.group(1)))
@@ -196,11 +187,11 @@ def parse_block(venue_id:int, block_lines:List[str], file_date:date):
         for h in head:
             mt = RE_TEL_CLOSE.search(h)
             if mt:
-                deadline_hhmm = zhhmm_to_hhmm(mt.group("hhmm"))
+                deadline_hhmm = zen_to_hhmm(mt.group("hhmm"))
                 break
 
         for dl in details:
-            m2 = re_detail.search(dl)
+            m2 = RE_DETAIL.search(dl)
             if not m2: continue
 
             frame_no   = int(m2.group("frame"))
@@ -210,11 +201,13 @@ def parse_block(venue_id:int, block_lines:List[str], file_date:date):
             motor_ave  = float(m2.group("motor_ave"))
             boat_no    = int(m2.group("boat_no"))
             boat_ave   = float(m2.group("boat_ave"))
-            entry_id = make_entry_id(file_date, venue_id, race_no, frame_no)
+            entry_id   = make_entry_id(file_date, venue_id, race_no, frame_no)
+            date_iso   = file_date.strftime("%Y-%m-%d")
+            deadline   = f"{date_iso} {deadline_hhmm}"
 
-            yield ( entry_id, venue_id, day_no,    series_title, race_no,
-                    race_title, frame_no, player_id, weight_tdy,   motor_no,
-                    motor_ave,  boat_no,  boat_ave,  deadline_hhmm           )
+            yield ( entry_id, date_iso,   venue_id, series_title, day_no,
+                    race_no,  race_title, frame_no, player_id,    weight_tdy,
+                    motor_no, motor_ave,  boat_no,  boat_ave,     deadline    )
 
 # ----------------------- DB: INSERT -----------------------
 def insert_programs(rows, overwrite:bool=False):
@@ -222,257 +215,181 @@ def insert_programs(rows, overwrite:bool=False):
     try:
         verb = "INSERT OR REPLACE" if overwrite else "INSERT OR IGNORE"
         sql  = f"""
-            {verb} INTO Race_programs
-                       ( entry_id, date,       venue_id, series_title, day_no,
-                         race_no,    race_title, frame_no, player_id,    weight_tdy,
-                         motor_no,   motor_ave,  boat_no,  boat_ave,     deadline_vote )
-                 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  {verb} INTO Race_programs(
+                           entry_id, date,       venue_id, series_title, day_no,
+                           race_no,  race_title, frame_no, player_id,    weight_tdy,
+                           motor_no, motor_ave,  boat_no,  boat_ave,     deadline_vote )
+                  VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """
-
-        count = 0
+        cnt = 0
 
         for row in rows:
-            ( entry_id, venue_id, day_no,    s_title,      race_no,
-              r_title,    frame_no, player_id, weight_tdy,   motor_no,
-              motor_ave,  boat_no,  boat_ave,  deadline_hhmm           ) = row
+            cur  = dal.execute(sql, row)
+            cnt += cur
 
-            yymmdd       = str(entry_id)[:6]
-            yyyy         = 2000 + int(yymmdd[:2])
-            mm           = int(yymmdd[2:4])
-            dd           = int(yymmdd[4:6])
-            iso_date     = f"{yyyy:04d}-{mm:02d}-{dd:02d}"
-            deadline_iso = f"{iso_date} {deadline_hhmm}" if deadline_hhmm else None
-
-            cur = dal.execute( sql, ( entry_id, iso_date,  venue_id, s_title,   day_no,
-                                      race_no,    r_title,   frame_no, player_id, weight_tdy,
-                                      motor_no,   motor_ave, boat_no,  boat_ave,  deadline_iso ) )
-
-            count += cur
-
-        return count
+        return cnt
 
     except Exception as e:
         print(str(e))
 
-# ================ grade / held_type / all_ladies 更新 ==================
-GRADE_CLASS_MAP = { 'is-SGa'  : 'SG',
-                    'is-SGb'  : 'SG',
-                    'is-PG1a' : 'PG1',
-                    'is-PG1b' : 'PG1',
-                    'is-G1a'  : 'G1',
-                    'is-G1b'  : 'G1',
-                    'is-G2a'  : 'G2',
-                    'is-G2b'  : 'G2',
-                    'is-G3a'  : 'G3',
-                    'is-G3b'  : 'G3',
-                    'is-ippan': '一般' }
-RE_JCD          = re.compile(r"[?&]jcd=(\d{2})\b")
-RE_HD           = re.compile(r"[?&]hd=(\d{8})\b")
-GRADE_TO_NUM    = {"一般":0, "G3":1, "G2":2, "G1":3, "PG1":4, "SG":5}
-
 # ----------------------------------------------------------
-def held_type_from_classes(classes:List[str]):
+def get_schedule_html(d:date, date_iso:str) -> str:
 
-    if 'is-midnight' in classes: return 4
-    if 'is-nighter'  in classes: return 3
-    if 'is-summer'   in classes: return 2
-    if 'is-morning'  in classes: return 1
-
-    return 0
-# ----------------------------------------------------------
-def fetch_schedule_html(date_iso:str):
-
-    with requests.Session(impersonate="firefox") as session:
-        session.headers.update(HEADERS)
-
-        hd  = date_iso.replace("-", "")
-        url = f"https://www.boatrace.jp/owpc/pc/race/index?hd={hd}"
-        time.sleep(random.uniform(1.6,2.4))
-        r   = session.get(url, timeout=20)
-        r.raise_for_status()
-
-    return r.text
-# ----------------------------------------------------------
-def _pick_grade_from_classes(classes:List[str]):
-
-    for cls in classes or []:
-        if not cls.startswith("is-"): continue
-
-        for key, val in GRADE_CLASS_MAP.items():
-            if cls.startswith(key): return val
-
-    return None
-# ----------------------------------------------------------
-def parse_schedule_html(html:str):
-
-    soup            = BeautifulSoup(html, "lxml")
-    rows:List[Dict] = []
-
-    for tbody in soup.find_all('tbody'):
-
-        a_title = tbody.select_one('a[href*="/owpc/pc/race/raceindex?jcd="]')
-        if not a_title: continue
-
-        href = a_title.get('href', '')
-        m1   = RE_JCD.search(href); vid = m1.group(1) if m1 else None
-        m2   = RE_HD.search(href);  hd  = m2.group(1) if m2 else None
-        if not vid: continue
-
-        grade = None
-
-        for td in tbody.find_all('td'):
-            classes = td.get('class', [])
-            g       = _pick_grade_from_classes(classes)
-            if g: grade = g; break
-
-        held_type = 0
-
-        for td in tbody.find_all('td'):
-            classes = td.get('class', [])
-            ht      = held_type_from_classes(classes)
-            if ht  != 0: held_type = ht ; break
-
-        row = {'vid':vid, 'hd':hd, 'grade':grade, 'held_type':held_type}
-        rows.append(row)
-
-    return rows
-
-# ----------------------------------------------------------
-def parse_venus_from_html(html: str) -> List[Tuple[str, str, str]]:
-
-    soup       = BeautifulSoup(html, "lxml")
-    venus_rows = []
-
-    for tr in soup.select('tr'):
-
-        if tr.find('td', class_='is-venus'):
-            a_tag = tr.select_one('a[href*="jcd="]')
-
-            if a_tag:
-                href        = a_tag.get('href', '')
-                series_name = a_tag.get_text(strip=True)
-                jcd_match   = re.search(r'jcd=(\d{2})', href)
-                hd_match    = re.search(r'hd=(\d{8})', href)
-                jcd         = jcd_match.group(1) if jcd_match else ""
-                hd          =  hd_match.group(1) if  hd_match else ""
-
-                venus_rows.append((jcd, hd, series_name))
-
-    return venus_rows
-
-# ----------------------------------------------------------
-def get_schedule_html_for_date(d: date, date_iso: str) -> str:
-
-    today = jst_today()
-
-    if d != today:
+    if d != jst_today():
         yyyymmdd = d.strftime("%Y%m%d")
         arch     = DIR_HTML / f"{yyyymmdd}html.txt"
 
         if arch.exists():
             return arch.read_text(encoding="utf-8", errors="ignore")
 
-    return fetch_schedule_html(date_iso)
+    return fetch_schedule(date_iso)
+
+# ----------------------------------------------------------
+def fetch_schedule(date_iso:str):
+
+    with requests.Session(impersonate="firefox") as session:
+        session.headers.update(HEADERS)
+
+        hd  = date_iso.replace("-", "")
+        url = f"https://www.boatrace.jp/owpc/pc/race/index?hd={hd}"
+        r   = session.get(url, timeout=20)
+        r.raise_for_status()
+
+    return r.text
+
+# ----------------------------------------------------------
+def held_type_from_classes(classes:List[str]):
+
+    if "is-midnight" in classes: return 4
+    if "is-nighter"  in classes: return 3
+    if "is-summer"   in classes: return 2
+    if "is-morning"  in classes: return 1
+
+    return 0
+
+# ----------------------------------------------------------
+def grade_from_classes(classes:List[str]):
+
+    for cls in classes or []:
+        if not cls.startswith("is-"): continue
+
+        for key, val in GRADE_MAP.items():
+            if cls.startswith(key): return val
+
+    return None
+# ----------------------------------------------------------
+def parse_schedule(html:str):
+
+    soup            = BeautifulSoup(html, "lxml")
+    rows:List[Dict] = []
+
+    for tbody in soup.find_all("tbody"):
+
+        a_title = tbody.select_one("a[href*='/owpc/pc/race/raceindex?jcd=']")
+        if not a_title: continue
+        href    = a_title.get("href", "")
+        m1      = RE_JCD.search(href)
+        vid     = int(m1.group(1)) if m1 else None
+        if not vid: continue
+
+        grade = None
+        for td in tbody.find_all("td"):
+            classes = td.get("class", [])
+            grade   = grade_from_classes(classes)
+            if grade is not None: break
+
+        held_type = 0
+        for td in tbody.find_all("td"):
+            classes   = td.get("class", [])
+            held_type = held_type_from_classes(classes)
+            if held_type != 0: break
+
+        row = {"venue_id":vid, "grade":grade, "held_type":held_type}
+        rows.append(row)
+
+    return rows
+
+# ----------------------------------------------------------
+def parse_ladies(html:str):
+
+    soup = BeautifulSoup(html, "lxml")
+    rows = []
+
+    for tr in soup.select("tr"):
+
+        if tr.find("td", class_="is-lady"):
+            a_tag = tr.select_one("a[href*='jcd=']")
+
+            if a_tag:
+                href        = a_tag.get("href", "")
+                series_name = a_tag.get_text(strip=True)
+                jcd_match   = re.search(r"jcd=(\d{2})", href)
+                hd_match    = re.search(r"hd=(\d{8})", href)
+                jcd         = jcd_match.group(1) if jcd_match else ""
+                hd          =  hd_match.group(1) if  hd_match else ""
+
+                rows.append((jcd, hd, series_name))
+
+    return rows
 
 # ---------------------------------------------------------
 def update_grade_held(date_iso:str, rows:List[Dict], overwrite:bool=False):
 
-    total = 0
+    for row in rows:
+        venue_id  = row["venue_id"]
+        grade     = row["grade"]
+        held_type = row["held_type"]
 
-    with sqlite3.connect(str(DB_PATH)) as c:
-        for r in rows:
-            vid = r.get('vid')
-            if not vid: continue
+        ph1 = "?, grade"     if overwrite else     "grade, ?"
+        ph2 = "?, held_type" if overwrite else "held_type, ?"
 
-            venue_id = int(vid)
-            hd       = r.get('hd')
+        sql = f"""
+            UPDATE Race_programs
+               SET grade     = COALESCE({ph1}),
+                   held_type = COALESCE({ph2})
+             WHERE date      = ?
+               AND venue_id  = ?
+              """
+        params = (grade, held_type, date_iso, venue_id)
+        dal.execute(sql, params)
 
-            if hd and len(hd) == 8:
-                d2 = f"{hd[:4]}-{hd[4:6]}-{hd[6:8]}"
-                if d2 != date_iso: continue
-
-            grade_s = r.get('grade')
-            grade_n = GRADE_TO_NUM.get(grade_s) if grade_s else None
-            held_t  = r.get('held_type')
-
-            if overwrite:
-                sql = """
-                    UPDATE Race_programs
-                       SET grade     = COALESCE(?,     grade),
-                           held_type = COALESCE(?, held_type)
-                     WHERE date      = ?
-                       AND venue_id  = ?
-                      """
-                params = (grade_n, held_t, date_iso, venue_id)
-
-            else:
-                sql = """
-                    UPDATE Race_programs
-                       SET grade     = COALESCE(grade,     ?),
-                           held_type = COALESCE(held_type, ?)
-                     WHERE date      = ?
-                       AND venue_id  = ?
-                      """
-                params = (grade_n, held_t, date_iso, venue_id)
-
-            cur    = c.execute(sql, params)
-            total += cur.rowcount
-        c.commit()
-
-    return total
+    return
 
 # ---------------------------------------------------------
-def update_program_all_ladies(date_iso:str, rows:List[Dict]):
+def update_all_ladies(date_iso:str, rows:List[Dict]):
 
     total = 0
+    for row in rows:
+        venue_id = row[0]
 
-    with sqlite3.connect(str(DB_PATH)) as c:
+        cur = dal.execute("""
+            UPDATE Race_programs
+               SET all_ladies = 1
+             WHERE date       = ?
+               AND venue_id   = ?
+            """, (date_iso, venue_id))
 
-        for r in rows:
-            vid = r[0]
-            if not vid: continue
-
-            venue_id = int(vid)
-            hd       = r[1]
-
-            if hd and len(hd) == 8:
-                d2 = f"{hd[:4]}-{hd[4:6]}-{hd[6:8]}"
-                if d2 != date_iso: continue
-
-            cur = c.execute("""
-                UPDATE Race_programs
-                   SET all_ladies = 1
-                 WHERE date      = ?
-                   AND venue_id  = ?
-                """, (date_iso, venue_id))
-
-            total += cur.rowcount
-
-        c.commit()
+        total += cur
 
     return total
 
-# ------------- 取得HTMLと抽出結果ﾘｽﾄをﾃｷｽﾄ出力 ------------
+# ----------------- HTML/抽出結果 ﾃｷｽﾄ出力 -----------------
 def dump_schedule_files(d:date, html:str, rows:List[Dict]):
 
     yyyymmdd = d.strftime("%Y%m%d")
     date_iso = d.strftime("%Y-%m-%d")
 
-    ( DIR_HTML / f"{yyyymmdd}html.txt").write_text( html, encoding="utf-8",
-                                                                 errors="ignore" )
+    (DIR_HTML / f"{yyyymmdd}html.txt").write_text(html, encoding="utf-8", errors="ignore")
 
-    lines: List[str] = []
-    for r in rows:
-        vid       = r.get('vid')   or ''
-        grade     = r.get('grade') or ''
-        grade_num = GRADE_TO_NUM.get(grade, '') if grade else ''
-        held_type = '' if r.get('held_type') is None else str(r['held_type'])
-        heldt     = r.get('heldt') or ''
+    lines:List[str] = []
+    for row in rows:
+        vid    = row["venue_id"]  or ""
+        grade  = row["grade"]     or ""
+        h_type = row["held_type"] or ""
 
-        lines.append( ",".join([date_iso, str(vid), grade, str(grade_num),
-                                                        held_type, heldt]) )
+        lines.append( ",".join([date_iso, str(vid), str(grade), str(grade), str(h_type)]) )
 
-    (DIR_TEXT / f"{yyyymmdd}.txt").write_text("\n".join(lines), encoding="utf-8",
+    (DIR_TEXT / f"{yyyymmdd}.txt").write_text( "\n".join(lines), encoding="utf-8",
                                                                    errors="ignore" )
 # ---------------------------------------------------------
 def iter_target_dates(args: argparse.Namespace) -> List[date]:
@@ -514,49 +431,37 @@ def main(argv=None) -> int:
     today  = jst_today()
 
     for d in dates:
-        yymmdd   = d.strftime("%y%m%d")
-        date_iso = f"20{yymmdd[:2]}-{yymmdd[2:4]}-{yymmdd[4:6]}"
 
-        print(f"        [target] : {date_iso} ({yymmdd})")
-
-        txt_path, lzh_path = ensure_txt_for_date(d)
-
-        raw  = txt_path.read_text(encoding="shift_jis", errors="ignore")
-        s    = raw.find("STARTB")
-        e    = raw.rfind("FINALB")
-        text = raw[s:e] if (s != -1 and e != -1 and e > s) else raw
+        date_iso = d.strftime("%Y-%m-%d")
+        txt_path = ensure_txt_for_date(d)
+        raw      = txt_path.read_text(encoding="shift_jis", errors="ignore")
+        start    = raw.find("STARTB")
+        end      = raw.rfind("FINALB")
+        text     = raw[start:end] if (start != -1 and end != -1 and end > start) else raw
 
         rows:List[Tuple[int,int,int,str,int,str,int,int,float,int,float,int,float]] = []
 
+        print(f"     [target] : {date_iso}")
+
         for venue_id, block in split_venue_blocks(text):
-            for r in parse_block(venue_id, block, d): rows.append(r)
+            for row in parse_block(venue_id, block, d):
+                rows.append(row)
 
         inserted = insert_programs(rows, overwrite=args.overwrite)
-        print(f"          INSERT : rows = {inserted} / parsed = {len(rows)}")
+        print(f"       INSERT : rows = {inserted} / parsed = {len(rows)}")
 
         if txt_path.parent != DIR_B_TXT:
             dest = DIR_B_TXT / txt_path.name
+            shutil.move(str(txt_path), str(dest))
 
-            try:
-                shutil.move(str(txt_path), str(dest))
-                print(f"        archived : {dest}")
-            except shutil.Error:
-                dest.unlink(missing_ok=True)
-                shutil.move(str(txt_path), str(dest))
-                print(f"archived(replace): {dest}")
+        html        = get_schedule_html(d, date_iso)
+        rows        = parse_schedule(html)
+        ladies_rows = parse_ladies(html)
+        dump_schedule_files(d, html, rows)
 
-        if lzh_path and lzh_path.exists():
-            try: lzh_path.unlink(); print(f"     deleted LZH : {lzh_path.name}")
-            except Exception as e:  print(f"     delete 失敗 : {lzh_path} ({e})")
-
-        html       = get_schedule_html_for_date(d, date_iso)
-        sched_rows = parse_schedule_html(html)
-        dump_schedule_files(d, html, sched_rows)
-
-        updated1   = update_grade_held(date_iso, sched_rows, overwrite=False)
-        venus_rows = parse_venus_from_html(html)
-        updated2   = update_program_all_ladies(date_iso, venus_rows)
-        print(f"          UPDATE : (all_ladies) rows = {updated2}")
+        update_grade_held(date_iso, rows, overwrite=args.overwrite)
+        updated = update_all_ladies(date_iso, ladies_rows)
+        print(f"       UPDATE : all_ladies = {updated}")
 
         if d == today: time.sleep(1)
 

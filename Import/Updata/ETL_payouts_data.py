@@ -141,8 +141,8 @@ def main( date_from:str, date_to:str, venue:int=None, race:int=None,
     if check:
         check_data(date_from, date_to, venue, race)
 
-    if html:
-        ETL_K_results.run_ETL( date_from, date_to, overwrite=overwrite, payouts_only=True,
+    if not html:
+        ETL_K_results.main( date_from, date_to, overwrite=overwrite, payouts_only=True,
                                venue_id=venue, race_no=race )
         return
 
@@ -157,7 +157,7 @@ def main( date_from:str, date_to:str, venue:int=None, race:int=None,
 
         if not target_races:
             print(f"  -> 対象レースが見つかりません。")
-            days_pass(current_date, 1)
+            days_pass(current_d, 1)
             continue
 
         for row in target_races:
