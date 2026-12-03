@@ -11,14 +11,14 @@ MAIN_BG  = "#F0F4FA"
 # カスタム短縮表記 Frame -----------------------------------
 class cFr(tk.Frame):
     def __init__( self, master=None, *, W=None, H=None, Rel=None, Bd=None, bg=None,
-                         hlbg=None, hlth=None, Csr=None, px=None, py=None, **kwargs ):
+                         HLbg=None, HLth=None, Csr=None, px=None, py=None, **kwargs ):
 
         if W    is not None: kwargs['width']               = W
         if H    is not None: kwargs['height']              = H
         if Rel  is not None: kwargs['relief']              = Rel
         if Bd   is not None: kwargs['bd']                  = Bd[0] ;kwargs['relief'] = Bd[1]
-        if hlbg is not None: kwargs['highlightbackground'] = hlbg
-        if hlth is not None: kwargs['highlightthickness']  = hlth
+        if HLbg is not None: kwargs['highlightbackground'] = HLbg
+        if HLth is not None: kwargs['highlightthickness']  = HLth
         if Csr  is not None: kwargs['cursor']              = Cur
         if px   is not None: kwargs['padx']                = px
         if py   is not None: kwargs['pady']                = py
@@ -359,14 +359,16 @@ class cBtn(tk.Button):
 # カスタム短縮表記 キャンバス ------------------------------
 class cCvs(tk.Canvas):
     def __init__( self, master=None, *, W=None, H=None, Rel=None, Bd=None, bg=None, HLth=None,
-                  **kwargs ):
+                                        Scrgn=None, YscrCom=None, **kwargs ):
 
-        if W    is not None: kwargs['width']              = W
-        if H    is not None: kwargs['height']             = H
-        if Rel  is not None: kwargs['relief']             = Rel
-        if Bd   is not None: kwargs['borderwidth']        = Bd[0] ;kwargs['relief'] = Bd[1]
-        if bg   is not None: kwargs['background']         = bg
-        if HLth is not None: kwargs['highlightthickness'] = HLth
+        if W       is not None: kwargs['width']              = W
+        if H       is not None: kwargs['height']             = H
+        if Rel     is not None: kwargs['relief']             = Rel
+        if Bd      is not None: kwargs['borderwidth']        = Bd[0] ;kwargs['relief'] = Bd[1]
+        if bg      is not None: kwargs['background']         = bg
+        if HLth    is not None: kwargs['highlightthickness'] = HLth
+        if Scrgn   is not None: kwargs['scrollregion']       = Scrgn
+        if YscrCom is not None: kwargs['yscrollcommand']     = YscrCom
 
         super().__init__(master, **kwargs)
 

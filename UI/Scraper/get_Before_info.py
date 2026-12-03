@@ -106,7 +106,7 @@ def parse_weather(soup:BeautifulSoup):
 # ----------------------------------------------------------
 def parse_slit_and_course(soup:BeautifulSoup):
 
-    out    = {}
+    out    = {i:{"course":None, "slit_ADJ":None} for i in range(1, 7)}
     rows   = soup.select("div.table1_boatImage1")
     course = 1
 
@@ -132,7 +132,8 @@ def parse_slit_and_course(soup:BeautifulSoup):
                 m = re.search(r"\.(\d+)", tt)
                 if m: slit_adj = float(f"0.{m.group(1)}")
 
-        out[frame_no] = {"course":course, "slit_ADJ":slit_adj}
+        out[frame_no]["course"]   = course
+        out[frame_no]["slit_ADJ"] = slit_adj
         course       += 1
 
     return out
@@ -171,15 +172,15 @@ def parse_exhibition_tilt_parts(soup:BeautifulSoup):
         try:                  start = next(i for i, t in enumerate(texts) if t.endswith("kg"))
         except StopIteration: start = -1
 
-        ex_txt   = texts[start + 1] if (start >= 0 and start +1 < len(texts)) else ""
-        tilt_txt = texts[start + 2] if (start >= 0 and start +2 < len(texts)) else ""
+        ex_txt   = texts[start +1] if (start >= 0 and start +1 < len(texts)) else ""
+        tilt_txt = texts[start +2] if (start >= 0 and start +2 < len(texts)) else ""
 
         exhibition = None
         if ex_txt and re.fullmatch(r"\d{1,2}\.\d{1,3}", ex_txt):
             try:
                 v = float(ex_txt)
-                if 5.0 <= v <= 9.0: exhibition = round(v, 2)
-            except Exception:       exhibition = None
+                if v <= 10.0: exhibition = round(v, 2)
+            except Exception: exhibition = None
 
         tilt = None
         if tilt_txt and re.fullmatch(r"-?\d\.\d", tilt_txt):
@@ -190,7 +191,7 @@ def parse_exhibition_tilt_parts(soup:BeautifulSoup):
 
         rep_list = [li.get_text(strip=True) for li in tb.select("ul.labelGroup1 li")]
 
-        if any(td.get_text(strip=True) == "新" for td in tb.select("td[rowspan]")
+        if any( td.get_text(strip=True) == "新" for td in tb.select("td[rowspan]")
                ) and "プロペラ" not in rep_list:
             rep_list.append("プロペラ")
 
@@ -382,19 +383,21 @@ def main(argv=None):
 
                 absent    = parse_absent_flags(soup)
                 per_frame = {}
-                for frame_no, player_id in prog:
-                    per_frame[frame_no] = {
+                for fr_no, player_id in prog:
+                    per_frame[fr_no] = {
                         "player_id": player_id,
-                        "is_absent": absent.get(frame_no, 0),
-                           "course": slit.get(frame_no, {}).get("course"),
-                         "slit_ADJ": slit.get(frame_no, {}).get("slit_ADJ"),
-                       "exhibition":  etc.get(frame_no, {}).get("exhibition"),
-                             "tilt":  etc.get(frame_no, {}).get("tilt"),
-                        "rep_parts":  etc.get(frame_no, {}).get("rep_parts"),  }
+                        "is_absent":absent[fr_no],
+                           "course":  slit[fr_no]["course"],
+                         "slit_ADJ":  slit[fr_no]["slit_ADJ"],
+                       "exhibition":   etc[fr_no]["exhibition"],
+                             "tilt":   etc[fr_no]["tilt"],
+                        "rep_parts":   etc[fr_no]["rep_parts"],  }
 
                 not_ready_frames = [ fr for fr in range(1, 7)
-                                      if per_frame.get(fr,{}).get("is_absent", 0) != 1
-                                     and ( per_frame.get(fr,{}).get("exhibition") is None ) ]
+                                      if  per_frame[fr]["is_absent" ] != 1 and
+                                        ( per_frame[fr]["exhibition"] is None  or
+                                          per_frame[fr]["slit_ADJ"]   is None  or
+                                          per_frame[fr]["course"]     is None     ) ]
 
                 if not_ready_frames:
                     upsert_Before_info_partial(args.date, jcd, rno, per_frame, weather)

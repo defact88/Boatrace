@@ -4,7 +4,7 @@
 from tkinter     import messagebox
 from pathlib     import Path
 from PIL         import Image, ImageTk
-from Custum_func import cFr, cLbl, cBtn
+from Custum_func import cFr, cLbl, cBtn, cCvs, cSrb, cEnt, cSpbx
 import subprocess, shutil, os, csv, datetime, time, ctypes, win32com.client, sys
 import tkinter as tk
 #-------------------------------------------------
@@ -180,29 +180,99 @@ class FileManagementGUI(tk.Tk):
         lb_row5b.grid( row=9, column=1,                             sticky="ns")
 
         #====== 中カラム =====
+        self.lbl_active = tk.Label(
+            self.frame_center, text="", relief="groove", font=(MUI, 11),
+            bg="#333333", fg="#66CCFF", anchor="w", padx=15
+        )
+        self.lbl_active.pack(fill="x", pady=(0, 5))
 
-        self.lbl_active  =   tk.Label( self.frame_center, text="", relief="groove", font=(MUI,11),
-                                        bg="#333333", fg="#66CCFF", anchor="w", padx=15  )
-        self.list_files  = tk.Listbox( self.frame_center, height=9, relief="flat", font=(MUI,11),
-                                        bg="#333333", fg="#FFFFFF", activestyle="none",
-                                        selectbackground= SELCOL, exportselection= False  )
-        self.list_subcat = tk.Listbox( self.frame_center, height=6, relief="flat", font=(MUI,11),
-                                        bg="#333333", fg="#FFFFFF", activestyle="none",
-                                        selectbackground=SELCOL, exportselection=False  )
+        # --- list_files + Yスクロールバー ---
+        fr_files_box = tk.Frame(self.frame_center, bg="#222222")
+        fr_files_box.pack(fill="both", expand=False, padx=2, pady=(5, 5))
 
-        self.lbl_active.pack(  fill="x",                          pady=(0, 5))
-        self.list_files.pack(  fill="both", expand=False, padx=2, pady=(5, 5))
-        self.list_subcat.pack(fill="x",    expand=False, padx=2, pady=(5, 0))
-        self.list_files.bind( "<<ListboxSelect>>", self.on_select_file)
+        sb_files = tk.Scrollbar(fr_files_box, orient="vertical", bg="#444444", troughcolor="#222222")
+        self.list_files = tk.Listbox(
+            fr_files_box, height=9, relief="flat", font=(MUI, 11),
+            bg="#333333", fg="#FFFFFF", activestyle="none",
+            selectbackground=SELCOL, exportselection=False,
+            yscrollcommand=sb_files.set
+        )
+        sb_files.config(command=self.list_files.yview)
+
+        self.list_files.pack(side="left", fill="both", expand=True)
+        sb_files.pack(side="right", fill="y")
+        self.list_files.bind("<<ListboxSelect>>", self.on_select_file)
+        self._bind_hover_wheel(
+            fr_files_box,
+            self.list_files,
+            lambda steps: self.list_files.yview_scroll(steps, "units")
+        )
+
+        # --- list_subcat + Yスクロールバー ---
+        fr_subcat_box = tk.Frame(self.frame_center, bg="#222222")
+        fr_subcat_box.pack(fill="x", expand=False, padx=2, pady=(5, 0))
+
+        sb_subcat = tk.Scrollbar(fr_subcat_box, orient="vertical", bg="#444444", troughcolor="#222222")
+        self.list_subcat = tk.Listbox(
+            fr_subcat_box, height=6, relief="flat", font=(MUI, 11),
+            bg="#333333", fg="#FFFFFF", activestyle="none",
+            selectbackground=SELCOL, exportselection=False,
+            yscrollcommand=sb_subcat.set
+        )
+        sb_subcat.config(command=self.list_subcat.yview)
+
+        self.list_subcat.pack(side="left", fill="x", expand=True)
+        sb_subcat.pack(side="right", fill="y")
         self.list_subcat.bind("<<ListboxSelect>>", self.on_select_subcat)
+        self._bind_hover_wheel(
+            fr_subcat_box,
+            self.list_subcat,
+            lambda steps: self.list_subcat.yview_scroll(steps, "units")
+        )
 
         #====== 右カラム =====
 
-        # 引数表示エリア
-        self.fr_args    = tk.Frame(self.frame_right, bg="#333333",relief="ridge", bd=1)
-        self.fr_arglist = tk.Frame(self.fr_args,     bg="#333333")
-        self.fr_args.place(x=10, y=10, width=350, height=250)
-        self.fr_arglist.pack(fill= "both", expand= False, padx=8, pady=4)
+        # 引数表示エリア（Canvas + スクロールバー + 内側Frame self.fr_arglist）
+        self.fr_args = cFr(self.frame_right, W=350, H=250, bg="#333333", Bd=(1, RD))
+        self.fr_args.Rconf(0, Min=200)
+        self.fr_args.Rconf(1, Min=30)
+        self.fr_args.Cconf(0, Min=350)
+        self.fr_args._grid(R=0, C=0, px=5, py=5)
+
+        fr_arglist_wrap = tk.Frame(self.fr_args, bg="#333333", width=340, height=200)
+        fr_arglist_wrap.grid(row=0, column=0, padx=5, pady=(5, 0), sticky="nsew")
+        fr_arglist_wrap.grid_propagate(False)
+
+        sb_args = tk.Scrollbar(fr_arglist_wrap, orient="vertical", bg="#444444", troughcolor="#222222")
+        self.cvs_arglist = tk.Canvas(
+            fr_arglist_wrap, bg="#333333", highlightthickness=0,
+            yscrollcommand=sb_args.set
+        )
+        sb_args.config(command=self.cvs_arglist.yview)
+
+        self.cvs_arglist.pack(side="left", fill="both", expand=True)
+        sb_args.pack(side="right", fill="y")
+
+        self.fr_arglist = tk.Frame(self.cvs_arglist, bg="#333333")
+        cvs_win_id = self.cvs_arglist.create_window((0, 0), window=self.fr_arglist, anchor="nw")
+
+        def _on_arglist_configure(event):
+            self.cvs_arglist.configure(scrollregion=self.cvs_arglist.bbox("all"))
+            # 横幅をキャンバス幅（スクロールバー除いた幅）に合わせる
+            inner_w = max(1, self.cvs_arglist.winfo_width())
+            self.cvs_arglist.itemconfigure(cvs_win_id, width=inner_w)
+
+        self.fr_arglist.bind("<Configure>", _on_arglist_configure)
+        self.cvs_arglist.bind("<Configure>", _on_arglist_configure)
+
+        self._bind_hover_wheel(
+            fr_arglist_wrap,
+            self.fr_arglist,
+            lambda steps: self.cvs_arglist.yview_scroll(steps, "units")
+        )
+
+        self.fr_argbtns = cFr(self.fr_args, W=340, H=30, bg="#333333")
+        self.fr_argbtns._grid(R=1, C=0, px=5, py=(0, 5))
 
         # 第1階層ボタン
         self.frame_cat = tk.Frame(self.frame_right, bg= "#222222")
@@ -273,7 +343,9 @@ class FileManagementGUI(tk.Tk):
             else:
                 btn.config(bg= self.cat_normal_color, fg="#FFFFFF")
 
-        subcats = sorted({r["サブカテゴリ"] for r in self.file_map if r["カテゴリ"] == cat})
+        subcats = sorted( [r for r in self.file_map if r["category"] == cat],
+                                                  key=lambda r:int(r["order1"]) )
+        subcats = list(dict.fromkeys(r["subcat"] for r in subcats))
         self.list_subcat.delete(0, "end")
 
         for s in subcats:
@@ -298,15 +370,16 @@ class FileManagementGUI(tk.Tk):
 
         subcat_text        = self.list_subcat.get(sel[0]).strip()
         self.active_subcat = subcat_text
-        files = [ r for r in self.file_map if r["カテゴリ"]     == self.active_category
-                                          and r["サブカテゴリ"] == subcat_text          ]
+        files = [ r for r in self.file_map if r["category"] == self.active_category and
+                                              r["subcat"  ] == subcat_text               ]
 
         self.current_file_records = files
         self.list_files.delete(0, "end")
 
-        for rec in files: self.list_files.insert("end",f"  {rec['ファイル名']}")
+        for rec in files:
+            self.list_files.insert("end",f"  {rec['file_name']}")
 
-        self.lbl_active.config(text=  "")
+        self.lbl_active.config(text= "")
         self.active_file   = None
         self.active_record = None 
         self.clear_args()
@@ -321,7 +394,7 @@ class FileManagementGUI(tk.Tk):
         if not (0 <= idx < len(self.current_file_records)): return
 
         record             = self.current_file_records[idx]
-        fname              = record["ファイル名"].strip()
+        fname              = record["file_name"].strip()
         self.active_record = record
         self.active_file   = fname
 
@@ -340,13 +413,13 @@ class FileManagementGUI(tk.Tk):
         self.clear_args()
         args = self.args_table.get(filename, [])
         if not args:
-            lbl = tk.Label(self.fr_arglist, text= "(no arguments)", bg= "#333333", fg= "#888888")
-            lbl.pack(anchor= "w", padx=4, pady=2)
+            lbl = cLbl(self.fr_arglist, text="(no arguments)", bg="#333333", fg="#888888")
+            lbl.pack(anchor="w", padx=4, pady=2)
             return
 
         for arg, required in args:
-            rowf = tk.Frame(self.fr_arglist, bg= "#333333")
-            rowf.pack(fill= "x", pady=2)
+            rowf = tk.Frame(self.fr_arglist, bg="#333333")
+            rowf.pack(fill="x", pady=2)
             rowf.grid_columnconfigure(0, minsize= 40)
             rowf.grid_columnconfigure(1, minsize=150)
             rowf.grid_columnconfigure(2, minsize=150)
@@ -354,22 +427,22 @@ class FileManagementGUI(tk.Tk):
             var_chk = None
             if arg.startswith("--"):
                 var_chk = tk.BooleanVar(value= bool(required))
-                chk     = tk.Checkbutton( rowf,   variable= var_chk,
-                                                        bg= "#333333",
-                                          activebackground= "#333333",
-                                               selectcolor= "#333333"  )
-                chk.grid(row=0, column=0, sticky= "w")
+                chk     = tk.Checkbutton( rowf,   variable=var_chk,
+                                                        bg="#333333",
+                                          activebackground="#333333",
+                                               selectcolor="#333333"  )
+                chk.grid(row=0, column=0, sticky="w")
             else:
-                tk.Label(rowf, text= "", bg= "#333333", width=2).grid(row=0, column=0)
+                tk.Label(rowf, text="", bg="#333333", width=2).grid(row=0, column=0)
 
-            lbl = tk.Label( rowf, text= arg or "(positional)", anchor= "w",
-                            font=(MUI,11), bg= "#333333", fg= "#FFFFFF"     )
-            ent = tk.Entry( rowf, insertbackground= "#FFFFFF", width=14,
-                            bg= "#222222", fg= "#FFFFFF",                  )
-            if required: lbl.config(fg= "#FF6666")
+            lbl = tk.Label( rowf, text=arg or "(positional)", anchor="w",
+                            font=(MUI,11), bg="#333333", fg="#FFFFFF"     )
+            ent = tk.Entry( rowf, insertbackground="#FFFFFF", width=14,
+                            bg="#222222", fg="#FFFFFF",                  )
+            if required: lbl.config(fg="#FF6666")
 
-            lbl.grid(row=0, column=1, sticky= "w", padx=(4, 6))
-            ent.grid(row=0, column=2, sticky= "w", padx=(4, 0))
+            lbl.grid(row=0, column=1, sticky="w", padx=(4,6))
+            ent.grid(row=0, column=2, sticky="w", padx=(4,0))
 
             self.arg_widgets.append({
                 "type":"option" if arg.startswith("--") else "positional",
@@ -396,9 +469,9 @@ class FileManagementGUI(tk.Tk):
         if not self.active_record:
             self.show_msg("Info", "ファイルが選択されていません。"); return
 
-        script_path = Path(self.active_record["実行パス"]) 
-        if not script_path.exists():
-            self.show_msg("Error", f"{script_path} が存在しません。"); return
+        _path = Path(self.active_record["path"]) 
+        if not _path.exists():
+            self.show_msg("Error", f"{_path} が存在しません。"); return
 
         args = []
         for w in self.arg_widgets:
@@ -410,10 +483,9 @@ class FileManagementGUI(tk.Tk):
             else: 
                 if val: args.append(val)
 
-        cmdline = [ "start", f'"{self.active_file}"', "cmd", "/K", "python",
-                    f'"{script_path}"'                                       ] + args
+        cmdline = ["start", f'"{self.active_file}"', "cmd", "/K", "python", f'"{_path}"'] + args
 
-        try: subprocess.Popen(" ".join(cmdline), shell= True)
+        try: subprocess.Popen(" ".join(cmdline), shell=True)
         except Exception as e:
             self.show_msg("Error", f"実行に失敗しました:\n{e}")
 
@@ -423,7 +495,7 @@ class FileManagementGUI(tk.Tk):
         if not self.active_record:
             self.show_msg("Info", "ファイルが選択されていません。"); return
 
-        path = Path(self.active_record["実行パス"])
+        path = Path(self.active_record["path"])
         if not path.exists():
             self.show_msg("Error", f"{path} が存在しません。"); return
         if not Path(TERAPAD_PATH).exists():
@@ -436,12 +508,12 @@ class FileManagementGUI(tk.Tk):
 
         if not self.active_record:
             self.show_msg("Info", "バックアップ対象が選択されていません。"); return
-        src = Path(self.active_record["実行パス"])
+        src = Path(self.active_record["path"])
         if not src.exists():
             self.show_msg("Error", f"ソースが存在しません:\n{src}"); return
 
-        category = self.active_category or record.get("カテゴリ") or "Unknown"
-        subcat   = self.active_subcat or record.get("サブカテゴリ") or "Unknown" 
+        category = self.active_category or record.get("category") or "Unknown"
+        subcat   = self.active_subcat   or record.get("subcat")   or "Unknown" 
         today    = datetime.datetime.now().strftime("%Y%m%d")
         dst_dir  = BACKUP_ROOT / category / subcat / src.stem
         dst_dir.mkdir(parents= True, exist_ok= True)
@@ -480,12 +552,12 @@ class FileManagementGUI(tk.Tk):
         errors  = []
 
         for r in self.file_map:
-            flag = r.get("アップロード")
+            flag = r.get("upload")
             if not self._is_true(flag): continue
 
-            src = Path((r.get("実行パス") or "").strip())
+            src = Path((r.get("path") or "").strip())
             if not src or not src.exists() or src.is_dir():
-                skipped.append(r.get("ファイル名") or str(src))
+                skipped.append(r.get("file_name") or str(src))
                 continue
 
             dst = UPLOAD_DIR / src.name
@@ -519,7 +591,7 @@ class FileManagementGUI(tk.Tk):
 
     # ---------------- 固定位置ユーザーダイアログ --------------------
     def show_msg( self, kind:str, text:str, title:str= "",
-                      x_ofs:int=60, y_ofs:int=60, width:int=420 ):
+                     x_ofs:int=60, y_ofs:int=60, width:int=420 ):
 
         self.update_idletasks()
         x = self.winfo_rootx() + int(x_ofs)
@@ -548,24 +620,65 @@ class FileManagementGUI(tk.Tk):
         frm  = tk.Frame(dlg, bg="#333333")
         frm.pack(padx=16, pady=14)
 
-        lbl_t = tk.Label( frm, text=ttl,  bg="#333333", fg=fg, anchor="w", font= (MUI, 13, BD) )
-        lbl_m = tk.Label( frm, text=text, bg="#333333", fg="#FFFFFF", anchor="w",
-                          font=(MUI, 12), justify="left", wraplength=wrap         )
-        btn = tk.Button(  frm, text="OK", width=9, bg="#555555", fg="#FFFFFF",
-                                                           command=dlg.destroy )
+        lbl_t = cLbl(frm, text=ttl,  bg="#333333", fg=fg, Anc="w", font=(MUI,13,BD) )
+        lbl_m = cLbl(frm, text=text, bg="#333333", fg="#FFFFFF", Anc="w",
+                                    font=(MUI,12), Jst="left", Wrap=wrap )
+        btn   = cBtn(frm, text="OK", W=9, bg="#555555", fg="#FFFFFF", Com=dlg.destroy )
 
-        lbl_t.pack(fill="x", pady=(0,  6))
-        lbl_m.pack(fill="x", pady=(0, 10))
-        btn.pack(anchor= "e")
+        lbl_t.pack(fill="x", pady=(0, 6))
+        lbl_m.pack(fill="x", pady=(0,10))
+        btn.pack(anchor="e")
         btn.focus_set()
 
-        dlg.bind("<Return>", lambda e: dlg.destroy())
-        dlg.bind("<Escape>", lambda e: dlg.destroy())
+        dlg.bind("<Return>", lambda e:dlg.destroy())
+        dlg.bind("<Escape>", lambda e:dlg.destroy())
 
         dlg.wait_window(dlg)
 
 # ==============================================================================
-def open_explr(path: str, left=50, top=50, width=1000, height=700):
+    def _bind_hover_wheel(self, hover_widget, target_widget, scroll_cmd):
+        def on_wheel(event):
+            # Windows の MouseWheel は event.delta が 120 の倍数で入る
+            steps = int(-1 * (event.delta / 120))
+            if steps == 0:
+                steps = -1 if event.delta > 0 else 1
+            scroll_cmd(steps)
+            return "break"
+
+        def bind_tree(w):
+            w.bind("<MouseWheel>", on_wheel, add="+")
+            for child in w.winfo_children():
+                bind_tree(child)
+
+        def on_enter(event):
+            bind_tree(hover_widget)
+            if target_widget is not hover_widget:
+                bind_tree(target_widget)
+
+        def on_leave(event):
+            # 領域外へ出たときにバインドを解除して他領域との干渉を防ぐ
+            def unbind_tree(w):
+                try:
+                    w.unbind("<MouseWheel>")
+                except tk.TclError:
+                    pass
+                for child in w.winfo_children():
+                    unbind_tree(child)
+
+            # 子ウィジェット間の移動で Leave が発火しないようポインタ座標を確認
+            x, y = hover_widget.winfo_pointerxy()
+            px = x - hover_widget.winfo_rootx()
+            py = y - hover_widget.winfo_rooty()
+            if not (0 <= px < hover_widget.winfo_width() and 0 <= py < hover_widget.winfo_height()):
+                unbind_tree(hover_widget)
+                if target_widget is not hover_widget:
+                    unbind_tree(target_widget)
+
+        hover_widget.bind("<Enter>", on_enter, add="+")
+        hover_widget.bind("<Leave>", on_leave, add="+")
+
+# ==============================================================================
+def open_explr(path:str, left=50, top=50, width=1000, height=700):
 
     target_path = os.path.abspath(path).lower()
     shell       = win32com.client.Dispatch("Shell.Application")

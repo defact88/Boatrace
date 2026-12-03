@@ -495,6 +495,11 @@ class RaceWindow(tk.Toplevel):
             if   row["rate3"] >= 70:        rate3_opt = RATE_OPT[1]
             elif row["rate3"] <= 20:        rate3_opt = RATE_OPT[2]
             else:                           rate3_opt = RATE_OPT[0]
+
+            if   row['mo_av']['rate1'] >= 20.0: m_r1_opt = dict(fg="blue")
+            elif row['mo_av']['rate1'] <  10.0: m_r1_opt = dict(fg="red")
+            else:                               m_r1_opt = dict(fg="black")
+
             #-------
             def open_p_analys(p_id, v, d, c):
                  win = PlayerAnalysisWindow(self, p_id, v_id=v, d_iso=d, cou=c)
@@ -508,7 +513,7 @@ class RaceWindow(tk.Toplevel):
             wdg_m["late" ].config(text= f"L{row['late']}",         **late_opt )
             wdg_m["flyg" ].config(text= f"F{row['flyg']}",         **flyg_opt )
             wdg_m["stav" ].config(text= f"{w_txt(row['stav'])}",   **stav_opt )
-            wdg_m["mo_r1"].config(text= f"{row['mo_av']['rate1']}"            )
+            wdg_m["mo_r1"].config(text= f"{row['mo_av']['rate1']}",**m_r1_opt )
             wdg_m["mo_r2"].config(text= f"{row['mo_av']['rate2']}"            )
             wdg_m["mo_r3"].config(text= f"{row['mo_av']['rate3']}"            )
             #wdg_m["mo_av"].config(text= f"{w_txt(row['mo_av'])}"              )

@@ -280,7 +280,7 @@ class DBOpsScreen(tk.Frame):
 
         self._tables_cache = names
         names = [item for item in names if item not in EXCLUDE_SET]
-        names.sort(key=lambda x: ORDER_DICT.get(x, len(names)))
+        names.sort(key=lambda x:ORDER_DICT.get(x, len(names)))
 
         self.cbo_table1["values"] = names
         self.cbo_table2["values"] = [""] + names 
@@ -523,7 +523,7 @@ class DBOpsScreen(tk.Frame):
             self.tree.insert("", "end", values=[r[c] for c in col_names])
 
     # --------------------------------------------
-    def _echo(self, msg: str):
+    def _echo(self, msg:str):
 
         self.txt_log.insert("end", msg + "\n")
         self.txt_log.see("end")

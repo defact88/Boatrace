@@ -250,7 +250,11 @@ def import_K_txt( paths:Iterable[Path], overwrite:bool, payouts_only:bool=False,
 
     for path in paths:
         cnts  = {"ins_r":0, "upd_r":0, "cnt_canc":0}
-        text  = path.read_text(encoding="shift_jis", errors="ignore")
+        try:
+            text = path.read_text(encoding="cp932")
+        except UnicodeDecodeError:
+            text = path.read_text(encoding="utf-8")
+
         _date = date_from_filename(path.name)
 
         if payouts_only: print(f"\n[{_date}]")
@@ -359,7 +363,13 @@ def main( date_f:str, date_t:str, venue_id:int=None, race_no:int=None,
     before = current_counts(target_dates if target_dates else None)
 
     if staged_txts:
-        sums = import_K_txt(staged_txts, overwrite, payouts_only, v_id=venue_id, r_no=race_no)
+        try:
+            sums = import_K_txt(staged_txts, overwrite, payouts_only, v_id=venue_id, r_no=race_no)
+        except Exception as e:
+            print("[error] import_K_txt failed:", e)
+            if staged_txts:
+                archive_and_cleanup(staged_txts)
+            raise
     else:
         sums = (0, {"ins_r":0,"upd_r":0,"cnt_canc":0})
         print("INBOX に K*.TXT がありません")

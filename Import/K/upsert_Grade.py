@@ -435,8 +435,8 @@ def upsert_Grade( year:int, date_from:str=None, date_to:str=None,
             print(f" HTML 取得: {len(lines)} 行")
 
     bad_days, cc_esc, qc_esc  = 0, 0, 0
-    #exe_qc, exe_cc            = 0, 0
-    #upd_sg, upd_qc, upd_g2    = 0, 0, 0
+    exe_qc, exe_cc            = 0, 0
+    upd_sg, upd_qc, upd_g2    = 0, 0, 0
     cnt_upserted_gr           = {i:0 for i in range(6)}
     grades_bfr                = cnt_grades_inDB(year)
 

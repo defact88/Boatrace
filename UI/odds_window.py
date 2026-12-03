@@ -28,8 +28,8 @@ FRM_COLS = { 1:dict(bg="#FFFFFF", fg="#000000"), 2:dict(bg="#333333", fg="#FFFFF
 FRM_BG = {1:"#FFFFFF",2:"#333333",3:"#D40000",4:"#0066CC",5:"#FFD400",6:"#008A2E"}
 FRM_FG = {1:"#000000",2:"#FFFFFF",3:"#FFFFFF",4:"#FFFFFF",5:"#000000",6:"#FFFFFF"}
 
-HIGH_THRESH = { "3T":1000.0, "3F":100.0, "2T":100.0, "2F":1000.0,
-                "TT":1000.0, "FF":100.0, "KK":100.0,              }
+THRESH = { "3T":1000.0, "3F":100.0, "2T":100.0, "2F":1000.0,
+           "TT":1000.0, "FF":100.0, "KK":100.0,              }
 
 COL_DEF  = [ ("×",           25),
              ("賭式",         90),
@@ -81,7 +81,7 @@ CHARGE_BT = dict(bg="#23aa9a", fg="black", Bd=(1,RA),    font=(MUI,9,BD))
 AMOUNT_BT = dict(bg="#7eb6e3", fg="black", Bd=(1,RA,BD), font=(GUI,8))
 
 #-----------------------------
-def parse_odds_min(odds_str:str) -> float:
+def parse_odds(odds_str:str) -> float:
 
     if not odds_str: return 0.0
 
@@ -463,7 +463,7 @@ class OddsWindow(tk.Tk):
         unit_str = f"{(unit//100):,}"
         for alloc_var, ret_lbl, bt, key, odds_str in self.tbl_rows:
             alloc_var.set(unit_str)
-            ret = round(unit * parse_odds_min(odds_str))
+            ret = round(unit * parse_odds(odds_str))
             ret_lbl.config(text=f"{ret:,} 円")
         self._update_total_bet()
 
@@ -476,7 +476,7 @@ class OddsWindow(tk.Tk):
 
         odds_vals = []
         for alloc_var, ret_lbl, bt, key, odds_str in self.tbl_rows:
-            odds_vals.append(parse_odds_min(odds_str))
+            odds_vals.append(parse_odds(odds_str))
 
         inv_sum = sum(1.0/o for o in odds_vals if o > 0)
         if inv_sum == 0: return
@@ -742,7 +742,7 @@ class OddsWindow(tk.Tk):
 
         for col, b1 in enumerate(boats):
 
-            nfr = cFr(fr, W=130, H=40,  Bd=(1,GR))  ;nfr._grid(R=0, C=col)
+            nfr = cFr(fr, W=130, H=40,  Bd=(1,GR)) ;nfr._grid(R=0, C=col)
             fr1 = cFr(fr, W=130, H=600, Bd=(1,GR)) ;fr1._grid(R=1, C=col)
 
             nfr.Rconf(0, Min=16) ;nfr.Cconf(0, Min=130)
@@ -774,76 +774,49 @@ class OddsWindow(tk.Tk):
     #------------------------ 3連複 ------------------------
     def _build_3F_KK(self, parent):
 
-        boats_2 = [2, 3, 4, 5]
-        boats_3 = [3, 4, 5, 6]
-        WIDTH   = [20, 20, 90]
+        WIDTH = [20, 20, 90]
 
         self._block_header(parent, "3連複 / 拡連複", 803)
         fr = cFr(parent, W=803, H=330, Bd=(1,GR)) ;fr._grid(R=1, C=0)
 
         for c in range(18):
-            fr.Cconf(c, Min= WIDTH[c %3])
+            fr.Cconf(c, Min=WIDTH[c %3])
+        for r in range(11):
+            fr.Rconf(r, Min=30)
 
-        ii  = 4
-        b_2 = boats_2[:]
+        for col, b1 in enumerate(range(1,5)):
+            cLbl( fr, text=b1, font=(MUI,9,BD), **FRM_COLS[b1], Bd=(1,GR)
+                 )._grid(R=0, C=col*3, Cspan=3)
 
-        for col, b1 in enumerate(range(1, 5)):
-
-            fr1 = cFr(fr, W=130, H= 30, Bd=(1,GR)) ;fr1._grid(R=0, C=col*3, Cspan=3)
-            grid_conf(fr1, 130, 30)
-            cLbl(fr1, text=b1, font=(MUI,9,BD), **FRM_COLS[b1])._grid(R=0, C=0)
-
-            i   = ii
             row = 1
-            b_3 = boats_3[:]
+            for b2, spn in zip(range(2+col, 6), (range(4-col,0, -1))):
+                cLbl( fr, text=b2, font=(MUI,9,BD), Bd=(1,GR), **FRM_COLS[b2]
+                     )._grid(R=row, C=col*3, Rspan=spn)
 
-            for b2 in b_2:
-                fr2 = cFr(fr, W=20, H=30*i, Bd=(1,GR)) ;fr2._grid(R=row, C=col*3, Rspan=i)
-                grid_conf(fr2, 20, 30*i)
-                cLbl(fr2, text=b2, font=(MUI,9,BD), **FRM_COLS[b2])._grid(R=0, C=0)
-
-                for b3 in b_3:
-                    fr3 = cFr(fr, W=20, H=30, Bd=(1,GR)) ;fr3._grid(R=row, C=col*3 +1)
-                    grid_conf(fr3, 20, 30)
-                    cLbl(fr3, text=b3, font=(MUI,9,BD), **FRM_COLS[b3])._grid(R=0, C=0)
+                for b3 in range(b2+1, 7):
+                    cLbl( fr, text=b3, font=(MUI,9,BD), Bd=(1,GR), **FRM_COLS[b3]
+                         )._grid(R=row, C=col*3 +1)
 
                     key   = (b1, b2, b3)
                     label = f"{b1}={b2}={b3}"
-
                     self._grid_data_cell(fr, 90, 30, row, col*3+2, "3F", key, label, 1)
 
                     row += 1
-                del b_3[0]
-                i -= 1
-            del b_2[0]
-            del boats_3[0]
-            ii -= 1
-        del boats_2[0]
 
         #----------- 拡連複 ------------
-        boats_4 = [5, 4, 3, 2, 1]
-        boats_5 = [2, 3, 4, 5, 6]
-        out     = [5, 4, 3, 2]
 
-        for i, b1 in enumerate(boats_4):
-            row = 9 -i
-            fr1 = cFr(fr, W=130, H=30, Bd=(1,GR)) ;fr1._grid(R=row, C=i*3 +4, Cspan=3)
-            grid_conf(fr1, 130, 30)
-            cLbl(fr1, text=str(b1), font=(MUI,9,BD), **FRM_COLS[b1])._grid()
+        for i, (row, b1) in enumerate(zip(range(9,4, -1), range(5,0, -1))):
+            cLbl( fr, text=b1, font=(MUI,9,BD), Bd=(1,GR), **FRM_COLS[b1]
+                 )._grid(R=row, C=i*3 +4, Cspan=3)
 
-            b_2 = [r for r in boats_5 if r not in out]
-            for i2, b2 in enumerate(b_2, 1):
-                fr2 = cFr(fr, W=20, H=30, Bd=(1,GR)) ;fr2._grid(R=row +i2, C=i*3 +4)
-                grid_conf(fr2, 20, 30)
-                cLbl(fr2, text=str(b2), font=(MUI,9,BD), **FRM_COLS[b2])._grid()
+            for i2, b2 in enumerate(range(6-i,7), 1):
+                cLbl( fr, text=b2, font=(MUI,9,BD), Bd=(1,GR), **FRM_COLS[b2]
+                     )._grid(R=row +i2, C=i*3 +4)
 
                 key   = (b1, b2)
                 label = f"{b1} ≡ {b2}"
 
                 self._grid_data_cell(fr, 110, 30, row+i2, i*3+5, "KK", key, label, 2)
-
-            try:    del out[0]
-            except: pass
 
     #----------------------- 2連単 -------------------------
     def _build_2T(self, parent):
@@ -851,15 +824,17 @@ class OddsWindow(tk.Tk):
         self._block_header(parent, "2連単", 130)
         fr = cFr(parent, W=130, H=920, bg=PANEL_BG) ;fr._grid(R=1, C=0)
 
-        for row, b1 in enumerate(range(1, 7)):
-            fr1 = cFr(fr, W=20, H=150, Bd=(1,GR)) ;fr1._grid(R=row *5, C=0, Rspan=5)
-            grid_conf(fr1, 20, 150)
-            cLbl(fr1, text=b1, font=(MUI,9,BD), **FRM_COLS[b1])._grid()
+        for c, min in enumerate([20,20,90]):
+            fr.Cconf(c, Min=min)
 
-            for row2,  b2 in enumerate([r for r in range(1, 7) if r != b1]):
-                fr2 = cFr(fr, W=20, H=30, Bd=(1,GR)) ;fr2._grid(R=row *5 +row2, C=1)
-                grid_conf(fr2, 20, 30)
-                cLbl(fr2, text=b2, font=(MUI,9,BD), **FRM_COLS[b2])._grid()
+        for row, b1 in enumerate(range(1, 7)):
+            fr.Rconf(row, Min=30)
+            cLbl( fr, text=b1, font=(MUI,9,BD), Bd=(1,GR), **FRM_COLS[b1]
+                 )._grid(R=row *5, C=0, Rspan=5)
+
+            for row2,  b2 in enumerate([b for b in range(1,7) if b != b1]):
+                cLbl( fr, text=b2, font=(MUI,9,BD), Bd=(1,GR), **FRM_COLS[b2]
+                     )._grid(R=row *5 +row2, C=1)
 
                 key   = (b1, b2)
                 label = f"{b1} ー {b2}"
@@ -872,17 +847,17 @@ class OddsWindow(tk.Tk):
         self._block_header(parent, "2連複", 130)
         fr = cFr(parent, W=130, H=450, bg=PANEL_BG) ;fr._grid(R=1, C=0)
 
-        boats = [2, 3, 4, 5, 6]
+        for c, min in enumerate([20,20,90]):
+            fr.Cconf(c, Min=min)
         row   = 0
         for i, b1 in enumerate(range(1, 6)):
-            fr1 = cFr(fr, W=20, H=30*(5 -i), Bd=(1,GR)) ;fr1._grid(R=row, C=0, Rspan=5 -i)
-            grid_conf(fr1, 20, 30*(5 -i))
-            cLbl(fr1, text=b1, font=(MUI,9,BD), **FRM_COLS[b1])._grid()
+            fr.Rconf(row, Min=30)
+            cLbl( fr, text=b1, font=(MUI,9,BD), Bd=(1,GR), **FRM_COLS[b1]
+                 )._grid(R=row, C=0, Rspan=5 -i)
 
-            for b2 in boats:
-                fr2 = cFr(fr, W=20, H=30, Bd=(1,GR)) ;fr2._grid(R=row, C=1)
-                grid_conf(fr2, 20, 30)
-                cLbl(fr2, text=b2, font=(MUI,9,BD), **FRM_COLS[b2])._grid()
+            for b2 in range(2+i, 7):
+                cLbl( fr, text=b2, font=(MUI,9,BD), Bd=(1,GR), **FRM_COLS[b2]
+                     )._grid(R=row, C=1)
 
                 key   = (b1, b2)
                 label = f"{b1} ＝ {b2}"
@@ -891,24 +866,21 @@ class OddsWindow(tk.Tk):
 
                 row += 1
 
-            try:    del boats[0]
-            except: pass
-
     #--------------------- 単勝/複勝 -----------------------
     def _build_others(self, parent, bt_str, bet_type):
 
         self._block_header(parent, bt_str, 130)
-        frm = cFr(parent, W=130, H=200, bg=PANEL_BG) ;frm._grid(R=1, C=0)
+        fr = cFr(parent, W=130, H=200, bg=PANEL_BG) ;fr._grid(R=1, C=0)
 
+        fr.Cconf(0, Min=20) ;fr.Cconf(1, Min=110)
         for row, b1 in enumerate(range(1, 7)):
-            fr = cFr(frm, W=20, H=30, Bd=(1,GR)) ;fr._grid(R=row, C=0)
-            grid_conf(fr, 20, 30)
-            cLbl(fr, text=b1, bg=FRM_BG[b1], fg=FRM_FG[b1], font=(MUI,9,BD))._grid()
+            fr.Rconf(row, Min=30)
+            cLbl( fr, text=b1, **FRM_COLS[b1], Bd=(1,GR), font=(MUI,9,BD))._grid(R=row, C=0)
 
             key   = (b1,)
             label = f"{b1}"
 
-            self._grid_data_cell(frm, 110, 30, row, 1, bet_type,  key, label)
+            self._grid_data_cell(fr, 110, 30, row, 1, bet_type,  key, label)
 
     #-------------------------------------------------------
     def _grid_data_cell(self, fr, W, H, row, col, bt, key, lbl, span=1):
@@ -961,13 +933,9 @@ class OddsWindow(tk.Tk):
             elif cut:
                 bgfg = dict(bg=CUT_BG, fg=CUT_FG)
             else:
-                high = bool(odds) and parse_odds_min(odds) >= HIGH_THRESH[bt]
-                bgfg = dict(bg=NORM_BG, fg="#CC0000" if high else "#222222")
-
-            if any(s[0]==bt and s[1]==key for s in self.selected):
-                bgfg = dict(bg=HIL_BG, fg="black")
-            elif self._is_linked_3T(bt, key):
-                bgfg = dict(bg=INCLUDE_BG, fg="black")
+                bgfg = dict(fg="#CC0000" if parse_odds(odds) >= THRESH[bt] else "#222222",
+                            bg=( HIL_BG if any(s[0]==bt and s[1]==key for s in self.selected) else
+                                 INCLUDE_BG if self._is_linked_3T(bt, key) else "white" ) )
 
             cell.config(**bgfg, text=odds, cursor=("hand2" if (odds and not cut) else ""))
             cell.unbind("<Button-1>")
@@ -1084,7 +1052,7 @@ class OddsWindow(tk.Tk):
             alloc          = data[3] if len(data) > 3 else ""
             var            = tk.IntVar(value=alloc)
             odds_str       = self._current_odds_str(bt, key)
-            v              = parse_odds_min(odds_str)
+            v              = parse_odds(odds_str)
 
             if v > 0: valid_odds.append(v)
 
@@ -1109,7 +1077,7 @@ class OddsWindow(tk.Tk):
 
             cLbl(fr, text="00 円  =", bg=bg, font=(MUI,9), Anc="sw")._grid(R=0, C=5)
 
-            ret = f"{round(alloc*100 * parse_odds_min(odds_str)):,} 円" if alloc else ""
+            ret = f"{round(alloc*100 * parse_odds(odds_str)):,} 円" if alloc else ""
 
             ret_lbl = cLbl(fr, text=ret, bg=bg, font=(MUI,10), Anc="e")
             ret_lbl._grid(R=0, C=6, px=(0,35))
@@ -1118,7 +1086,7 @@ class OddsWindow(tk.Tk):
                 al, amt = "", ""
                 try:
                     al  = av.get()
-                    amt = f"{round(int(al)*100 * parse_odds_min(odds)):,} 円"
+                    amt = f"{round(int(al)*100 * parse_odds(odds)):,} 円"
                 except: pass
 
                 rlbl.config(text=amt)
@@ -1153,7 +1121,7 @@ class OddsWindow(tk.Tk):
             except: continue
             amt    = int(alloc) *100
             total += amt
-            val    = round( amt *parse_odds_min(odds) )
+            val    = round( amt *parse_odds(odds) )
             divids.append(val)
 
         self.total_bet.config(text=f"{total:,} 円" if total else "")
@@ -1188,7 +1156,7 @@ class OddsWindow(tk.Tk):
                     continue
                 odds = self._current_odds_str(bt_g, key)
                 if odds != "欠場":
-                    val = parse_odds_min(odds)
+                    val = parse_odds(odds)
                     if val > 0:
                         valid_count += 1
                         valid_odds.append(val)
@@ -1212,7 +1180,7 @@ class OddsWindow(tk.Tk):
                 continue
             odds = self._current_odds_str(bt, key)
             if odds != "欠場":
-                val = parse_odds_min(odds)
+                val = parse_odds(odds)
                 if val > 0:
                     if not any(v[0] == bt and v[1] == key for v in self.selected):
                         self.selected.append(bt, key, meta["label"], 0)

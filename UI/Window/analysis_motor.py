@@ -109,7 +109,7 @@ class MotorAnalysisWindow(tk.Toplevel):
         super().__init__(parent)
 
         self.title("")
-        self.geometry("606x700+600+150")
+        self.geometry("632x700+600+150")
 
         self.motor_no = motor_no
         self.venue_id = venue_id
@@ -127,17 +127,17 @@ class MotorAnalysisWindow(tk.Toplevel):
         self.stat_labels  = {}
         self.parts_labels = {}
 
-        self.main = cFr(self, W=606, H=700, px=10, py=10)
-        self.main._grid(R=0, C=0, Stk=ALL) ;self.main.Pgate()
+        self.main = cFr(self, W=632, H=700, px=10, py=10)
+        self.main._grid(R=0, C=0) ;self.main.Pgate()
 
         # 左: 詳細
         fr_left = cFr(self.main, W=200, H=680)
-        fr_left._grid(R=0, C=0, padx=(0,20), Stk=ALL) ;fr_left.Pgate()
+        fr_left._grid(R=0, C=0, padx=(0,20)) ;fr_left.Pgate()
 
         fr_stats = cFr(fr_left, W=200, H=302, Bd=(1,SD))
         fr_parts = cFr(fr_left, W=200, H=332, Bd=(1,SD))
         fr_stats._grid(R=0, C=0,            Stk=ALL) ;fr_stats.Pgate()
-        fr_parts._grid(R=1, C=0, py=(46,0), Stk=ALL) ;fr_parts.Pgate()
+        fr_parts._grid(R=1, C=0, py=(46,0)) ;fr_parts.Pgate()
 
         fr_stats.Cconf(0, Min= 99) ;fr_stats.Cconf(1, Min=99)
         fr_parts.Cconf(0, Min=110) ;fr_parts.Cconf(1, Min=88) ;fr_parts.Rconf(0, Min=30)
@@ -145,37 +145,37 @@ class MotorAnalysisWindow(tk.Toplevel):
         for r, txt in zip(range(10), HEADERS):
             fr_stats.Rconf(r, Min=30)
             bg = "#fffdbb" if r == 8 else "white"
-            cLbl(fr_stats, text=txt, **HDR_BF, font=(MUI,9), Bd=(1,RD))._grid(R=r, C=0, Stk=ALL)
+            cLbl(fr_stats, text=txt, **HDR_BF, font=(MUI,9), Bd=(1,RD))._grid(R=r, C=0)
             lb = cLbl(fr_stats, text="-", bg=bg, font=(MUI,10), Bd=(1,GR))
-            lb._grid(R=r, C=1, Stk=ALL)
+            lb._grid(R=r, C=1)
             if r == 8:
                 lb.bind("<Button-1>", lambda e:self._all_parts())
                 lb._config(cursor="hand2")
             self.stat_labels[r] = lb
 
-        lbl = cLbl(fr_parts, Anc="e", text="期間内 全", **HDR_BF, font=(MUI,9)) ;lbl._grid(R=0, C=0, Stk=ALL)
-        cLbl(fr_parts, Anc="w", text="交換部品", **HDR_BF, font=(MUI,9))._grid(R=0, C=1, Stk=ALL)
+        lbl = cLbl(fr_parts, Anc="e", text="期間内 全", **HDR_BF, font=(MUI,9)) ;lbl._grid(R=0, C=0)
+        cLbl(fr_parts, Anc="w", text="交換部品", **HDR_BF, font=(MUI,9))._grid(R=0, C=1)
         self.parts_labels[0] = lbl
 
         for r, txt in zip(range(1,12), PARTS):
             fr_parts.Rconf(r, Min=30)
-            cLbl(fr_parts, text=txt[0], **BTN_BF, font=(MUI,9), Bd=(1,RD))._grid(R=r, C=0, Stk=ALL)
+            cLbl(fr_parts, text=txt[0], **BTN_BF, font=(MUI,9), Bd=(1,RD))._grid(R=r, C=0)
             lb = cLbl(fr_parts, text="-", bg="white", font=(MUI,10), Bd=(1,GR))
-            lb._grid(R=r, C=1, Stk=ALL)
+            lb._grid(R=r, C=1)
             self.parts_labels[r] = lb
 
         # 右: テーブル
-        fr_cvs = cFr(self.main, W=366, H=680, Bd=(1,SD)) ;fr_cvs._grid(R=0, C=1, Stk=ALL) ;fr_cvs.Pgate()
+        fr_cvs = cFr(self.main, W=392, H=680, Bd=(1,SD)) ;fr_cvs._grid(R=0, C=1) ;fr_cvs.Pgate()
 
-        fr_hdr = cFr(fr_cvs, W=364, H=30, Bd=(1,RD), **HDR_B)
-        fr_hdr._grid(R=0, C=0, Cspan=2, Stk=ALL); fr_hdr.Pgate()
+        fr_hdr = cFr(fr_cvs, W=390, H=30, Bd=(1,RD), **HDR_B)
+        fr_hdr._grid(R=0, C=0, Cspan=2); fr_hdr.Pgate()
         fr_hdr.Rconf(0, W=1) ;fr_hdr.Cconf(0, W=1)
 
-        cLbl(fr_hdr, text="使用 履歴", font=(MUI,10), Anc=CT, **HDR_BF)._grid(R=0, C=0, Stk=ALL)
+        cLbl(fr_hdr, text="使用 履歴", font=(MUI,10), Anc=CT, **HDR_BF)._grid(R=0, C=0)
 
-        self.canvas  = tk.Canvas(fr_cvs, width=337, height=648)
+        self.canvas  = tk.Canvas(fr_cvs, width=363, height=648)
         self.scr_bar = ttk.Scrollbar(fr_cvs, orient="vertical", command=self.canvas.yview)
-        self.fr_body = cFr(self.canvas, width=337, height=648, bg="black")
+        self.fr_body = cFr(self.canvas, width=363, height=648, bg="black")
 
         self.canvas.configure(yscrollcommand=self.scr_bar.set)
 
@@ -246,12 +246,12 @@ class MotorAnalysisWindow(tk.Toplevel):
             SELECT r.date         as date,
                    r.series_title as title,
                    r.grade        as grade,
+                   r.day_no       as day_no,
                    r.is_final     as final,
                    r.is_prefinal  as prefinal,
                    p.player_id    as p_id,
                    p.name         as name,
                    p.class_now    as _class,
-                   e.boat_no      as b_no,
                    e.frame_no     as fr_no,
                    e.course       as cour,
                    e.slit_ADJ     as slit,
@@ -264,9 +264,9 @@ class MotorAnalysisWindow(tk.Toplevel):
               JOIN Players p     ON e.player_id  = p.player_id
               JOIN Before_info b ON  b.entry_id  = e.entry_id
              WHERE e.motor_no = ?
-               AND r.venue_id = ?
-               AND r.date    >= ?
-          ORDER BY r.date DESC, r.race_no DESC
+               AND e.venue_id = ?
+               AND e.date    >= ?
+          ORDER BY e.date DESC, e.race_no DESC
             """,
             (self.motor_no, self.venue_id, self.date_from))
 
@@ -298,18 +298,18 @@ class MotorAnalysisWindow(tk.Toplevel):
 
         for r, rows in enumerate(series_groups):
             self.parts[r] = {}
-            fr_block = cFr(self.fr_body, W=337, H=178, Bd=(1,SD))
+            fr_block = cFr(self.fr_body, W=363, H=178, Bd=(1,SD))
             fr_block._grid(R=r, C=0, py=(0,20))
 
-            fr_head  = cFr(fr_block, W=335, H=60)             ;fr_head._grid(R=0, C=0)
-            fr_data  = cFr(fr_block, W=335, H=116, Bd=(1,GR)) ;fr_data._grid(R=1, C=0)
+            fr_head  = cFr(fr_block, W=361, H=60)             ;fr_head._grid(R=0, C=0)
+            fr_data  = cFr(fr_block, W=361, H=116, Bd=(1,GR)) ;fr_data._grid(R=1, C=0)
 
-            fr_head1  = cFr(fr_head, W=335, H=30) ;fr_head1._grid(R=0, C=0)
-            fr_head2  = cFr(fr_head, W=335, H=30) ;fr_head2._grid(R=1, C=0)
+            fr_head1  = cFr(fr_head, W=361, H=30) ;fr_head1._grid(R=0, C=0)
+            fr_head2  = cFr(fr_head, W=361, H=30) ;fr_head2._grid(R=1, C=0)
 
-            fr_term  = cFr(fr_head1, W=285, H=30, **BTN_B,    Bd=(1,GR))
+            fr_term  = cFr(fr_head1, W=311, H=30, **BTN_B,    Bd=(1,GR))
             fr_grad  = cFr(fr_head1, W= 50, H=30,             Bd=(1,GR))
-            fr_name  = cFr(fr_head2, W=135, H=30, bg="white", Bd=(1,GR))
+            fr_name  = cFr(fr_head2, W=161, H=30, bg="white", Bd=(1,GR))
             fr_clas  = cFr(fr_head2, W= 40, H=30, bg="white", Bd=(1,GR))
             fr_sc_p  = cFr(fr_head2, W= 80, H=30, bg=PLAYER,  Bd=(1,GR))
             fr_sc_m  = cFr(fr_head2, W= 80, H=30, bg="white", Bd=(1,GR))
@@ -326,21 +326,19 @@ class MotorAnalysisWindow(tk.Toplevel):
             txt1 = f"{head['name']}"
             txt2 = f"{_date(rows[-1]['date'])}  ～  {_date(rows[0]['date'], md=True)}"
 
-            cLbl(fr_term, text=txt2, font=(MUI,9,BD), **BTN_BF, px=0, py=0)._grid(R=0, C=0, Stk=ALL)
-            cLbl(fr_name, text=txt1, **NAME,     px=0, py=0)._grid(R=0, C=0, Stk=ALL)
-            cLbl(fr_clas, **CLS[head['_class']], px=0, py=0)._grid(R=0, C=0, Stk=ALL)
-            cLbl(fr_grad, **GOPT[head['grade']], px=0, py=0)._grid(R=0, C=0, Stk=ALL)
+            cLbl(fr_term, text=txt2, font=(MUI,9,BD), **BTN_BF, px=0, py=0)._grid(R=0, C=0)
+            cLbl(fr_name, text=txt1, **NAME,     px=0, py=0)._grid(R=0, C=0)
+            cLbl(fr_clas, **CLS[head['_class']], px=0, py=0)._grid(R=0, C=0)
+            cLbl(fr_grad, **GOPT[head['grade']], px=0, py=0)._grid(R=0, C=0)
 
             sc_sum = 0
             sc_cnt = 0
             fr_data.Rconf(0, Min=28) ;fr_data.Rconf(1, Min=28)
             fr_data.Rconf(2, Min=30) ;fr_data.Rconf(3, Min=30)
-
-            for c, row in enumerate(reversed(rows)):
+            col = 0
+            for row in reversed(rows):
                 rep_parts = []
-
-                fr_data.Cconf(c, Min=26)
-
+                fr_data.Cconf(col, Min=26)
                 opt  = FRM[row["fr_no"]]
                 fin  = row["rank"] if row["rank"] else row["fault"]
                 fg   = "red" if fin in ("F","L","S","K") else "black"
@@ -349,26 +347,29 @@ class MotorAnalysisWindow(tk.Toplevel):
                 txt  = PREFINAL[fin] if row["prefinal"] else FINAL[fin] if row["final"] else fin
                 i    = row["prefinal"]
                 if row["final"]: i = 3 if fin in ("F","L","S","K") else 2
-
-                cLbl(fr_data, text=row["cour"], **opt               )._grid(R=0, C=c, Stk=ALL)
-                cLbl(fr_data, text=slit, **SLIT ,        Bd=(1,GR)  )._grid(R=1, C=c, Stk=ALL)
-                cLbl(fr_data, text=txt, **FIN[i], fg=fg, Bd=(1,GR)  )._grid(R=2, C=c, Stk=ALL)
-
                 if row["parts"]:
                     rep_parts = [s for s in row["parts"].split(",")]
                     rep_parts = [(s.strip("×１２３４") if "リング" in s else s) for s in rep_parts ]
                     self.counter.update(rep_parts)
                     set_parts += 1 if SET_PARTS.issubset(rep_parts) else 0
-                    self.parts[r][c] = Counter(rep_parts)
+                    self.parts[r][col] = Counter(rep_parts)
+
+                while col < row["day_no"]*2-2:
+                    cLbl(fr_data, text="")._grid(R=0, C=col, Rspan=4)
+                    col += 1
+                    fr_data.Cconf(col, Min=26)
+                cLbl(fr_data, text=row["cour"], **opt               )._grid(R=0, C=col)
+                cLbl(fr_data, text=slit, **SLIT ,        Bd=(1,GR)  )._grid(R=1, C=col)
+                cLbl(fr_data, text=txt, **FIN[i], fg=fg, Bd=(1,GR)  )._grid(R=2, C=col)
 
                 opt = dict(   bg="#fffdbb"  if len(rep_parts)      else "white",
                               fg="red"      if any(p in rep_parts for p in IMPACT) else "black",
                             font=(MUI,8,BD) if any(p in rep_parts for p in IMPACT) else (MUI,8)  )
-                lbl = cLbl( fr_data, text=f"{len(rep_parts)}" if rep_parts else "", Bd=(1,GR),
-                            **opt )
-                lbl._grid(R=3, C=c, Stk=ALL)
+                lbl = cLbl( fr_data, text=f"{len(rep_parts)}" if rep_parts else "",
+                            Bd=(1,GR), **opt )
+                lbl._grid(R=3, C=col)
                 if rep_parts:
-                    lbl.bind("<Button-1>", lambda e, r=r, c=c, d=row["date"]:self._show_parts(r,c,d)) 
+                    lbl.bind("<Button-1>", lambda e, r=r, c=col, d=row["date"]:self._show_parts(r,c,d)) 
                     lbl._config(cursor="hand2")
 
                 if row["f_lvl"] != 0 or row["rank"] != 0:
@@ -376,6 +377,7 @@ class MotorAnalysisWindow(tk.Toplevel):
                     sc_cnt += 1 ;sc_sum += p
 
                 rep_total += len([x for x in rep_parts if x not in ("リング",)])
+                col += 1
 
             sc_m = f"{(sc_sum / sc_cnt):.2f}"
             sc_p = self._query_sc(row["p_id"])
@@ -386,8 +388,8 @@ class MotorAnalysisWindow(tk.Toplevel):
                 opt = dict(fg ="blue", bg ="#fffdbb")
             else:
                 opt = dict(fg ="black", bg ="#fffdbb")
-            cLbl(fr_sc_p, text=w_txt(sc_p), font=(MUI,8,BD), bg=PLAYER)._grid(R=0, C=0, Stk=ALL)
-            cLbl(fr_sc_m, text=w_txt(sc_m), font=(MUI,8,BD), **opt)._grid(R=0, C=0, Stk=ALL)
+            cLbl(fr_sc_p, text=w_txt(sc_p), font=(MUI,8,BD), bg=PLAYER)._grid(R=0, C=0)
+            cLbl(fr_sc_m, text=w_txt(sc_m), font=(MUI,8,BD), **opt)._grid(R=0, C=0)
 
         self.stat_labels[8].config(text=rep_total)
         self.stat_labels[9].config(text=set_parts if set_parts else "-")

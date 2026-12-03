@@ -49,8 +49,8 @@ RE_DETAIL    = re.compile( r"^\s*(?P<frame>\d)"
                            r"\s*(?P<boat_no>\d{1,3})"
                            r"\s*(?P<boat_ave>\d{1,3}\.\d{2})"  )
 
-RE_JCD       = re.compile(r"[?&]jcd=(\d{2})\b")
-RE_HD        = re.compile(r"[?&]hd=(\d{8})\b")
+RE_JCD       = re.compile(r"jcd=(\d{2})\b")
+RE_HD        = re.compile(r"hd=(\d{8})\b")
 
 GRADE_MAP = { "is-SGa"  :5, "is-SGb" :5,
               "is-PG1a" :4, "is-PG1b":4,
@@ -233,25 +233,23 @@ def insert_programs(rows, overwrite:bool=False):
         print(str(e))
 
 # ----------------------------------------------------------
-def get_schedule_html(d:date, date_iso:str) -> str:
+def get_schedule_html(d:date, overwrite:bool) -> str:
 
-    if d != jst_today():
-        yyyymmdd = d.strftime("%Y%m%d")
-        arch     = DIR_HTML / f"{yyyymmdd}html.txt"
-
+    yyyymmdd = d.strftime("%Y%m%d")
+    if d != jst_today() and not overwrite:
+        arch = DIR_HTML / f"{yyyymmdd}html.txt"
         if arch.exists():
-            return arch.read_text(encoding="utf-8", errors="ignore")
+            return arch.read_text(encoding="utf-8")
 
-    return fetch_schedule(date_iso)
+    return fetch_schedule(yyyymmdd)
 
 # ----------------------------------------------------------
-def fetch_schedule(date_iso:str):
+def fetch_schedule(date_str:str):
 
     with requests.Session(impersonate="firefox") as session:
         session.headers.update(HEADERS)
 
-        hd  = date_iso.replace("-", "")
-        url = f"https://www.boatrace.jp/owpc/pc/race/index?hd={hd}"
+        url = f"https://www.boatrace.jp/owpc/pc/race/index?hd={date_str}"
         r   = session.get(url, timeout=20)
         r.raise_for_status()
 
@@ -298,7 +296,7 @@ def parse_schedule(html:str):
             grade   = grade_from_classes(classes)
             if grade is not None: break
 
-        held_type = 0
+        held_type = None
         for td in tbody.find_all("td"):
             classes   = td.get("class", [])
             held_type = held_type_from_classes(classes)
@@ -383,14 +381,14 @@ def dump_schedule_files(d:date, html:str, rows:List[Dict]):
 
     lines:List[str] = []
     for row in rows:
-        vid    = row["venue_id"]  or ""
-        grade  = row["grade"]     or ""
-        h_type = row["held_type"] or ""
+        vid    = row["venue_id"]
+        grade  = row["grade"]
+        h_type = row["held_type"]
 
-        lines.append( ",".join([date_iso, str(vid), str(grade), str(grade), str(h_type)]) )
+        lines.append( ",".join([date_iso, str(vid), str(grade), str(h_type)]) )
 
-    (DIR_TEXT / f"{yyyymmdd}.txt").write_text( "\n".join(lines), encoding="utf-8",
-                                                                   errors="ignore" )
+    (DIR_TEXT / f"{yyyymmdd}.txt").write_text("\n".join(lines), encoding="utf-8")
+
 # ---------------------------------------------------------
 def iter_target_dates(args: argparse.Namespace) -> List[date]:
 
@@ -434,7 +432,7 @@ def main(argv=None) -> int:
 
         date_iso = d.strftime("%Y-%m-%d")
         txt_path = ensure_txt_for_date(d)
-        raw      = txt_path.read_text(encoding="shift_jis", errors="ignore")
+        raw      = txt_path.read_text(encoding="cp932")
         start    = raw.find("STARTB")
         end      = raw.rfind("FINALB")
         text     = raw[start:end] if (start != -1 and end != -1 and end > start) else raw
@@ -454,7 +452,7 @@ def main(argv=None) -> int:
             dest = DIR_B_TXT / txt_path.name
             shutil.move(str(txt_path), str(dest))
 
-        html        = get_schedule_html(d, date_iso)
+        html        = get_schedule_html(d, args.overwrite)
         rows        = parse_schedule(html)
         ladies_rows = parse_ladies(html)
         dump_schedule_files(d, html, rows)

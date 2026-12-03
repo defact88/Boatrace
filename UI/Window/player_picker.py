@@ -47,10 +47,10 @@ def open_player_picker(self):
 
     pannel = cFr(win, bg=MAIN_BG) ;pannel.pack(fill="both", side="right", padx=8, pady=6)
 
-    row1 = cFr(pannel) ;row1._grid(R=0, C=0, Stk=ALL, px=5, py=10)
-    row2 = cFr(pannel) ;row2._grid(R=1, C=0, Stk=ALL, px=5, py=10)
-    row3 = cFr(pannel) ;row3._grid(R=2, C=0, Stk=ALL, px=5, py=10)
-    btns = cFr(pannel) ;btns._grid(R=12, C=0, Stk=ALL, px=5, py=10)
+    row1 = cFr(pannel) ;row1._grid(R= 0, C=0, px=5, py=10)
+    row2 = cFr(pannel) ;row2._grid(R= 1, C=0, px=5, py=10)
+    row3 = cFr(pannel) ;row3._grid(R= 2, C=0, px=5, py=10)
+    btns = cFr(pannel) ;btns._grid(R=12, C=0, px=5, py=10)
     cLbl(row1, text="検索", font=(MUI,10))._grid(R=0, C=0, Stk=ALL)
     cLbl(row2, text="登番", font=(MUI,10))._grid(R=0, C=0, Stk="w")
     cLbl(row3, text="支部", font=(MUI,10))._grid(R=0, C=0, Stk="w")

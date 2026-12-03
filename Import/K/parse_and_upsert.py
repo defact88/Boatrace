@@ -16,15 +16,17 @@ TXT2DEG = {    "東": 0,   "南": 90,   "西":180,   "北":270,
            "東南東":22.5,  "南南東":67.5,  "南南西":112.5, "西南西":157.5, 
            "西北西":202.5, "北北西":247.5, "北北東":292.5, "東北東":337.5, } 
 
-RE_DATE_LINE   = re.compile(r"^\s*第\s*(\d+)日.*?(\d{4})/\s*(\d{1,2})/\s*(\d{1,2}).*$", re.M)
-RE_RACE_HEAD   = re.compile( r"^\s*(\d{1,2})R\s+(.*?)\s+H(\d{3,4})m\s+(\S+)"
-                             r".*?風\s+(\S+)\s*(\d+)m\s+波\s+(\d+)cm", re.M  )
+REPLACE_WORDS  = ("Ｇ２", "ＧＩ", "Ｇ１", "ＰＧ１", "ＳＧ")
+RE_DATE_LINE   = re.compile(r"^\s*第\s*(\d)日\s*(\d{4})/\s*(\d{1,2})/\s*(\d{1,2}).*$", re.M)
+RE_RACE_HEAD   = re.compile( r"^\s*(\d{1,2})R\s+(.*?)\s+H(\d{4})m\s+(\S+)"
+                             r"\s+風\s+(\S{1,3})\s*(\d{1,2})m\s+波\s+(\d{1,2})cm", re.M  )
 RE_CANCEL_LINE = re.compile(r"^\s*(\d{1,2})R\s*中\s*止\s*$", re.M)
 RE_PREFINAL    = re.compile(r"準優(?!進出)|準王将位戦", re.I)
 
 RE_FINAL = re.compile(r"(?:"
     r"優勝戦"
     r"|優\s*勝\s*戦"
+    r"|優\s*勝\s*"
     r"|決勝戦"
     r"|王将位決定戦"
     r"|初優勝決定戦"
@@ -66,8 +68,11 @@ def _venue_dir_deg(venue_id:int):
 def _get_title(body:str):
 
     m = re.search(r"競走成績[^\n]*\n\s*(.+?)\n", body)
+    title = m.group(1).strip() if m else ""
+    for word in REPLACE_WORDS:
+        title = title.replace(word, "　")
 
-    return m.group(1).strip() if m else ""
+    return title.strip()
 
 #-----------------------------
 def _get_date(name:str):
@@ -211,13 +216,24 @@ def upsert_Races(venue_id:int, body:str, filename:str, overwrite:bool=False):
 
     for race_no in sorted(n for n in cancelled_set if n not in header_set):
         can_rid = int(f"{yyyy % 100:02d}{mm:02d}{dd:02d}{venue_id:02d}{race_no:02d}")
+        row = dal.fetch_one(f"""
+                  SELECT race_title, grade
+                    FROM Race_programs
+                   WHERE date     = ?
+                     AND venue_id = ?
+                     AND race_no  = ?
+                     AND frame_no = 1
+                  """,(date_iso, venue_id, race_no) )
+        race_title = row[0] if row else None
+        grade      = row[1] if row else None
+        is_final   = _is_final(race_title) if race_title else None
 
         to_upsert( dict(
             race_id  = can_rid, date         = date_iso, venue_id    = venue_id,
-            race_no  = race_no, day_no       = day_no,   race_title  = None,
-            grade    = None,    series_title = s_title,  weather     = None,
+            race_no  = race_no, day_no       = day_no,   race_title  = race_title,
+            grade    = grade,   series_title = s_title,  weather     = None,
             wind_dir = None,    wind_spd     = None,     wave_hgt    = None,
-            distance = None,    is_final     = 0,        is_prefinal = 0,     
+            distance = None,    is_final     = is_final, is_prefinal = 0,     
             status   = "cancelled",                                               ))
 
         cnt_canc += 1

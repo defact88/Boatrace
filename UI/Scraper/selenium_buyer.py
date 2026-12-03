@@ -20,19 +20,18 @@ LOG_PATH     = r"C:\boatrace\Archive\logs\selenium\selenium.log"
 TOP_PAGE     = "https://www.boatrace.jp"
 LOGIN_URL    = f"{TOP_PAGE}/owpc/pc/login?authAfterUrl=/pc/login%3FvoteTagId%3DcommonHead"
 
-KACHISHIKI  = { "TT":"#betkati1 a",
-                "FF":"#betkati2 a",
-                "2T":"#betkati3 a",
-                "2F":"#betkati4 a",
-                "KK":"#betkati5 a",
-                "3T":"#betkati6 a",
-                "3F":"#betkati7 a", }
+BETTYPE  = { "TT":"#betkati1 a",
+             "FF":"#betkati2 a",
+             "2T":"#betkati3 a",
+             "2F":"#betkati4 a",
+             "KK":"#betkati5 a",
+             "3T":"#betkati6 a",
+             "3F":"#betkati7 a", }
 
-BET_TYPE = { "TT": 1, "FF": 1,
-             "2T": 2, "2F": 2, "KK": 2,
-             "3T": 3, "3F": 3,          }
+BT_NUM = { "TT":1, "FF":1,
+           "2T":2, "2F":2, "KK":2,
+           "3T":3, "3F":3,          }
 
-SEL_COMP_BTN = ".btnSubmit a"
 SEL_CONF_AMT = "#distamoTotal"
 SEL_CONF_PW  = "#transferBetPassword"
 
@@ -65,26 +64,25 @@ class SeleniumBuyer:
                         headless    :bool          = False,
                         timeout     :int           = 5      ):
 
-        self.kanyusha_no = kanyusha_no or os.environ.get("MBRACE_KANYUSHA", "")
-        self.ansyo_no    = ansyo_no    or os.environ.get("MBRACE_ANSYO",    "")
-        self.auth_pw     = auth_pw     or os.environ.get("MBRACE_AUTHPW",   "")
-        self.bet_pw      = bet_pw      or os.environ.get("MBRACE_BETPW",    "")
-        self.timeout     = timeout
-        self.driver      = None
+        self.id      = kanyusha_no or os.environ.get("MBRACE_KANYUSHA", "")
+        self.pw      = ansyo_no    or os.environ.get("MBRACE_ANSYO",    "")
+        self.auth_pw = auth_pw     or os.environ.get("MBRACE_AUTHPW",   "")
+        self.bet_pw  = bet_pw      or os.environ.get("MBRACE_BETPW",    "")
+        self.timeout = timeout
+        self.driver  = None
 
-        missing = [ n for n, v in [ ("加入者番号", self.kanyusha_no),
-                                    ("暗証番号",   self.ansyo_no),
-                                    ("認証用PW",   self.auth_pw),
-                                    ("購入用PW",   self.bet_pw)       ] if not v ]
+        missing = [v for v in [self.id, self.pw, self.auth_pw, self.bet_pw] if not v ]
         if missing:
             raise ValueError(f"未設定の認証情報: {', '.join(missing)}")
 
         self._force_kill_leftovers()
 
         opts = uc.ChromeOptions()
-        if headless: opts.add_argument("--headless=new")
-
         opts.binary_location = (r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe")
+
+        if headless:
+            opts.add_argument("--headless")
+            opts.add_argument("--disable-gpu") 
 
         block_domains = [ "MAP ://gunosy.com 127.0.0.1",
                           "MAP *.yahoo.co.jp 127.0.0.1",
@@ -140,9 +138,9 @@ class SeleniumBuyer:
 
         try:
             logger.info("→ 入力開始")
-            for fid, val in [ ("in_KanyusyaNo", self.kanyusha_no),
-                              ("in_AnsyoNo",    self.ansyo_no),
-                              ("in_PassWord",   self.auth_pw)     ]:
+            for fid, val in [ ("in_KanyusyaNo", self.id),
+                              ("in_AnsyoNo",    self.pw),
+                              ("in_PassWord",   self.auth_pw) ]:
                 self.driver.find_element(By.ID, fid).send_keys(val)
             self.driver.find_element(By.NAME, "TENTP017A_2").click()
             logger.info("「ログイン」ボタン クリック →")
@@ -263,32 +261,28 @@ class SeleniumBuyer:
     #-----------------------------------------------------------------
     def _add_one_bet(self, bet_type:str, key:tuple, lot:int):
 
-        css  = KACHISHIKI[bet_type]
-
         try:
-            self.driver.find_element(By.CSS_SELECTOR, css).click()
-            logger.info(f"賭式選択: {bet_type} ({css})")
+            self.driver.find_element(By.CSS_SELECTOR, BETTYPE[bet_type]).click()
+            logger.info(f"賭式選択: {bet_type}")
             time.sleep(0.1)
         except TimeoutException:
-            raise BetError(f"賭式ボタン検知異常: {css}")
+            raise BetError(f"賭式ボタン検知異常")
 
-        cols  = BET_TYPE[bet_type]
+        cols  = BT_NUM[bet_type]
         boats = list(key)
 
         if cols == 1:
-            for boat in boats:
-                sel = f"#regbtn_{boat}_1 a"
-                try:
-                    self.driver.find_element(By.CSS_SELECTOR, sel).click()
-                    logger.info(f"艇番クリック: {boat}号艇 (列1)")
-                except NoSuchElementException:
-                    raise BetError(f"艇番ボタン検知異常")
+            b = key[0]
+            try:
+                self.driver.find_element(By.CSS_SELECTOR, f"#regbtn_{b}_1 a").click()
+                logger.info(f"艇番クリック: (1着列) {b}番")
+            except NoSuchElementException:
+                raise BetError(f"艇番ボタン検知異常")
         else:
-            for col, boat in enumerate(boats[:cols], start=1):
-                sel = f"#regbtn_{boat}_{col} a"
+            for c, b in enumerate(boats[:cols], start=1):
                 try:
-                    self.driver.find_element(By.CSS_SELECTOR, sel).click()
-                    logger.info(f"艇番クリック: ({col}着列) {boat}番")
+                    self.driver.find_element(By.CSS_SELECTOR, f"#regbtn_{b}_{c} a").click()
+                    logger.info(f"艇番クリック: ({c}着列) {b}番")
                 except NoSuchElementException:
                     raise BetError(f"艇番ボタン検知異常")
 
@@ -321,22 +315,22 @@ class SeleniumBuyer:
             raise BetError("「投票入力完了」ボタン検知異常")
 
         try:
-            self._wait(3).until(EC.element_to_be_clickable((By.CSS_SELECTOR, SEL_COMP_BTN))).click()
+            self._wait(3).until(EC.element_to_be_clickable((By.CSS_SELECTOR, ".btnSubmit a"))).click()
             logger.info("「投票入力完了」クリック → 購入確認画面 待機中")
         except TimeoutException:
             raise BetError("「投票入力完了」クリック異常")
 
         try:
-            self._wait(3).until(lambda d: "betconf" in d.current_url)
+            self._wait(3).until(lambda d:"betconf" in d.current_url)
             time.sleep(0.1)
             logger.info(f"購入確認画面 遷移: OK")
         except TimeoutException:
-            raise BetError(f"購入確認画面 遷移: NG {self.driver.current_url}")
+            raise BetError(f"購入確認画面 遷移: NG")
 
     #-----------------------------------------------------------------
     def _confirm_and_vote(self, total_yen:int):
 
-        wait = WebDriverWait(self.driver, 10)
+        wait = WebDriverWait(self.driver, 5)
 
         try:
             self.driver.find_element(By.ID, "amount").send_keys(str(total_yen))
@@ -368,7 +362,7 @@ class SeleniumBuyer:
         time.sleep(0.3)
         for by, sel in ok_selectors:
             try:
-                ok_el = WebDriverWait(self.driver, 3).until(EC.element_to_be_clickable((by, sel)))
+                ok_el = wait.until(EC.element_to_be_clickable((by, sel)))
                 ok_el.click()
                 ok_clicked = True
                 logger.info(f"「最終確認」ボタン検知異常: {sel}")
@@ -394,7 +388,7 @@ class SeleniumBuyer:
     def get_balance(self) -> str:
 
         try:
-            time.sleep(0.5)
+            time.sleep(0.3)
             el = self.driver.find_element(By.CSS_SELECTOR, "#currentBetLimitAmount")
             balance_str = el.text.strip()
             if balance_str:
@@ -477,7 +471,7 @@ class SeleniumBuyer:
                 raise BetError(f"「入金・精算」タブ クリック失敗: {e}")
             #===========
             try:
-                time.sleep(2.0)
+                time.sleep(1.0)
                 nyukin_link.click()
                 logger.info("「入金」タブ クリック")
             except Exception as e:

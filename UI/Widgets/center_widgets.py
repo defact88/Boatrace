@@ -15,7 +15,7 @@ MOVE_COLS = [ ("", ""),        (" 差 し ", "差し"),
 
 BLANK_C  = "#E9E6E6"
 CNT_CEL  = "#E0E1F4"
-
+YEL2     = "#b3e5a0"
 HL_YEL   = "#fffbe3" #"#CCE8FF"
 BLUE2    = "#0D7DDA"
 WHITE    = "#FFFFFF"
@@ -30,7 +30,7 @@ HDR_OFF  = dict(bg=HDR_BG, fg=WHITE, Bd=(1,RA))
 BTN_OFF  = dict(bg=BTN_BG, fg=WHITE, Bd=(1,RA))
 BLUE1_ON = dict(bg=HL_YEL, fg=BLACK, Bd=(1,SK))
 BLUE2_ON = dict(bg=BLUE2,  fg=WHITE, Bd=(1,SK))
-
+YEL_ON   = dict(bg=YEL2,   fg="black", Bd=(1,SK))
 #===============================================================================
 class LaneCenterManager:
     def __init__(self, lane:int, overall:dict):
