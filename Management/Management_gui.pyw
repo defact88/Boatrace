@@ -4,24 +4,56 @@
 from tkinter     import messagebox
 from pathlib     import Path
 from PIL         import Image, ImageTk
+from datetime    import datetime as dt, date, timedelta, timezone
+import subprocess, shutil, os, csv, time, ctypes, win32com.client, sys
+
 from Custum_func import cFr, cLbl, cBtn, cCvs, cSrb, cEnt, cSpbx
-import subprocess, shutil, os, csv, datetime, time, ctypes, win32com.client, sys
 import tkinter as tk
 #-------------------------------------------------
-BASE_DIR     = Path(r"C:\boatrace\Management")
-CSV_FILEMAP  = BASE_DIR / r"CSV\file_map.csv"
-CSV_ARGSTBL  = BASE_DIR / r"CSV\args_table.csv"
-ICON_GUI     = BASE_DIR / r"Icon\GUI.ico"
-ICON_SERCH   = BASE_DIR / r"Icon\HP-Projector.ico"
+BASE         = Path(r"C:\boatrace\Management")
+CSV_FILEMAP  = BASE / r"CSV\file_map.csv"
+CSV_ARGSTBL  = BASE / r"CSV\args_table.csv"
+ICON_GUI     = BASE / r"Icon\GUI.ico"
+ICON_SERCH   = BASE / r"Icon\HP-Projector.ico"
 TERAPAD_PATH = r"C:\Program Files (x86)\TeraPad\TeraPad.exe"
 BACKUP_ROOT  = Path(r"C:\boatrace\BACKUP")
 UPLOAD_DIR   = Path(r"C:\boatrace\Management\UPLOAD")
+
 SELCOL       = "#b1dbcc"
 
 GUI, MUI, HNH      = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy"
 GR, SD, RD, RA, BD = "groove", "solid", "ridge", "raised", "bold"
 ALL, CT            = "nsew", "center"
 
+
+# ===========  共通ヘルパー  ===========
+def today_iso() -> str:
+
+    JST = timezone(timedelta(hours=9))
+
+    return dt.now(JST).date().strftime("%Y-%m-%d")
+
+#-------------------
+def yesterday(x) -> str:
+
+    if isinstance(x, date): return to_str(x -timedelta(days=1))
+    if isinstance(x,  str): return to_str(to_date(x) -timedelta(days=1))
+
+# ------------------
+def to_str(x) -> str:
+
+    if isinstance(x,  str): return x
+    if isinstance(x, date): return x.strftime("%Y-%m-%d")
+
+    raise ValueError("str conv error")
+
+# ------------------
+def to_date(x) -> date:
+
+    if isinstance(x, date): return x
+    if isinstance(x,  str): return date.fromisoformat(x)
+
+    raise ValueError("date conv error")
 #===============================================================================
 class FileManagementGUI(tk.Tk):
     def __init__(self):
@@ -51,7 +83,7 @@ class FileManagementGUI(tk.Tk):
 
     #-------------------------
     def populate_first_layer(self):
-        self.on_select_category("UI")
+        self.on_select_cat("UI")
 
     #-------------------------------------------------------
     def load_file_map(self):
@@ -91,21 +123,23 @@ class FileManagementGUI(tk.Tk):
     #-------------------------------------------------------
     def create_widgets(self):
 
-        self.frame_left   = tk.Frame(self, bg= "#222222", width=120, height=400)
-        self.frame_center = tk.Frame(self, bg= "#222222", width=280, height=400)
-        self.frame_right  = tk.Frame(self, bg= "#252525", width=400, height=400,
-                                     highlightbackground="#555555", highlightthickness=2)
+        fr_left   = cFr(self, bg="#222222", W=120, H=374)
+        fr_center = cFr(self, bg="#222222", W=280, H=374)
+        fr_right  = cFr(self, bg="#252525", W=378, H=374, HLbg="#555555", HLth=2)
 
-        self.frame_left.pack(  side= "left",  fill= "both", padx= (3,6), pady=6)
-        self.frame_center.pack(side= "left",  fill= "both", padx= (6,3), pady=6)
-        self.frame_right.pack( side= "right", fill= "both", padx= (3,6), pady=6)
+        fr_left._grid(   R=0, C=0, px=3, py=3)
+        fr_center._grid( R=0, C=1, px=3, py=3)
+        fr_right._grid(  R=0, C=2, px=5, py=3)
 
-        self.frame_left.pack_propagate(False)
-        self.frame_center.pack_propagate(False)
-        self.frame_right.pack_propagate(False)
+        fr_center.Rconf(0, Min= 30) ;fr_center.Cconf(0, Min=280)
+        fr_center.Rconf(1, Min=210)
+        fr_center.Rconf(2, Min=120)
+
+        fr_right.Rconf(0, Min=290)  ;fr_right.Cconf(0, Min=374)
+        fr_right.Rconf(1, Min= 40)
+        fr_right.Rconf(2, Min= 40)
 
         #====== 左カラム =====
-
         MNG_PATH     = Path(r"C:\boatrace\Management\Management_gui.pyw")
         R_WINDW_PATH = Path(r"C:\boatrace\UI\Window\race_window.py")
         SCHEMA_PATH  = Path(r"C:\boatrace\Schema\schema_all.sql")
@@ -117,224 +151,191 @@ class FileManagementGUI(tk.Tk):
         SCHEMA_DIR   = r"C:\boatrace\Schema"
         MAIN_DIR     = r"C:\boatrace"
         BACKUP_DIR   = r"C:\boatrace\Backup"
-
         BAT_COMMIT   = Path(r"C:\boatrace\Management\bat_files\Gitcommit.bat")
         DAILY_PATH   = Path(r"C:\boatrace\Import\Updata\daily_update.py")
 
-        base_size    = (1760, 950, 800, 500)
+        size = (1760, 950, 800, 500)
 
         # ----------
         def open_file(f_path:Path):
             subprocess.Popen([TERAPAD_PATH, str(f_path)], shell=True)
         # ----------
-        icon_img_F = Image.open(BASE_DIR / r"Icon\X_fol.ico" ).resize((40, 40))
-        icon_img_A = Image.open(BASE_DIR / r"Icon\Finder.ico").resize((40, 40))
-        icon_img_B = Image.open(BASE_DIR / r"Icon\GUI.ico"   ).resize((40, 40))
-        icon_img_C = Image.open(BASE_DIR / r"Icon\Matrix.ico").resize((40, 40))
-        icon_img_M = Image.open(BASE_DIR / r"Icon\Memo.ico"  ).resize((40, 40))
-
-        fr_icons = tk.Frame(self.frame_left, bg= "#222222")
+        fr_icons = cFr(fr_left, bg= "#222222")
         fr_icons.place(x=5, y=5, width=110, height=355)
 
-        self.Fol  = ImageTk.PhotoImage(icon_img_F)
-        self.txt  = ImageTk.PhotoImage(icon_img_M)
-        self.A_D  = ImageTk.PhotoImage(icon_img_A)
-        self.B_D  = ImageTk.PhotoImage(icon_img_B)
-        self.C_D  = ImageTk.PhotoImage(icon_img_C)
+        self.icnF = ImageTk.PhotoImage(Image.open(BASE / r"Icon\X_fol.ico" ).resize((40,40)))
+        self.icnT = ImageTk.PhotoImage(Image.open(BASE / r"Icon\Memo.ico"  ).resize((40,40)))
+        self.icnA = ImageTk.PhotoImage(Image.open(BASE / r"Icon\Finder.ico").resize((40,40)))
+        self.icnB = ImageTk.PhotoImage(Image.open(BASE / r"Icon\GUI.ico"   ).resize((40,40)))
+        self.icnC = ImageTk.PhotoImage(Image.open(BASE / r"Icon\Matrix.ico").resize((40,40)))
 
-        icon_A_F = cBtn(fr_icons, Img=self.A_D, bd=0, Com=lambda p=MNG_PATH:open_file(p))
-        icon_A_D = cBtn(fr_icons, Img=self.Fol, bd=0, Com=lambda:open_explr(MNG_DIR, *base_size))
-        icon_B_F = cBtn(fr_icons, Img=self.B_D, bd=0, Com=lambda p=R_WINDW_PATH:open_file(p))
-        icon_B_D = cBtn(fr_icons, Img=self.Fol, bd=0, Com=lambda:open_explr(BR_GUI_DIR, *base_size) )
-        icon_C_F = cBtn(fr_icons, Img=self.C_D, bd=0, Com=lambda p=SCHEMA_PATH: open_file(p))
-        icon_C_D = cBtn(fr_icons, Img=self.Fol, bd=0, Com=lambda:open_explr(SCHEMA_DIR, *base_size))
-        icon_Main= cBtn(fr_icons, Img=self.Fol, bd=0, Com=lambda:open_explr(MAIN_DIR, *base_size))
-        icon_Sub = cBtn(fr_icons, Img=self.Fol, bd=0, Com=lambda:open_explr(BACKUP_DIR, *base_size))
-        icon_Fmp = cBtn(fr_icons, Img=self.txt, bd=0, Com=lambda p=FILEMAP_PATH:open_file(p))
-        icon_Arg = cBtn(fr_icons, Img=self.txt, bd=0, Com=lambda p=ARGLIST_PATH:open_file(p))
+        bt_A_F = cBtn(fr_icons, Img=self.icnA, bd=0, Com=lambda:open_file(MNG_PATH))
+        bt_A_D = cBtn(fr_icons, Img=self.icnF, bd=0, Com=lambda:open_explr(MNG_DIR, *size))
+        bt_B_F = cBtn(fr_icons, Img=self.icnB, bd=0, Com=lambda:open_file(R_WINDW_PATH))
+        bt_B_D = cBtn(fr_icons, Img=self.icnF, bd=0, Com=lambda:open_explr(BR_GUI_DIR, *size) )
+        bt_C_F = cBtn(fr_icons, Img=self.icnC, bd=0, Com=lambda:open_file(SCHEMA_PATH))
+        bt_C_D = cBtn(fr_icons, Img=self.icnF, bd=0, Com=lambda:open_explr(SCHEMA_DIR, *size))
+        bt_Fmp = cBtn(fr_icons, Img=self.icnT, bd=0, Com=lambda:open_file(FILEMAP_PATH))
+        bt_Arg = cBtn(fr_icons, Img=self.icnT, bd=0, Com=lambda:open_file(ARGLIST_PATH))
+        bt_Main= cBtn(fr_icons, Img=self.icnF, bd=0, Com=lambda:open_explr(MAIN_DIR, *size))
+        bt_Sub = cBtn(fr_icons, Img=self.icnF, bd=0, Com=lambda:open_explr(BACKUP_DIR, *size))
 
-        lb_row1  = tk.Label(fr_icons,text="Management",   font=(MUI,9), anchor=CT)
-        lb_row2  = tk.Label(fr_icons,text="Boatrace_gui", font=(MUI,9), anchor=CT)
-        lb_row3  = tk.Label(fr_icons,text="DB_Schema",    font=(MUI,9), anchor=CT)
-        lb_row4a = tk.Label(fr_icons,text="Filemap",      font=(MUI,9), anchor=CT)
-        lb_row4b = tk.Label(fr_icons,text="Arglist",      font=(MUI,9), anchor=CT)
-        lb_row5a = tk.Label(fr_icons,text="Maiin",        font=(MUI,9), anchor=CT)
-        lb_row5b = tk.Label(fr_icons,text="Backup",       font=(MUI,9), anchor=CT)
+        lb_r1  = cLbl(fr_icons,text="Management", font=(MUI,9))
+        lb_r2  = cLbl(fr_icons,text="RaceWindow", font=(MUI,9))
+        lb_r3  = cLbl(fr_icons,text="DB_Schema",  font=(MUI,9))
+        lb_r4a = cLbl(fr_icons,text="Filemap",    font=(MUI,9))
+        lb_r4b = cLbl(fr_icons,text="Arglist",    font=(MUI,9))
+        lb_r5a = cLbl(fr_icons,text="Maiin",      font=(MUI,9))
+        lb_r5b = cLbl(fr_icons,text="Backup",     font=(MUI,9))
 
-        icon_A_F.grid( row=0, column=0, padx= (3, 10), pady=(5, 0), sticky= "w")
-        icon_A_D.grid( row=0, column=1, padx= (10, 3), pady=(5, 0), sticky= "w")
-        lb_row1.grid(  row=1, column=0, columnspan=2,               sticky="ns")
-        icon_B_F.grid( row=2, column=0, padx= (3, 10), pady=(8, 0), sticky= "w")
-        icon_B_D.grid( row=2, column=1, padx= (10, 3), pady=(8, 0), sticky= "w")
-        lb_row2.grid(  row=3, column=0, columnspan=2,               sticky="ns")
-        icon_C_F.grid( row=4, column=0, padx= (3, 10), pady=(8, 0), sticky= "w")
-        icon_C_D.grid( row=4, column=1, padx= (10, 3), pady=(8, 0), sticky= "w")
-        lb_row3.grid(  row=5, column=0, columnspan=2,               sticky="ns")
-        icon_Fmp.grid( row=6, column=0, padx= (3, 10), pady=(8, 0), sticky= "w")
-        icon_Arg.grid( row=6, column=1, padx= (10, 3), pady=(8, 0), sticky= "w")
-        lb_row4a.grid( row=7, column=0,                             sticky="ns")
-        lb_row4b.grid( row=7, column=1,                             sticky="ns")
-        icon_Main.grid(row=8, column=0, padx= (3, 10), pady=(8, 0), sticky= "w")
-        icon_Sub.grid( row=8, column=1, padx= (10, 3), pady=(8, 0), sticky= "w")
-        lb_row5a.grid( row=9, column=0,                             sticky="ns")
-        lb_row5b.grid( row=9, column=1,                             sticky="ns")
+        bt_A_F._grid( R=0, C=0, px=( 3,10), py=(5,0), Stk= "w")
+        bt_A_D._grid( R=0, C=1, px=(10, 3), py=(5,0), Stk= "w")
+        lb_r1._grid(  R=1, C=0, Cspan=2,              Stk="ns")
+        bt_B_F._grid( R=2, C=0, px=( 3,10), py=(8,0), Stk= "w")
+        bt_B_D._grid( R=2, C=1, px=(10, 3), py=(8,0), Stk= "w")
+        lb_r2._grid(  R=3, C=0, Cspan=2,              Stk="ns")
+        bt_C_F._grid( R=4, C=0, px=( 3,10), py=(8,0), Stk= "w")
+        bt_C_D._grid( R=4, C=1, px=(10, 3), py=(8,0), Stk= "w")
+        lb_r3._grid(  R=5, C=0, Cspan=2,              Stk="ns")
+        bt_Fmp._grid( R=6, C=0, px=( 3,10), py=(8,0), Stk= "w")
+        bt_Arg._grid( R=6, C=1, px=(10, 3), py=(8,0), Stk= "w")
+        lb_r4a._grid( R=7, C=0,                       Stk="ns")
+        lb_r4b._grid( R=7, C=1,                       Stk="ns")
+        bt_Main._grid(R=8, C=0, px=( 3,10), py=(8,0), Stk= "w")
+        bt_Sub._grid( R=8, C=1, px=(10, 3), py=(8,0), Stk= "w")
+        lb_r5a._grid( R=9, C=0,                       Stk="ns")
+        lb_r5b._grid( R=9, C=1,                       Stk="ns")
 
         #====== 中カラム =====
-        self.lbl_active = tk.Label(
-            self.frame_center, text="", relief="groove", font=(MUI, 11),
-            bg="#333333", fg="#66CCFF", anchor="w", padx=15
-        )
-        self.lbl_active.pack(fill="x", pady=(0, 5))
+        self.lb_active = cLbl( fr_center, text="", Bd=(1,GR), font=(MUI,11),
+                                bg="#333333", fg="#66CCFF", Anc="w", px=15 )
+        fr_files  = cFr(fr_center, W=280, H=210, bg="#222222")
+        fr_subcat = cFr(fr_center, W=280, H=120, bg="#222222")
 
-        # --- list_files + Yスクロールバー ---
-        fr_files_box = tk.Frame(self.frame_center, bg="#222222")
-        fr_files_box.pack(fill="both", expand=False, padx=2, pady=(5, 5))
+        self.lb_active._grid(R=0, C=0, py=(2,1))
+        fr_files._grid(      R=1, C=0, py=(4,0))
+        fr_subcat._grid(     R=2, C=0, py=(5,0))
 
-        sb_files = tk.Scrollbar(fr_files_box, orient="vertical", bg="#444444", troughcolor="#222222")
-        self.list_files = tk.Listbox(
-            fr_files_box, height=9, relief="flat", font=(MUI, 11),
-            bg="#333333", fg="#FFFFFF", activestyle="none",
-            selectbackground=SELCOL, exportselection=False,
-            yscrollcommand=sb_files.set
-        )
+        sb_files = cSrb(fr_files, orient="vertical", bg="#444444", troughcolor="#222222")
+        self.list_files = tk.Listbox( fr_files, height=9, relief="flat", font=(MUI,11),
+                                      bg="#333333", fg="#FFFFFF", activestyle="none",
+                                      selectbackground=SELCOL, exportselection=False,
+                                      yscrollcommand=sb_files.set )
         sb_files.config(command=self.list_files.yview)
 
         self.list_files.pack(side="left", fill="both", expand=True)
         sb_files.pack(side="right", fill="y")
         self.list_files.bind("<<ListboxSelect>>", self.on_select_file)
-        self._bind_hover_wheel(
-            fr_files_box,
-            self.list_files,
-            lambda steps: self.list_files.yview_scroll(steps, "units")
-        )
+        self._bind_hover_wheel( fr_files, self.list_files,
+                                lambda steps:self.list_files.yview_scroll(steps,"units") )
 
-        # --- list_subcat + Yスクロールバー ---
-        fr_subcat_box = tk.Frame(self.frame_center, bg="#222222")
-        fr_subcat_box.pack(fill="x", expand=False, padx=2, pady=(5, 0))
-
-        sb_subcat = tk.Scrollbar(fr_subcat_box, orient="vertical", bg="#444444", troughcolor="#222222")
-        self.list_subcat = tk.Listbox(
-            fr_subcat_box, height=6, relief="flat", font=(MUI, 11),
-            bg="#333333", fg="#FFFFFF", activestyle="none",
-            selectbackground=SELCOL, exportselection=False,
-            yscrollcommand=sb_subcat.set
-        )
+        sb_subcat = cSrb(fr_subcat, orient="vertical", bg="#444444", troughcolor="#222222")
+        self.list_subcat = tk.Listbox( fr_subcat, height=6, relief="flat", font=(MUI, 11),
+                                       bg="#333333", fg="#FFFFFF", activestyle="none",
+                                       selectbackground=SELCOL, exportselection=False,
+                                       yscrollcommand=sb_subcat.set )
         sb_subcat.config(command=self.list_subcat.yview)
 
         self.list_subcat.pack(side="left", fill="x", expand=True)
         sb_subcat.pack(side="right", fill="y")
         self.list_subcat.bind("<<ListboxSelect>>", self.on_select_subcat)
-        self._bind_hover_wheel(
-            fr_subcat_box,
-            self.list_subcat,
-            lambda steps: self.list_subcat.yview_scroll(steps, "units")
-        )
+        self._bind_hover_wheel( fr_subcat, self.list_subcat,
+                                lambda steps: self.list_subcat.yview_scroll(steps,"units") )
 
         #====== 右カラム =====
+        fr_args = cFr(fr_right, W=373, H=290, bg="#333333", Bd=(1,RD))
+        fr_cats = cFr(fr_right, W=373, H= 40, bg="#222222")
+        fr_acts = cFr(fr_right, W=373, H= 40, bg="#222222")
+        fr_args._grid(R=0, C=0)
+        fr_cats._grid(R=1, C=0)
+        fr_acts._grid(R=2, C=0)
 
-        # 引数表示エリア（Canvas + スクロールバー + 内側Frame self.fr_arglist）
-        self.fr_args = cFr(self.frame_right, W=350, H=250, bg="#333333", Bd=(1, RD))
-        self.fr_args.Rconf(0, Min=200)
-        self.fr_args.Rconf(1, Min=30)
-        self.fr_args.Cconf(0, Min=350)
-        self.fr_args._grid(R=0, C=0, px=5, py=5)
+        fr_args.Rconf(0, Min=35) ;fr_args.Cconf(0, Min=373)
+        fr_args.Rconf(1, Min=245)
 
-        fr_arglist_wrap = tk.Frame(self.fr_args, bg="#333333", width=340, height=200)
-        fr_arglist_wrap.grid(row=0, column=0, padx=5, pady=(5, 0), sticky="nsew")
-        fr_arglist_wrap.grid_propagate(False)
+        fr_argbtns = cFr(fr_args, W=373, H=35,  bg="#333333")
+        fr_arglist = cFr(fr_args, W=373, H=245, bg="#333333")
 
-        sb_args = tk.Scrollbar(fr_arglist_wrap, orient="vertical", bg="#444444", troughcolor="#222222")
-        self.cvs_arglist = tk.Canvas(
-            fr_arglist_wrap, bg="#333333", highlightthickness=0,
-            yscrollcommand=sb_args.set
-        )
-        sb_args.config(command=self.cvs_arglist.yview)
+        fr_argbtns._grid(R=0, C=0, px=5, py=(5,0))
+        fr_arglist._grid(R=1, C=0, px=5, py=(0,5))
 
-        self.cvs_arglist.pack(side="left", fill="both", expand=True)
+        bt_tdy = cBtn( fr_argbtns, text="本日", W=8, bg="#444444", fg="white", font=(MUI,8),
+                        Com=lambda:self.input_today() )
+        bt_tdy._grid(R=0, C=0)
+
+        sb_args      = cSrb(fr_arglist, orient="vertical", bg="black", troughcolor="black")
+        self.cv_args = cCvs(fr_arglist, W=373, H=245, bg="#333333", HLth=0, YscrCom=sb_args.set)
+        sb_args.config(command=self.cv_args.yview)
+
+        self.cv_args.pack(side="left", fill="both", expand=True)
         sb_args.pack(side="right", fill="y")
 
-        self.fr_arglist = tk.Frame(self.cvs_arglist, bg="#333333")
-        cvs_win_id = self.cvs_arglist.create_window((0, 0), window=self.fr_arglist, anchor="nw")
-
+        self.fr_arglist = cFr(self.cv_args, bg="#333333")
+        cvs_win_id = self.cv_args.create_window((0,0), window=self.fr_arglist, anchor="nw")
+        #-----------
         def _on_arglist_configure(event):
-            self.cvs_arglist.configure(scrollregion=self.cvs_arglist.bbox("all"))
-            # 横幅をキャンバス幅（スクロールバー除いた幅）に合わせる
-            inner_w = max(1, self.cvs_arglist.winfo_width())
-            self.cvs_arglist.itemconfigure(cvs_win_id, width=inner_w)
-
+            self.cv_args.configure(scrollregion=self.cv_args.bbox("all"))
+            inner_w = max(1, self.cv_args.winfo_width())
+            self.cv_args.itemconfigure(cvs_win_id, width=inner_w)
+        #-----------
         self.fr_arglist.bind("<Configure>", _on_arglist_configure)
-        self.cvs_arglist.bind("<Configure>", _on_arglist_configure)
+        self.cv_args.bind("<Configure>", _on_arglist_configure)
 
-        self._bind_hover_wheel(
-            fr_arglist_wrap,
-            self.fr_arglist,
-            lambda steps: self.cvs_arglist.yview_scroll(steps, "units")
-        )
-
-        self.fr_argbtns = cFr(self.fr_args, W=340, H=30, bg="#333333")
-        self.fr_argbtns._grid(R=1, C=0, px=5, py=(0, 5))
+        self._bind_hover_wheel( fr_arglist, self.fr_arglist,
+                                lambda steps:self.cv_args.yview_scroll(steps,"units") )
 
         # 第1階層ボタン
-        self.frame_cat = tk.Frame(self.frame_right, bg= "#222222")
-        self.frame_cat.place(x=10, y=270, width=360, height=35)
+        opt          = dict(bg="#444444", fg="#FFFFFF", font=(MUI,10), W=8)
+        self.icn_gui = ImageTk.PhotoImage(Image.open(ICON_GUI  ).resize((40,40)))
+        self.icn_srh = ImageTk.PhotoImage(Image.open(ICON_SERCH).resize((40,40)))
 
-        for i in range(4): self.frame_cat.grid_columnconfigure(i, weight=0)
+        bt_ui  = cBtn(fr_cats, text="ＵＩ",    **opt, Com=lambda:self.on_select_cat("UI")     )
+        bt_imp = cBtn(fr_cats, text="Import",  **opt, Com=lambda:self.on_select_cat("Import") )
+        bt_chk = cBtn(fr_cats, text="Checker", **opt, Com=lambda:self.on_select_cat("Checker"))
+        bt_gui = cBtn(fr_cats, image=self.icn_gui, bd=0, Com=lambda:self.on_launch(BR_GUI_PATH))
+        bt_srh = cBtn(fr_cats, image=self.icn_srh, bd=0, Com=lambda:self.on_launch(SERCH_PATH))
 
-        btn_opt = dict(bg="#444444", fg="#FFFFFF",font=(MUI,10), width=8)
-
-        self.icon_gui    = ImageTk.PhotoImage(Image.open(ICON_GUI).resize((40, 40)))
-        self.icon_serch  = ImageTk.PhotoImage(Image.open(ICON_SERCH).resize((40, 40)))
-
-        self.btn_ui      = tk.Button( self.frame_cat, text="ＵＩ",    **btn_opt,
-                                      command=lambda: self.on_select_category("UI")      )
-        self.btn_import  = tk.Button( self.frame_cat, text="Import",  **btn_opt,
-                                      command=lambda: self.on_select_category("Import")  )
-        self.btn_checker = tk.Button( self.frame_cat, text="Checker", **btn_opt,
-                                      command=lambda: self.on_select_category("Checker") )
-        self.boot_gui    = tk.Button( self.frame_cat, image=self.icon_gui, relief="flat",
-                                      command=lambda: self.on_launch(BR_GUI_PATH)        )
-        self.boot_serch  = tk.Button( self.frame_cat, image=self.icon_serch, relief="flat",
-                                      command=lambda: self.on_launch(SERCH_PATH)        )
-
-
-        self.btn_ui.grid(     row=0, column=0, padx=( 0,5),  sticky="w")
-        self.btn_import.grid( row=0, column=1, padx=( 0,5),  sticky="w")
-        self.btn_checker.grid(row=0, column=2, padx=( 0,5),  sticky="w")
-        self.boot_gui.grid(   row=0, column=3, padx=( 0,0),  sticky="w")
-        self.boot_serch.grid( row=0, column=4, padx=(10,0),  sticky="w")
+        bt_ui._grid( R=0, C=0, px=(6, 6), Stk="we")
+        bt_imp._grid(R=0, C=1, px=(0, 6), Stk="we")
+        bt_chk._grid(R=0, C=2, px=(0,10), Stk="we")
+        bt_gui._grid(R=0, C=3, px=(0,18), Stk="we")
+        bt_srh._grid(R=0, C=4, px=(0, 5), Stk="we")
 
         # アクションボタン
-        self.frame_act = tk.Frame(self.frame_right, bg="#222222")
-        self.frame_act.place(x=10, y=320, width=360, height=35)
+        opt1 = dict(font=(MUI,10), bg="#555555", fg="#FFFFFF")
+        opt2 = dict(font=(MUI,10),               fg="#000000")
+        opt3 = dict(font=(MUI, 8),               fg="#000000")
 
-        btn_opt2 = dict(font=(MUI,10), width=7)
-        btn_opt3 = dict(font=(MUI, 8), padx=5, pady=5, width=7)
+        bt_edit = cBtn(fr_acts, W=7, text="編 集",  **opt1, Com=self.on_edit)
+        bt_bkup = cBtn(fr_acts, W=8, text="BackUp", **opt1, Com=self.on_backup)
+        bt_exec = cBtn(fr_acts, W=8, text="実 行",  **opt2, bg="#AACCFF", Com=self.on_execute)
+        bt_upd  = cBtn( fr_acts, W=8, text="日時 更新", **opt3, bg="#66CC99",
+                         Com=lambda:self.on_launch(DAILY_PATH, aug=" --days 3", cmd=True) )
+        bt_cmt  = cBtn( fr_acts, W=7, text="Commit", **opt2, bg="#66CC99",
+                         Com=lambda:self.on_launch(BAT_COMMIT, cmd=True) )
 
-        self.btn_edit = tk.Button( self.frame_act, text="編 集",  **btn_opt2,
-                                   bg="#555555", fg="#FFFFFF", command=self.on_edit )
-        self.btn_bkup = tk.Button( self.frame_act, text="BackUp", **btn_opt2,
-                                   bg="#555555", fg="#FFFFFF", command=self.on_backup )
-        self.btn_exec = tk.Button( self.frame_act, text="実 行",  **btn_opt2,
-                                   bg="#AACCFF", fg="#000000", command=self.on_execute )
-        self.btn_upd  = tk.Button( self.frame_act, text="日時 更新",**btn_opt3,
-                                   bg="#66CC99", fg="#000000",
-                                   command=lambda:self.on_launch(DAILY_PATH, aug=" --days 3", cmd=True) )
-        self.btn_cmt  = tk.Button( self.frame_act, text="Commit",  **btn_opt2,
-                                   bg="#66CC99", fg="#000000",
-                                   command=lambda:self.on_launch(BAT_COMMIT, cmd=True) )
+        bt_edit._grid(R=0, C=0, px=3,     py=(4,0))
+        bt_bkup._grid(R=0, C=1, px=2,     py=(4,0))
+        bt_exec._grid(R=0, C=2, px=2,     py=(4,0))
+        bt_upd._grid( R=0, C=3, px=(5.0), py=(3,0))
+        bt_cmt._grid( R=0, C=4, px=0,     py=(3,0))
 
-        self.btn_edit.grid(row=0, column=0, padx=2)
-        self.btn_bkup.grid(row=0, column=1, padx=2)
-        self.btn_exec.grid(row=0, column=2, padx=2)
-        self.btn_upd.grid( row=0, column=3, padx=2)
-        self.btn_cmt.grid( row=0, column=4, padx=2)
-
-        self.cat_buttons = {"Checker":self.btn_checker, "Import":self.btn_import, "UI":self.btn_ui}
+        self.cat_buttons = {"Checker":bt_chk, "Import":bt_imp, "UI":bt_ui}
         self.cat_normal_color = "#444444"
         self.cat_active_color = SELCOL
 
     #-------------------------------------------------------
-    def on_select_category(self, cat):
+    def input_today(self):
+
+        for w in self.arg_widgets:
+            if w["type"] == "option":
+                if w["var"] and w["var"].get():
+                    i = len(w["entry"].get())
+                    w["entry"].delete(0, i+1)
+                    w["entry"].insert(0, today_iso())
+
+    #-------------------------------------------------------
+    def on_select_cat(self, cat):
 
         self.active_category = cat
         for key, btn in self.cat_buttons.items():
@@ -352,7 +353,7 @@ class FileManagementGUI(tk.Tk):
             self.list_subcat.insert("end", f"  {s}")
 
         self.list_files.delete(0, "end")
-        self.lbl_active.config(text= "")
+        self.lb_active.config(text= "")
         self.active_subcat        = None
         self.active_file          = None
         self.current_file_records = []
@@ -379,7 +380,7 @@ class FileManagementGUI(tk.Tk):
         for rec in files:
             self.list_files.insert("end",f"  {rec['file_name']}")
 
-        self.lbl_active.config(text= "")
+        self.lb_active.config(text= "")
         self.active_file   = None
         self.active_record = None 
         self.clear_args()
@@ -398,7 +399,7 @@ class FileManagementGUI(tk.Tk):
         self.active_record = record
         self.active_file   = fname
 
-        self.lbl_active.config(text= fname)
+        self.lb_active.config(text= fname)
         self.display_args(fname)
 
     #-------------------------------------------------------
@@ -418,7 +419,7 @@ class FileManagementGUI(tk.Tk):
             return
 
         for arg, required in args:
-            rowf = tk.Frame(self.fr_arglist, bg="#333333")
+            rowf = cFr(self.fr_arglist, bg="#333333")
             rowf.pack(fill="x", pady=2)
             rowf.grid_columnconfigure(0, minsize= 40)
             rowf.grid_columnconfigure(1, minsize=150)
@@ -433,16 +434,16 @@ class FileManagementGUI(tk.Tk):
                                                selectcolor="#333333"  )
                 chk.grid(row=0, column=0, sticky="w")
             else:
-                tk.Label(rowf, text="", bg="#333333", width=2).grid(row=0, column=0)
+                cLbl(rowf, text="", bg="#333333", W=2)._grid(R=0, C=0)
 
-            lbl = tk.Label( rowf, text=arg or "(positional)", anchor="w",
+            lbl = cLbl( rowf, text=arg or "(positional)", Anc="w",
                             font=(MUI,11), bg="#333333", fg="#FFFFFF"     )
-            ent = tk.Entry( rowf, insertbackground="#FFFFFF", width=14,
-                            bg="#222222", fg="#FFFFFF",                  )
+            ent = cEnt(rowf, Insbg="#FFFFFF", W=14, bg="#222222", fg="#FFFFFF")
+
             if required: lbl.config(fg="#FF6666")
 
-            lbl.grid(row=0, column=1, sticky="w", padx=(4,6))
-            ent.grid(row=0, column=2, sticky="w", padx=(4,0))
+            lbl._grid(R=0, C=1, Stk="w", px=(4,6))
+            ent._grid(R=0, C=2, Stk="w", px=(4,0))
 
             self.arg_widgets.append({
                 "type":"option" if arg.startswith("--") else "positional",
@@ -514,7 +515,7 @@ class FileManagementGUI(tk.Tk):
 
         category = self.active_category or record.get("category") or "Unknown"
         subcat   = self.active_subcat   or record.get("subcat")   or "Unknown" 
-        today    = datetime.datetime.now().strftime("%Y%m%d")
+        today    = dt.now().strftime("%Y%m%d")
         dst_dir  = BACKUP_ROOT / category / subcat / src.stem
         dst_dir.mkdir(parents= True, exist_ok= True)
 
@@ -594,8 +595,8 @@ class FileManagementGUI(tk.Tk):
                      x_ofs:int=60, y_ofs:int=60, width:int=420 ):
 
         self.update_idletasks()
-        x = self.winfo_rootx() + int(x_ofs)
-        y = self.winfo_rooty() + int(y_ofs)
+        x = self.winfo_rootx() +int(x_ofs)
+        y = self.winfo_rooty() +int(y_ofs)
 
         if kind == "error":
             ttl = title or "Error"
@@ -617,7 +618,7 @@ class FileManagementGUI(tk.Tk):
         dlg.grab_set()
 
         wrap = max(200, int(width))
-        frm  = tk.Frame(dlg, bg="#333333")
+        frm  = cFr(dlg, bg="#333333")
         frm.pack(padx=16, pady=14)
 
         lbl_t = cLbl(frm, text=ttl,  bg="#333333", fg=fg, Anc="w", font=(MUI,13,BD) )
@@ -635,28 +636,28 @@ class FileManagementGUI(tk.Tk):
 
         dlg.wait_window(dlg)
 
-# ==============================================================================
+    #-------------------------------------------------------
     def _bind_hover_wheel(self, hover_widget, target_widget, scroll_cmd):
+        #-----------
         def on_wheel(event):
-            # Windows の MouseWheel は event.delta が 120 の倍数で入る
             steps = int(-1 * (event.delta / 120))
             if steps == 0:
                 steps = -1 if event.delta > 0 else 1
             scroll_cmd(steps)
             return "break"
-
+        #-----------
         def bind_tree(w):
             w.bind("<MouseWheel>", on_wheel, add="+")
             for child in w.winfo_children():
                 bind_tree(child)
-
+        #-----------
         def on_enter(event):
             bind_tree(hover_widget)
             if target_widget is not hover_widget:
                 bind_tree(target_widget)
-
+        #-----------
         def on_leave(event):
-            # 領域外へ出たときにバインドを解除して他領域との干渉を防ぐ
+            #------------
             def unbind_tree(w):
                 try:
                     w.unbind("<MouseWheel>")
@@ -664,8 +665,7 @@ class FileManagementGUI(tk.Tk):
                     pass
                 for child in w.winfo_children():
                     unbind_tree(child)
-
-            # 子ウィジェット間の移動で Leave が発火しないようポインタ座標を確認
+            #------------
             x, y = hover_widget.winfo_pointerxy()
             px = x - hover_widget.winfo_rootx()
             py = y - hover_widget.winfo_rooty()
@@ -673,7 +673,7 @@ class FileManagementGUI(tk.Tk):
                 unbind_tree(hover_widget)
                 if target_widget is not hover_widget:
                     unbind_tree(target_widget)
-
+        #-----------
         hover_widget.bind("<Enter>", on_enter, add="+")
         hover_widget.bind("<Leave>", on_leave, add="+")
 

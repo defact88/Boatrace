@@ -196,7 +196,7 @@ class RaceSelectScreen(tk.Frame):
 
             framing_held_type_icon(self, widg["topR"], 0)
 
-            self._apply_click_binding(widg, v_id, enabled=False)
+            self._apply_click_binding(widg, v_id, None, enabled=False)
 
         else:
             grade   = GRADE_IDX[info["grade"] or 0]
@@ -220,15 +220,15 @@ class RaceSelectScreen(tk.Frame):
 
             framing_held_type_icon(self, widg["topR"], h_type)   
 
-            self._apply_click_binding(widg, v_id, enabled=True)
+            self._apply_click_binding(widg, v_id, info["grade"], enabled=True)
 
     # --------------------------------------------
-    def _apply_click_binding(self, cell:dict, v_id:int, enabled:bool):
+    def _apply_click_binding(self, cell:dict, v_id:int, grade:int, enabled:bool):
 
         if enabled:
             for w in cell.values():
                 w.config(cursor="hand2")
-                w.bind("<Button-1>", lambda e:self._open_race_window(v_id, self.sub_window))
+                w.bind("<Button-1>", lambda e:self._open_race_window(v_id, grade) )
         else:
             for w in cell.values():
                 w.config(cursor="")
@@ -256,14 +256,14 @@ class RaceSelectScreen(tk.Frame):
         self.sub_window = not self.sub_window
 
     # --------------------------------------------
-    def _open_race_window(self, venue_id:int, odds_window:bool):
+    def _open_race_window(self, venue_id:int, grade:int):
 
         try:
             range_d = int(self.range_var.get().strip())
         except Exception:
             range_d = 270
 
-        self.app.open_race_window(self.date, venue_id, range_d, odds_window)
+        self.app.open_race_window(self.date, venue_id, range_d, self.sub_window, 1, grade)
 
     # ----------------- DB access -----------------
     def _load_day_info(self, d_iso:str):

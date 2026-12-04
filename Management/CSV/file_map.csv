@@ -68,6 +68,7 @@ Checker,1,Player,4,show_player_term.py,     C:\boatrace\Checker\Player\show_play
 Checker,3,Data,1,check_K_files.py,          C:\boatrace\Checker\Data\check_K_files.py,0
 Checker,3,Data,2,check_Before_info.py,      C:\boatrace\Checker\Data\check_Before_info.py,0
 Checker,3,Data,3,check_odds_data.py,        C:\boatrace\Checker\data\check_odds_data.py,0
+Checker,3,Data,4,check_lost_Bfiles.py,      C:\boatrace\Checker\data\check_lost_Bfiles.py,0
 Checker,2,Race,4,check_finals.py,           C:\boatrace\Checker\Race\check_finals.py,0
 Checker,2,Race,1,update_is_prefinal.py,     C:\boatrace\Checker\Race\update_is_prefinal.py,0
 Checker,2,Race,2,check_series_title.py,     C:\boatrace\Checker\Race\check_series_title.py,0

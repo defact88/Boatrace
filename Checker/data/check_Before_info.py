@@ -1,4 +1,5 @@
 ﻿# -*- coding: utf-8 -*-
+#C:\boatrace\Checker\data\check_Before_info.py
 
 import sqlite3, argparse
 from pathlib import Path

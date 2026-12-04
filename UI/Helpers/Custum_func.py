@@ -433,15 +433,16 @@ class cCvs(tk.Canvas):
 
 # カスタム短縮表記 テキストボックス ------------------------
 class cEnt(tk.Entry):
-    def __init__( self, master=None, *, W=None, H=None, Com=None, Bd=None, Rel=None, Jst=None,
-                                                                           Txtv=None, **kwargs ):
-        if W    is not None: kwargs['width']        = W
-        if H    is not None: kwargs['height']       = H
-        if Com  is not None: kwargs['command']      = Com
-        if Bd   is not None: kwargs['bd']           = Bd[0] ;kwargs['relief'] = Bd[1]
-        if Rel  is not None: kwargs['relief']       = Rel
-        if Jst  is not None: kwargs['justify']      = Jst
-        if Txtv is not None: kwargs['textvariable'] = Txtv
+    def __init__( self, master=None, *, W=None, H=None, Insbg=None, Com=None, Bd=None,
+                                               Rel=None, Jst=None, Txtv=None, **kwargs ):
+        if W     is not None: kwargs['width']            = W
+        if H     is not None: kwargs['height']           = H
+        if Insbg is not None: kwargs['insertbackground'] = Insbg
+        if Com   is not None: kwargs['command']          = Com
+        if Bd    is not None: kwargs['bd']               = Bd[0] ;kwargs['relief'] = Bd[1]
+        if Rel   is not None: kwargs['relief']           = Rel
+        if Jst   is not None: kwargs['justify']          = Jst
+        if Txtv  is not None: kwargs['textvariable']     = Txtv
 
         super().__init__(master, **kwargs)
 
@@ -503,20 +504,23 @@ class cSrb(tk.Scrollbar):
 
 # カスタム短縮表記 SpinBox ---------------------------------
 class cSpbx(tk.Spinbox):
-    def __init__( self, master=None, *, W=None, H=None, Frm=None, To=None, Inc=None, Val=None,
-                  Rel=None, Bd=None, Txtv=None, Jst=None, px=None, py=None, **kwargs ):
+    def __init__( self, master=None, *, W=None, H=None, disbg=None, disfg=None, Frm=None,
+                                        To=None, Inc=None, Val=None, Rel=None, Bd=None,
+                                        Txtv=None, Jst=None, px=None, py=None, **kwargs ):
 
-        if W    is not None: kwargs['width']        = W
-        if H    is not None: kwargs['height']       = H
-        if Frm  is not None: kwargs['from_']        = Frm
-        if To   is not None: kwargs['to']           = To
-        if Inc  is not None: kwargs['increment']    = Inc
-        if Val  is not None: kwargs['values']       = Val
-        if Bd   is not None: kwargs['bd']           = Bd[0] ;kwargs['relief'] = Bd[1]
-        if Rel  is not None: kwargs['relief']       = Rel
-        if Txtv is not None: kwargs['textvariable'] = Txtv
-        if px   is not None: kwargs['padx']         = px
-        if py   is not None: kwargs['pady']         = py
+        if W     is not None: kwargs['width']              = W
+        if H     is not None: kwargs['height']             = H
+        if disbg is not None: kwargs['disabledbackground'] = disbg
+        if disfg is not None: kwargs['disabledforeground'] = disfg
+        if Frm   is not None: kwargs['from_']              = Frm
+        if To    is not None: kwargs['to']                 = To
+        if Inc   is not None: kwargs['increment']          = Inc
+        if Val   is not None: kwargs['values']             = Val
+        if Bd    is not None: kwargs['bd']                 = Bd[0] ;kwargs['relief'] = Bd[1]
+        if Rel   is not None: kwargs['relief']             = Rel
+        if Txtv  is not None: kwargs['textvariable']       = Txtv
+        if px    is not None: kwargs['padx']               = px
+        if py    is not None: kwargs['pady']               = py
 
         kwargs['justify'] = Jst if Jst else "right"
 

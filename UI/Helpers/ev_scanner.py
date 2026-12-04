@@ -62,12 +62,12 @@ def evaluate_ev( data:dict, d:date, venue_id:int, race_no:int,
 
         for key, raw in data.get(bet_type, {}).items():
             odds, raw_odds = _parse_odds_value(raw)
-            if not odds: continue
+            if not odds or odds == "K": continue
 
             p = probs.get(key)
             if p is None: continue
 
-            ev = p * odds - 1.0
+            ev = p *odds -1.0
             if ev >= threshold:
                 hits.append((bet_type, key, p, odds, ev))
 
@@ -84,7 +84,7 @@ def _build_race_id(d:str, venue_id:int, race_no:int) -> int:
 def _parse_odds_value(raw:str):
 
     if not raw:       return None, None
-    if "欠場" in raw: return None, "K"
+    if "欠場" in raw: return "K", "K"
 
     s = raw.replace(" ", "").split("-")
 
@@ -117,8 +117,8 @@ def insert_odds_snapshot(data:dict, d:str, venue_id:int, race_no:int, hits:list)
                 col_name         = f"combo_{combo_num}"
                 odds, raw_odds   = _parse_odds_value(raw)
                 record[col_name] = raw_odds if bet_type in ("FF", "KK") else odds
-            try:
 
+            try:
                 table_name     = f"Odds_{bet_type}"
                 columns        = list(record.keys())
                 placeholders   = ", ".join(["?"] * len(columns))

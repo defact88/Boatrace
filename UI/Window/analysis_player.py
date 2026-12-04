@@ -677,7 +677,8 @@ class PlayerAnalysisWindow(tk.Toplevel):
         fr  = cFr(self.bar, W=240, H=252) ;fr._grid( R=0, C=1)
         lb2 = cFr(self.bar, W= 30, H=252) ;lb2._grid(R=0, C=2)
 
-        framing_graph(self.parent, fr, [1,2,3,4,5,6], rows1=row, W=240, H=246)
+        rows2 = self.parent.overall
+        framing_graph(self, fr, [1,2,3,4,5,6], rows1=row, rows2=rows2, W=240, H=246)
 
         for ln in range(6):
             cnt     = row[ln+1]["cnt"]

@@ -130,13 +130,13 @@ def days_ago(d:str, range:int)-> str:
 def w_txt(s:str) -> str:
 
     hair = "\u200A" 
-    return hair.join(list(s))
+    return hair.join(list(str(s)))
 
 # =====================   出走表ウィンドウ  ==========================
 # --------------------------------------------------------------------
 class RaceWindow(tk.Toplevel):
 
-    def __init__( self, parent, app, d_iso:str, venue_id:int,
+    def __init__( self, parent, app, d_iso:str, venue_id:int, grade=None,
                   race_no:int=1, range_d:int=270, sub_window:bool=False ):
         super().__init__(parent)
 
@@ -165,7 +165,7 @@ class RaceWindow(tk.Toplevel):
         self.flying        = False
         self.not_flying    = False
         self.exclude_edo   = True if venue_id != 3 else False
-        self.exclude_gen   = False
+        self.exclude_gen   = True if grade in (5,4,3,2) else False
         self.on_mark       = False
         self.s_lane        = 0
         self.disp_oriten   = False
@@ -422,7 +422,8 @@ class RaceWindow(tk.Toplevel):
         self.race_no     = race_no
         self.venue_id    = venue_id
         self.frame_order = [1, 2, 3, 4, 5, 6]
-
+        self.s_lane      = 0
+        self._config_graph_btn()
         if self.is_absent: reset_absent_bg(self)
 
         for ln, m in self.lane_managers.items():
@@ -499,7 +500,9 @@ class RaceWindow(tk.Toplevel):
             if   row['mo_av']['rate1'] >= 20.0: m_r1_opt = dict(fg="blue")
             elif row['mo_av']['rate1'] <  10.0: m_r1_opt = dict(fg="red")
             else:                               m_r1_opt = dict(fg="black")
-
+            if   row['mo_av']['rate3'] >= 60.0: m_r3_opt = dict(fg="blue")
+            elif row['mo_av']['rate3'] <  40.0: m_r3_opt = dict(fg="red")
+            else:                               m_r3_opt = dict(fg="black")
             #-------
             def open_p_analys(p_id, v, d, c):
                  win = PlayerAnalysisWindow(self, p_id, v_id=v, d_iso=d, cou=c)
@@ -515,14 +518,16 @@ class RaceWindow(tk.Toplevel):
             wdg_m["stav" ].config(text= f"{w_txt(row['stav'])}",   **stav_opt )
             wdg_m["mo_r1"].config(text= f"{row['mo_av']['rate1']}",**m_r1_opt )
             wdg_m["mo_r2"].config(text= f"{row['mo_av']['rate2']}"            )
-            wdg_m["mo_r3"].config(text= f"{row['mo_av']['rate3']}"            )
-            #wdg_m["mo_av"].config(text= f"{w_txt(row['mo_av'])}"              )
+            wdg_m["mo_r3"].config(text= f"{row['mo_av']['rate3']}",**m_r3_opt )
+            wdg_m["mo_av"].config(cursor="hand2"                              )
             wdg_m["bo_av"].config(text= f"{w_txt(row['bo_av'])}"              )
             set_player_image(wdg_m["photo"], row.get("pid"), (112, 160))
+            wdg_m["photo"].unbind("<Button-1>")
             wdg_m["photo"].bind( "<Button-1>",lambda e, p=row["pid"], c=lane:
                                  open_p_analys(p, self.venue_id, self.date, c) )
+            wdg_m["mo_av"].unbind("<Button-1>")
             wdg_m["mo_av"].bind( "<Button-1>",lambda e, m=row["mo_no"], um=self.entry_prg["upd_m"]: 
-                                 self.app.open_m_analys(m, self.date, self.venue_id, um)                      )
+                                 self.app.open_m_analys(m, self.date, self.venue_id, um)   )
 
             wdg_m["cv1"].delete("all") ;wdg_m["cv2"].delete("all") ;wdg_m["cv3"].delete("all")
 
@@ -532,28 +537,33 @@ class RaceWindow(tk.Toplevel):
             elif (row["v_cnt"] >= 30) and (float(row["scav"]) -float(row["v_ave"]) <= -0.50):
                 vave_opt = dict(fill="#8fe9ff")
             else: vave_opt = dict(fill="white")
+
             fill = "white" if float(row["scav"]) < 6.50 else "#8fe9ff"
             wdg_m["cv1"].create_rectangle(3, 21, 33, 25, width=0, **CLS_COLOR[row["clss"]])
-            wdg_m["cv1"].create_text( 18, 13, text=row["clss" ], font=(CBR,12,BD), fill="white")
-            wdg_m["cv1"].create_text( 65, 15, text=w_txt(row["scav"]), font=(MUI, 9,BD), fill=fill)
-            wdg_m["cv1"].create_text(132, 15, text=row["v_ave"], font=(MUI, 8,BD),   **vave_opt)
-            wdg_m["cv1"].create_text(161, 16, text=f"/ {row["v_cnt"]}", font=(GUI,9,BD), **vcnt_opt)
-            wdg_m["cv2"].create_text( 23, 17, text=row["regp" ], font=(MUI, 9),    fill="black")
-            wdg_m["cv2"].create_text( 92, 17, text=row["pid"  ], font=(MUI, 9),    fill="black")
-            wdg_m["cv2"].create_text(160, 16, text=row["rgns" ],                     **regn_opt)
-            wdg_m["cv3"].create_text( 23, 20, text=row["age"  ], font=(MUI, 9),    fill="black")
-            wdg_m["cv3"].create_text( 88, 20, text=row["heig" ], font=(MUI, 8),    fill="black")
-            wdg_m["cv3"].create_text(151, 20, text=row["wkg"  ], font=(MUI, 8),    fill="black")
+            wdg_m["cv1"]._crtxt( 18, 13, text=row["clss" ],       font=(CBR,12,BD), fill="white")
+            wdg_m["cv1"]._crtxt( 65, 15, text=w_txt(row["scav"]), font=(MUI, 9,BD), fill=fill)
+            wdg_m["cv1"]._crtxt(132, 15, text=row["v_ave"],       font=(MUI, 8,BD), **vave_opt)
+            wdg_m["cv1"]._crtxt(161, 16, text=f"/ {row["v_cnt"]}",font=(GUI,9,BD), **vcnt_opt)
+            wdg_m["cv2"]._crtxt( 23, 17, text=row["regp" ],       font=(MUI, 9), fill="black")
+            wdg_m["cv2"]._crtxt( 87, 17, text=w_txt(row["pid"]),  font=(MUI, 9), fill="black")
+            wdg_m["cv2"]._crtxt(156, 16, text=row["rgns" ],                        **regn_opt)
+            wdg_m["cv3"]._crtxt( 23, 20, text=row["age"  ],       font=(MUI, 9), fill="black")
+            wdg_m["cv3"]._crtxt( 88, 20, text=row["heig" ],       font=(MUI, 8), fill="black")
+            wdg_m["cv3"]._crtxt(151, 20, text=row["wkg"  ],       font=(MUI, 8), fill="black")
 
-            f_l     = int(row["flyg"] or 0) + int(row["late"] or 0)
-            cnt_opt = dict(fg=LIT_RED if row["cnt"][lane] < 10 else "white")
+            f_l     = int(row["flyg"] or 0) +int(row["late"] or 0)
+            cnt_opt = dict(fg="#FF5C00" if row["cnt"][lane] < 10 else "white")
             bg      = GRAY2 if frn in self.is_absent else "white"
             cnt     = f" / {row['cnt'][lane]}" if frn not in self.is_absent else ""
 
-            wdg_s["frno"].config(text=str(frn), **FRM_COLOR[frn]         )
-            wdg_s["name"].config(text=f"{row.get('name')}", bg=bg        )
-            wdg_s["flyg"].config(text=f"{f_l}" if f_l else ""            )
+            wdg_s["frno"].config(text=str(frn), **FRM_COLOR[frn] )
+            wdg_s["name"].config(text=f"{row.get('name')}", bg=bg)
+            wdg_s["flyg"].config(text=f"{f_l}" if f_l else ""    )
             wdg_s["cnt" ].config(text=cnt , **cnt_opt)
+
+            #self.fg.bind_widget(wdg_s["cnt" ], "fg")
+            #self.bg.bind_widget(wdg_s["cnt" ], "bg")
+            #MyColor.activate_all( self, {"背景色": self.bg, "文字色": self.fg} )
 
             framing_center_widgets(self, self.wdgt_no, wdg_m["fr_Ctr"], lane, d_row, self.overall)
 
@@ -620,20 +630,12 @@ class RaceWindow(tk.Toplevel):
                 if lap:  cv.create_rectangle(44, 8,  92, 35, fill=lap_bg,    outline="")
                 if trn:  cv.create_rectangle(96, 8, 141, 35, fill=trn_bg,    outline="")
 
-                #for x, y in [(-1,1),(1,0),(0,2),(0,-2)]:
-                #    if lap_fg == "black":
-                #        cv.create_text( 68+x, 20+y, text=w_txt(lap),font=(MUI,9,BD), fill="white")
-                #    if trn_fg == "black":
-                #        cv.create_text(117+x, 20+y, text=w_txt(trn),font=(MUI,9,BD), fill="white")
                 cv.create_text( 20, 20, text=w_txt(exhi), font=(MUI,8,BD), fill=e_color[1])
                 cv.create_text( 68, 20, text=w_txt(lap),  font=(MUI,8,BD), fill=lap_fg)
                 cv.create_text(117, 20, text=w_txt(trn),  font=(MUI,8,BD), fill=trn_fg)
 
                 cv.create_line(41, 0, 41, 44, fill="black", width=1)
                 cv.create_line(93, 0, 93, 44, fill="black", width=1)
-
-                #self.fg.bind_canvas_item(cv, id, "fill")
-                #MyColor.activate_all( self, {"背景":self.bg, "文字":self.fg})
 
             else:
                 for n, p in enumerate(row[frn]["repr"]):
@@ -724,6 +726,16 @@ class RaceWindow(tk.Toplevel):
         self.widgets_sub[0]["now"].config(text=f"  {dt.now().strftime("%H :  %M")}  ")
 
         self.clock_id = self.after(1000, self._update_clock)
+
+    # ------------------------------------------------------
+    def _config_graph_btn(self):
+    
+        for ln, w in self.widgets_sub.items():
+            if ln != 0:
+                if ln == self.s_lane:
+                    w["bt_sbj"]._config(**YEL2_ON)
+                else:
+                    w["bt_sbj"]._config(**BTN_OFF)
 
     #-------------------------------------------------------
     def _go_replay(self):

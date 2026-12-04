@@ -424,7 +424,7 @@ class ResultsWindow(tk.Tk):
         if entry is None: return
 
         frame_no = entry["frame_no"]
-        course   = entry["course"]
+        course   = "ー" if entry["fault_code"] == "K" else entry["course"]
         opt      = dict(bg=FRM_BG.get(frame_no,"#CCCCCC"), fg=FRM_FG.get(frame_no,"#000000"))
 
         cLbl( cell, W=3, Anc=CT, text=str(course), font=(MUI,10,BD), **opt, Bd=(3,RA)

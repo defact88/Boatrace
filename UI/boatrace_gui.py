@@ -283,10 +283,11 @@ class App(tk.Tk):
             except Exception as e: print("[WARN] on_show failed:", e)
 
     # ======== 出走表ウィンドウ ========
-    def open_race_window(self, d_iso:str, venue_id:int, range_d:int, sub_window:bool, race_no=1):
+    def open_race_window(self, d_iso:str, venue_id:int, range_d:int, sub_window:bool,
+                          race_no:int==1, grade:int=None ):
 
         try:
-            win = RaceWindow(self, self, d_iso, venue_id, race_no, range_d, sub_window)
+            win = RaceWindow(self, self, d_iso, venue_id, grade, race_no, range_d, sub_window)
             win.grab_set()
         except Exception as e:
             messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")

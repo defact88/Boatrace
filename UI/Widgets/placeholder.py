@@ -92,39 +92,24 @@ def build_main_placeholder(self, parent:tk.Frame):
         fr_E4.Rconf(0, W=1) ;fr_E4.Cconf(0, W=1)
         fr_E5.Rconf(0, W=1) ;fr_E5.Cconf(0, W=1)
 
-        lb_frno  = cLbl(fr_A, font=(GUI,13))
-        lb_photo = cLbl(fr_B,                                     Csr="hand2")
-        lb_name  = cLbl(fr_C2, font=(GUI,13,BD),       bg="white")
-        lb_rate1 = cLbl(fr_D1, font=(MUI, 8,BD))
-        lb_rate2 = cLbl(fr_D2, font=(MUI, 8,BD))
-        lb_rate3 = cLbl(fr_D3, font=(MUI, 8,BD))
-        lb_late  = cLbl(fr_D4, font=(GUI, 7),          bg="white")
-        lb_flyg  = cLbl(fr_D4, font=(MUI, 7), Anc="w", bg="white")
-        lb_stav  = cLbl(fr_D5, font=(MUI, 8,BD),       bg="white")
-        lb_mo_r1 = cLbl(fr_E1, font=(MUI, 8,BD))
-        lb_mo_r2 = cLbl(fr_E2, font=(MUI, 8,BD))
-        lb_mo_r3 = cLbl(fr_E3, font=(MUI, 8,BD))
-        lb_mo_av = cLbl(fr_E4, font=(MUI, 8,BD),       bg="white", Csr="hand2")
-        lb_bo_av = cLbl(fr_E5, font=(MUI, 8),          bg="white")
+        lb_frno  = cLbl(fr_A, font=(GUI,13))                 ;lb_frno._grid()
+        lb_photo = cLbl(fr_B,                   Csr="hand2") ;lb_photo._grid()
+        lb_name  = cLbl(fr_C2, font=(GUI,13,BD), bg="white") ;lb_name._grid()
+        lb_rate1 = cLbl(fr_D1, font=(MUI, 8,BD))             ;lb_rate1._grid()
+        lb_rate2 = cLbl(fr_D2, font=(MUI, 8,BD))             ;lb_rate2._grid()
+        lb_rate3 = cLbl(fr_D3, font=(MUI, 8,BD))             ;lb_rate3._grid()
+        lb_late  = cLbl(fr_D4, font=(GUI, 7),    bg="white") ;lb_late._grid(R=0, C=0)
+        lb_flyg  = cLbl(fr_D4, font=(MUI, 7),    bg="white") ;lb_flyg._grid(R=0, C=1)
+        lb_stav  = cLbl(fr_D5, font=(MUI, 8,BD), bg="white") ;lb_stav._grid()
+        lb_mo_r1 = cLbl(fr_E1, font=(MUI, 8,BD))             ;lb_mo_r1._grid()
+        lb_mo_r2 = cLbl(fr_E2, font=(MUI, 8,BD))             ;lb_mo_r2._grid()
+        lb_mo_r3 = cLbl(fr_E3, font=(MUI, 8,BD))             ;lb_mo_r3._grid()
+        lb_mo_av = cLbl(fr_E4, font=(MUI, 8,BD), bg="white") ;lb_mo_av._grid()
+        lb_bo_av = cLbl(fr_E5, font=(MUI, 8),    bg="white") ;lb_bo_av._grid()
 
         cv1 = cCvs(fr_C1, W=182, H=32, **HDR_B,    HLth=0) ;cv1.place(x=0, y= 0)
         cv2 = cCvs(fr_C2, W=182, H=30, bg="white", HLth=0) ;cv2.place(x=0, y= 0)
         cv3 = cCvs(fr_C2, W=182, H=30, bg="white", HLth=0) ;cv3.place(x=0, y=94)
-
-        lb_frno._grid()
-        lb_photo._grid()
-        lb_name._grid()
-        lb_rate1._grid()
-        lb_rate2._grid()
-        lb_rate3._grid()
-        lb_late._grid(R=0, C=0, py=(1,0))
-        lb_flyg._grid(R=0, C=1, py=(1,0))
-        lb_stav._grid()
-        lb_mo_r1._grid()
-        lb_mo_r2._grid()
-        lb_mo_r3._grid()
-        lb_mo_av._grid()
-        lb_bo_av._grid()
 
         # center: center_widgets =======
 
@@ -390,14 +375,11 @@ def build_sub_placeholder(self, parent:tk.Frame): #  1188  318
 def _on_graph_btn(self, frame, s_lane):
 
     if self.s_lane == s_lane:
-        self.widgets_sub[s_lane]["bt_sbj"]._config(Bd=(1,RA), **BTN_BF)
         self.s_lane = 0 
     else: 
-        self.widgets_sub[s_lane]["bt_sbj"]._config(Bd=(1,RD), **YEL2_BF)
-        if self.s_lane:
-            self.widgets_sub[self.s_lane]["bt_sbj"]._config(Bd=(1,RA), **BTN_BF)
         self.s_lane = s_lane
 
+    self._config_graph_btn()
     framing_graph(self, frame, self.frame_order, self.data_rows, s_lane=self.s_lane)
 
 # ----------------------------------------------------------------

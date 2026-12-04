@@ -17,14 +17,14 @@ VENUES = [ "桐   生",  "戸   田", "江戸川", "平和島", "多摩川", "�
            "   津   ", "三   国", "び わ こ", "住之江", "尼   崎", "鳴   門", "丸   亀", "児   島",
            "宮   島",  "徳   山", "下   関", "若   松", "芦   屋", "福   岡", "唐   津", "大   村", ]
 # ---- 環境設定 ----------------------------------
-# パス
+
 DB_PATH        = Path(r"C:\boatrace\boatrace.db")
 SP_INFO        = Path(r"C:\boatrace\UI\Scraper\get_today_info.py")
 SP_BEFORE      = Path(r"C:\boatrace\UI\Scraper\get_Before_info.py")
 SP_RESULT      = Path(r"C:\boatrace\UI\Scraper\get_results_today.py")
 SP_ORI         = Path(r"C:\boatrace\UI\Scraper\get_oriten_info.py")
 LOCK_PATH      = Path(r"C:\boatrace\tmp\json\summarizer.lock")
-# 定数
+
 CHANGE_INTERVAL = 300  #   変更: n秒 間隔で巡回
 CANCEL_INTERVAL = 15   #   中止: n分 間隔で巡回
 OFFSET_BEFORE   = 12   #   展示:   前レース締切から n分後 に実行
@@ -67,62 +67,53 @@ def to_date(x) -> date:
 # ---- タスク定義 --------------------------------
 @dataclass
 class Task:
-    kind:        str
-    run_at:      dt
-    d:           str
-    venue_id:    int
-    race_no:     int
-    tries:       int           = 0
-    last_error:  Optional[str] = None
-    next_try_at: Optional[dt]  = None                        # 次回再試行時刻
-    disabled:    bool          = False                       # RETRY_NUM 回 連続失敗で無効化
-    inflight:    bool          = False                       # 起動中
-    meta:        Dict          = field(default_factory=dict) # 内部用メモ
+    kind:      str
+    run_at:     dt
+    d:         str
+    venue_id:  int
+    race_no:   int
+    tries:     int = 0
+    last_error:str = None
+    next_try:   dt = None                        # 次回再試行時刻
+    disabled: bool = False                       # RETRY_NUM 回 連続失敗で無効化
+    inflight: bool = False                       # 起動中
+    meta:     Dict = field(default_factory=dict) # 内部用メモ
 
 # ========================= 本体クラス ===============================
 class SummarizeTodayInfo:
     def __init__(self, db_path:str=DB_PATH, monitor:bool=True):
 
-        self.db_path           = db_path
-        self.monitor           = monitor
-        self.conn              = sqlite3.connect(self.db_path)
-        self.conn.row_factory  = sqlite3.Row
-        self._stop             = False
-        self._lock             = threading.Lock()
-        self.running           = {"before":0, "result":0, "change":0, "cancel":0, "odds":0, "oriten":0}
-        self.run_limit         = {"before":3, "result":3, "change":2, "cancel":1, "odds":3, "oriten":2}
-        self._threads          = set()
-        self._ctl_prev_mute    = None
+        self.monitor   = monitor
+        self.stop      = False
+        self.lock      = threading.Lock()
+        self.running   = {"before":0, "result":0, "change":0, "cancel":0, "odds":0, "oriten":0}
+        self.run_limit = {"before":3, "result":2, "change":2, "cancel":1, "odds":2, "oriten":3}
+        self.threads   = set()
+        #self.ctl_prev_mute = None
         self.tasks:      List[Task] = []
         self.late_tasks: List[Task] = []
         self.prob_provider = ProbabilityProvider()  # 予想ロジック実装後差し替え
 
         th = threading.Thread(target=self._stdin_watch, daemon=True)
         th.start()
-        self._threads.add(th)
+        self.threads.add(th)
 
     # ---------------------- 公開 API ----------------------
     def build_schedule_for_date(self, d:str):
 
         now  = self._now()
-        cur  = self.conn.cursor()
         rows = dal.fetch_all( """
-                            SELECT venue_id, race_no,
-                                   MIN(deadline_vote) AS dl, 
-                                   MIN(series_title)  AS series_title,
-                                   MIN(grade)         AS grade,
-                                   MIN(day_no)        AS day_no,
-                                   MIN(race_title)    AS race_title
-                              FROM Race_programs
-                             WHERE date =?
-                          GROUP BY venue_id, race_no
-                          ORDER BY venue_id, race_no
-                            """, 
-                            (d,) )
-
+                   SELECT venue_id,
+                          race_no,
+                          deadline_vote AS dl
+                     FROM Race_programs
+                    WHERE date =?
+                 GROUP BY venue_id, race_no
+                 ORDER BY venue_id, race_no
+                    """, 
+                    (d,) )
         by_v = {}
-
-        for v_id, rno, dl, _st, _gr, _dn, _rt in rows:
+        for v_id, rno, dl in rows:
             by_v.setdefault(v_id, []).append({"race_no":int(rno), "deadline":dl})
 
         new_tasks:List[Task]  = []
@@ -136,7 +127,6 @@ class SummarizeTodayInfo:
                 rno      = rec["race_no"]
                 deadline = self._parse_deadline(rec["deadline"])
                 remain   = (deadline -now).total_seconds()
-
                 #-------------
                 if not self._exists_before(d, v_id, rno):
                     if now > deadline:
@@ -191,7 +181,7 @@ class SummarizeTodayInfo:
         new_tasks.append( Task( kind="cancel", run_at=now, d=d, venue_id=0, race_no=0,
                                 meta={"interval_min":CANCEL_INTERVAL}                  ) )
 
-        with self._lock: 
+        with self.lock: 
             self.tasks.extend(new_tasks)
             self.late_tasks.extend(late_tasks)
 
@@ -211,8 +201,7 @@ class SummarizeTodayInfo:
     def _rebuild_schedule_for_venue(self, d:str, v_id:int):
 
         now  = self._now()
-        cur  = self.conn.cursor()
-        rows = cur.execute( """
+        rows = dal.fetch_all( """
                             SELECT race_no, MIN(deadline_vote) AS dl
                               FROM Race_programs
                              WHERE     date =?
@@ -220,11 +209,11 @@ class SummarizeTodayInfo:
                           GROUP BY race_no
                           ORDER BY race_no
                             """,
-                            (d, v_id) ).fetchall()
+                            (d, v_id) )
 
         if not rows: return
 
-        with self._lock:
+        with self.lock:
             self.tasks = [ t for t in self.tasks
                            if not ( t.d==d and     t.venue_id ==  v_id
                                            and     t.kind     in ("before","result","odds","oriten")
@@ -289,9 +278,9 @@ class SummarizeTodayInfo:
             prev_deadline = deadline
 
         if new_tasks:
-            with self._lock: self.tasks.extend(new_tasks)
+            with self.lock: self.tasks.extend(new_tasks)
         if late_tasks:
-            with self._lock: self.late_tasks.extend(late_tasks)
+            with self.lock: self.late_tasks.extend(late_tasks)
 
             if self.monitor:
                 bc = sum(1 for t in new_tasks if t.kind=="before")
@@ -304,7 +293,7 @@ class SummarizeTodayInfo:
 
         if self.monitor: self._log("[SummarizeTodayInfo loop] start")
         try:
-            while not self._stop:
+            while not self.stop:
                 now     = self._now()
                 due     = self._collect_due(now)
                 started = {"before":0, "result":0, "change":0, "cancel":0, "odds":0, "oriten":0}
@@ -312,7 +301,7 @@ class SummarizeTodayInfo:
                 for t in due:
                     k = t.kind
 
-                    with self._lock:
+                    with self.lock:
                         if self.running[k] >= self.run_limit[k]:
                             continue
                         if started[k] >= max(1, self.run_limit[k] - self.running[k]):
@@ -324,10 +313,10 @@ class SummarizeTodayInfo:
 
                     th = threading.Thread(target=self._run_task_body, args=(t, now), daemon=True)
                     th.start()
-                    self._threads.add(th)
+                    self.threads.add(th)
 
                 if sum(started.values()) == 0:
-                    with self._lock:
+                    with self.lock:
                         idle = ( sum(self.running.values()) == 0 )
 
                     if idle:
@@ -335,7 +324,7 @@ class SummarizeTodayInfo:
                         if lt is not None:
                             k = lt.kind
 
-                            with self._lock:
+                            with self.lock:
                                 if self.running[k] < self.run_limit[k]:
                                     lt.inflight      = True
                                     self.running[k] += 1
@@ -346,19 +335,18 @@ class SummarizeTodayInfo:
                                 th = threading.Thread(target=self._run_task_body, args=(lt, now),
                                                       daemon=True)
                                 th.start()
-                                self._threads.add(th)
+                                self.threads.add(th)
 
-                dead = {th for th in self._threads if not th.is_alive()}
-                self._threads -= dead
+                dead = {th for th in self.threads if not th.is_alive()}
+                self.threads -= dead
 
                 time.sleep(tick_sec)
 
         finally:
-            for th in list(self._threads):
+            for th in list(self.threads):
                 try: th.join(timeout=5.0)
                 except: pass
 
-            self.conn.close()
             if self.monitor: self._log("[SummarizeTodayInfo loop] is stopped")
 
     # ------------------------------------------------------
@@ -366,16 +354,15 @@ class SummarizeTodayInfo:
 
         due:List[Task] = []
 
-        with self._lock:
+        with self.lock:
             for t in self.tasks:
                 if t.disabled: continue
                 if t.inflight: continue
-                if      ( t.next_try_at and (now >= t.next_try_at) ) or (
-                      not t.next_try_at and (now >= t.run_at     ) ):
+                if (t.next_try and now >= t.next_try) or (not t.next_try and now >= t.run_at):
                     due.append(t)
         # ----------
         def _eff_time(x):
-            return x.next_try_at or x.run_at or now
+            return x.next_try or x.run_at or now
         # ----------
         due.sort(key=lambda x:(x.meta.get("prio", 0), _eff_time(x)))
 
@@ -386,21 +373,20 @@ class SummarizeTodayInfo:
 
         late_due:List[Task] = []
 
-        with self._lock:
+        with self.lock:
             self.late_tasks = [t for t in self.late_tasks if not (t.disabled and not t.inflight)]
 
             for t in self.late_tasks:
                 if t.disabled: continue
                 if t.inflight: continue
 
-                if ( t.next_try_at and now >= t.next_try_at
-                    ) or (not t.next_try_at and now >= t.run_at):
+                if (t.next_try and now >= t.next_try) or (not t.next_try and now >= t.run_at):
                     late_due.append(t)
 
         if not late_due: return None
 
         def _eff_time(x):
-            return x.next_try_at or x.run_at or now
+            return x.next_try or x.run_at or now
 
         late_due.sort(key=lambda x:(x.meta.get("prio", 0), _eff_time(x)))
 
@@ -410,7 +396,7 @@ class SummarizeTodayInfo:
     def _run_task_body(self, t:Task, now:dt):
 
         try:
-            if self._stop:
+            if self.stop:
                 t.disabled = True
                 self._log( f"[    info    ] 【{t.kind}】[{VENUES[t.venue_id-1]}"
                            f" {t.race_no}R] stop requested; skip"               )
@@ -429,9 +415,9 @@ class SummarizeTodayInfo:
                         return
                     ok = self._exec_before(t)
                     if not ok:
-                        t.next_try_at = now + timedelta(seconds=RETRY_BEF)
+                        t.next_try = now + timedelta(seconds=RETRY_BEF)
                         print( f"[    info    ] 【 before 】[{VENUES[t.venue_id-1]} {t.race_no:02}R]"
-                               f"  retry at [{to_date(t.next_try_at).strftime('%H:%M:%S')}]"                   )
+                               f"  retry at [{to_date(t.next_try).strftime('%H:%M:%S')}]"                   )
                 #-------------
                 elif t.kind == "oriten":
                     if self._is_cancelled(t.d, t.venue_id, t.race_no):
@@ -441,9 +427,9 @@ class SummarizeTodayInfo:
                         return
                     ok = self._exec_oriten(t)
                     if not ok:
-                        t.next_try_at = now + timedelta(seconds=RETRY_ORI)
+                        t.next_try = now +timedelta(seconds=RETRY_ORI)
                         print( f"[    info    ] 【 oriten  】[{VENUES[t.venue_id-1]} {t.race_no:02}R]"
-                               f"  retry at [{to_date(t.next_try_at).strftime('%H:%M:%S')}]"                   )
+                               f"  retry at [{to_date(t.next_try).strftime('%H:%M:%S')}]"                   )
                 #-------------
                 elif t.kind == "result":
                     if self._is_cancelled(t.d, t.venue_id, t.race_no):
@@ -453,9 +439,9 @@ class SummarizeTodayInfo:
                         return
                     ok = self._exec_result(t)
                     if not ok: 
-                        t.next_try_at = now + timedelta(seconds=RETRY_RES)
+                        t.next_try = now +timedelta(seconds=RETRY_RES)
                         print( f"[    info    ] 【 result  】[{VENUES[t.venue_id-1]} {t.race_no:02}R]"
-                               f"  retry at [{to_date(t.next_try_at).strftime('%H:%M:%S')}]"                )
+                               f"  retry at [{to_date(t.next_try).strftime('%H:%M:%S')}]"                )
                 #-------------
                 elif t.kind == "odds":
                     if self._is_cancelled(t.d, t.venue_id, t.race_no):
@@ -465,22 +451,22 @@ class SummarizeTodayInfo:
                         return
                     ok = self._exec_odds(t)
                     if not ok:
-                        interval = self._calc_odds_interval(t, now)
-                        t.next_try_at = now + timedelta(seconds=interval)
+                        interval   = self._calc_odds_interval(t, now)
+                        t.next_try = now + timedelta(seconds=interval)
                         print( f"[    info    ] 【  oddｓ 】[{VENUES[t.venue_id-1]}"
-                               f" {t.race_no:02}R] retry at [{to_date(t.next_try_at).strftime('%H:%M:%S')}]" )
+                               f" {t.race_no:02}R] retry at [{to_date(t.next_try).strftime('%H:%M:%S')}]" )
                 #-------------
                 elif t.kind == "change":
                     if self._venue_finished(t.d, t.venue_id, now):
                         t.disabled = True
                         return
-                    ok            = self._exec_change(t)
-                    t.next_try_at = now +timedelta(seconds=CHANGE_INTERVAL)
+                    ok         = self._exec_change(t)
+                    t.next_try = now +timedelta(seconds=CHANGE_INTERVAL)
                 #-------------
                 elif t.kind == "cancel":
-                    ok            = self._exec_cancel(t)
-                    interval      = t.meta.get("interval_min", CANCEL_INTERVAL)
-                    t.next_try_at = self._now() +timedelta(minutes=interval)
+                    ok         = self._exec_cancel(t)
+                    interval   = t.meta.get("interval_min", CANCEL_INTERVAL)
+                    t.next_try = self._now() +timedelta(minutes=interval)
                 #-------------
 
             except Exception as e:
@@ -498,14 +484,14 @@ class SummarizeTodayInfo:
                 self._log(f"【{t.kind}】 リトライオーバー (タスク破棄)")
 
         finally:
-            with self._lock:
+            with self.lock:
                 t.inflight = False
                 if self.running.get(t.kind, 0) > 0:self.running[t.kind] -= 1
 
     # ------------------------------------------------------
     def _cancel_tasks_from(self, d:date, venue_id:int, from_rno:int):
 
-        with self._lock:
+        with self.lock:
             n = 0
             for t in self.tasks:
                 if t.disabled or t.inflight:                                   continue
@@ -545,7 +531,7 @@ class SummarizeTodayInfo:
                     out, err = p.communicate(timeout=1.0)
                     return p.returncode, out, err
                 except subprocess.TimeoutExpired:
-                    if self._stop:
+                    if self.stop:
                         p.terminate()
                         p.wait(timeout=3)
                         return 1, "", "Terminated by stop request"
@@ -696,8 +682,7 @@ class SummarizeTodayInfo:
         self._log(f"{task_name} called")
 
         try:
-            data = fetch_all_odds( to_date(t.d).strftime("%Y%m%d"), t.venue_id, t.race_no,
-                                     pages=("3T","3F","2T_2F","KK","TT_FF")       )
+            data = fetch_all_odds(t.d, t.venue_id, t.race_no)
         except Exception as e:
             self._log(f"{task_name} fetch_odds error: {e}")
             return False
@@ -852,7 +837,7 @@ class SummarizeTodayInfo:
     # ------------------------------------------------------
     def _has_task(self, kind:str, d:str, vid:int, rno:int) -> bool:
 
-        with self._lock:
+        with self.lock:
             for t in self.tasks:
                 if ( t.kind == kind and t.d == d and t.venue_id == vid and
                                        t.race_no == rno and not t.disabled ):
@@ -892,8 +877,8 @@ class SummarizeTodayInfo:
                     cmd = json.loads(line)
                     if isinstance(cmd, dict):
                         if "stop" in cmd:
-                            self._stop = bool(cmd["stop"])
-                            if self._stop:
+                            self.stop = bool(cmd["stop"])
+                            if self.stop:
                                 self._log("[control] stop requested", mute=True)
                         if "mute" in cmd:
                             new_monitor = not bool(cmd["mute"])
@@ -909,7 +894,7 @@ class SummarizeTodayInfo:
     # ------------------------------------------------------
     def stop(self):
 
-        self._stop = True
+        self.stop = True
 
 # ====================================================================
 def main():

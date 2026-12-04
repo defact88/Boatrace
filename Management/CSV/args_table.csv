@@ -24,7 +24,16 @@ check_odds_data.py,        --date_from,  required=False
 check_odds_data.py,        --date_to,    required=False
 check_odds_data.py,        --detail,     required=False
 
+check_lost_Bfiles.py,      --date_from,  required=True
+check_lost_Bfiles.py,      --date_to,    required=True
+
+check_series_title.py,     --year,       required=True
+check_series_title.py,     --exec,       required=False
+
 scraper_odds,              html,         required=True
+scraper_odds,              --date,       required=True
+scraper_odds,              --venue,      required=True
+scraper_odds,              --race,       required=True
 
 rename_title.py,           --date_from,  required=True
 rename_title.py,           --date_to,    required=True
@@ -53,9 +62,6 @@ ETL_K_results.py,          --payouts_only, required=False
 
 upsert_Grade.py,           --year,       required=False
 upsert_Grade.py,           --overwrite,  required=False
-
-check_series_title.py,     --year,       required=True
-check_series_title.py,     --exec,       required=False
 
 import_B_txt.py,           --date,       required=False
 import_B_txt.py,           --date_from,  required=False

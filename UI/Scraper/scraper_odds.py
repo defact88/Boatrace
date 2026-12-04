@@ -2,11 +2,12 @@
 # C:\boatrace\UI\Helpers\scraper_odds.py
 
 import re, time, random, sys, argparse, os, warnings
-from datetime           import datetime as dt
+from datetime           import datetime as dt, date
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.request     import urlopen
 from curl_cffi          import requests
 from bs4                import BeautifulSoup, FeatureNotFound, XMLParsedAsHTMLWarning
+from ev_scanner         import insert_odds_snapshot
 
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
@@ -252,11 +253,12 @@ def _split_pages(html:str) -> dict:
     return pages
 
 #------------- メイン取得関数（並列フェッチ）---------------
-def fetch_all_odds( date_str:str, venue_id:int, race_no:int, on_progress=None,
+def fetch_all_odds( date_iso:str, venue_id:int, race_no:int, on_progress=None,
                     pages:tuple=tuple(PAGES.keys())                            ):
 
-    params = f"?rno={race_no}&jcd={venue_id:02d}&hd={date_str}"
-    urls   = {key:BASE + PAGES[key] + params for key in pages}
+    date_str = date.fromisoformat(date_iso).strftime("%Y%m%d")
+    params   = f"?rno={race_no}&jcd={venue_id:02d}&hd={date_str}"
+    urls     = {key:BASE + PAGES[key] + params for key in pages}
 
     result = { "TT":{}, "FF":{}, "KK":{},
                "2T":{}, "2F":{}, "3T":{}, "3F":{},
@@ -319,12 +321,10 @@ def parse_from_file(filepath:str) -> dict:
         full_html = f.read()
 
     pages  = _split_pages(full_html)
-    result = { "TT":{}, "FF":{}, "KK":{},
-               "2T":{}, "2F":{}, "3T":{}, "3F":{},
+    result = { "TT":{}, "FF":{}, "KK":{}, "2T":{}, "2F":{}, "3T":{}, "3F":{},
                "updated":dt.now().strftime("%H:%M:%S"),
-               "final":False,
-               "error":None,                            }
-
+                 "final":False,
+                 "error":None,                                                 }
     _parse_into(pages, result)
 
     return result
@@ -332,16 +332,31 @@ def parse_from_file(filepath:str) -> dict:
 # -------------------- コマンドライン単体テスト ----------------------
 if __name__ == "__main__":
 
-    p = argparse.ArgumentParser(description="test")
-    p.add_argument("html", nargs="?", help="file_path")
-    args = p.parse_args()
+    ap = argparse.ArgumentParser(description="test")
+    ap.add_argument("html", nargs="?", help="file_path")
+    ap.add_argument("--date",      type=str, help="対象日(yyyy)")
+    #ap.add_argument("--date_from", type=str, help="開始日(YYYY-MM-DD)")
+    #ap.add_argument("--date_to",   type=str, help="終了日(YYYY-MM-DD)")
+    ap.add_argument("--venue",    type=int)
+    ap.add_argument("--race",     type=int)
+    args = ap.parse_args()
 
-    if os.path.exists(args.html):
-        data = parse_from_file(args.html)
-        for k, v in data.items():
-            if isinstance(v, dict):
-                print(f"{k}: {len(v)}件  例: {list(v.items())[:2]}")
-            else:
-                print(f"{k}: {v}")
+    if args.html:
+        if os.path.exists(args.html):
+            data = parse_from_file(args.html)
+            for k, v in data.items():
+                if isinstance(v, dict):
+                    print(f"{k}: {len(v)}件  例: {list(v.items())[:2]}")
+                else:
+                    print(f"{k}: {v}")
+        else:
+            print("[Error] 指定パスにファイルが存在しません")
     else:
-        print("[Error] 指定パスにファイルが存在しません")
+        if not args.date or not args.venue or not args.race:
+            print("[Error] 必要引数を入力してください")
+            sys.exit()
+
+        data   = fetch_all_odds(args.date, args.venue, args.race)
+        _, cnt = insert_odds_snapshot(data, args.date, args.venue, args.race, [])
+        print(f"bet_type:{cnt}  updated")
+        
