@@ -23,11 +23,13 @@ CREATE TABLE Players(
   schedule_3     TEXT,
   schedule_4     TEXT,
   comment        TEXT,
+  retirement     INTEGER,
 
   //penalty_now   TEXT,
   //penalty_hist  TEXT,
 
   CHECK(sex IN ('男','女'))
+
 );
 
 CREATE INDEX IF NOT EXISTS idx_players_player_id
@@ -351,6 +353,17 @@ CREATE TABLE IF NOT EXISTS Motor_Achievements(
   rate_1st REAL,
   rate_2nd REAL,
   rate_3rd REAL
+);
+
+/*-------------------------------------------------------------------------------------*/
+CREATE TABLE Series_index(
+
+  series_id    INTEGER PRYMARY KEY,
+  venue_id     INTEGER NOT NULL,
+  series_title TEXT    NOT NULL,
+  due_date     DATE    NOT NULL,
+  final_date   DATE    NOT NULL
+
 );
 
 /*-------------------------------------------------------------------------------------*/

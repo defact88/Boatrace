@@ -1,5 +1,5 @@
 ﻿# -*- coding: utf-8 -*-
-#C:\boatrace\UI\Screens\player_favor.py
+# C:\boatrace\UI\Screens\player_favor.py
 
 import argparse, sys, sqlite3, json
 import tkinter as tk
@@ -14,6 +14,8 @@ import Dal as dal, get_player_schedule
 
 FAVORITE_JSON = Path(r"C:\boatrace\tmp\json\favorite_players.json")
 
+CLASSES = ["A1", "A2", "B1", "B2"]
+
 DATE_KEYS = [("fy","%Y"), ("fm","%m"), ("fd","%d"), ("ty","%Y"), ("tm","%m"), ("td","%d")]
 
 VENUES  = [ ""," 桐生 ", " 戸田 ", "江戸川", "平和島", "多摩川", "浜名湖", " 蒲郡 ", " 常滑 ",
@@ -24,6 +26,12 @@ G_LIST  = [ ["SG",(5,)], ["G1",(4,3)] ,["G2",(2,)], ["一般",(0,1)] ]
 GRADES  = ["一般", "G3", "G2", "G1", "PG1", "SG"]
 
 W_MOVES = ['逃げ', '差し', 'まくり', 'まくり差し', '抜き', '恵まれ']
+
+BET_TYPES = [
+    ("3連単", "3T"),
+    ("3連複", "3F"),
+    ("2連単", "2T"),
+]
 
 CELLS1 = {    "rank":("順位",    45),
               "name":("選手名", 160),
@@ -45,6 +53,16 @@ CELLS2 = {    "rank":("順位",    45),
               "diff":("差"      ,65),
                "cnt":("指定着数",60),
              "total":("出走数",  60),  }
+
+CELLS_PAYOUT = { "rank":     ("順位",     40),
+                 "name":     ("選手名",  140),
+                 "cls":      ("級",       40),
+                 "course":   ("コース",   48),
+                 "avg_pay":  ("平均払戻", 80),
+                 "max_pay":  ("最高払戻", 76),
+                 "app_rate": ("出現率",   64),
+                 "cnt":      ("払戻件数", 64),
+                 "total":    ("出走数",   60),  }
 
 REG_CELLS = {     "player_id":("登番",     55),
                        "name":("選手名",  140),
@@ -141,20 +159,26 @@ class PlayerFavorScreen(tk.Frame):
         self.app  = app
         self.app.geometry("1220x1400+75+0")
 
-        self.cells      = {}
-        self.date_vars  = {}
-        self.ven_vars   = {}
-        self.grd_vars   = {}
-        self.rnk_vars   = {}
-        self.wm_vars    = {}
-        self.wm_cbs     = []
-        self.othr_c_cbs = []
-        self.self_c_var = tk.IntVar(value=1)
-        self.othr_c_var = tk.IntVar(value=None)
-        self.num_var    = tk.IntVar(value=10)
-        self.run_var    = tk.IntVar(value=25)
-        self.best       = tk.BooleanVar(value=True)
-        self.other      = False
+        self.cells         = {}
+        self.date_vars     = {}
+        self.ven_vars      = {}
+        self.grd_vars      = {}
+        self.rnk_vars      = {}
+        self.course_vars   = {}
+        self.wm_vars       = {}
+        self.wm_cbs        = []
+        self.othr_c_cbs    = []
+        self.self_c_var    = tk.IntVar(value=1)
+        self.othr_c_var    = tk.IntVar(value=None)
+        self.cls_vars      = {}
+        self.bet_var       = tk.StringVar(value="3T")
+        self.payout_mode   = tk.BooleanVar(value=False)
+        self.num_var       = tk.IntVar(value=10)
+        self.run_var       = tk.IntVar(value=25)
+        self.best          = tk.BooleanVar(value=True)
+        self.other         = False
+        self.app.overall   = self._fetch_overall()
+
 
         self.current_rows      = []
         self.selected_row      = None
@@ -182,15 +206,22 @@ class PlayerFavorScreen(tk.Frame):
         fr_date  = cFr(cntrl, W=490, H= 60, **BG, py= 5)  ;fr_date._grid(R=0, C=0)
         fr_dbtn  = cFr(cntrl, W=490, H= 40, **BG, py= 5)  ;fr_dbtn._grid(R=1, C=0)
         fr_venue = cFr(cntrl, W=490, H=165, **BG, py= 5) ;fr_venue._grid(R=2, C=0)
-        fr_grade = cFr(cntrl, W=490, H= 50, **BG, py=10) ;fr_grade._grid(R=3, C=0)
-        fr_self  = cFr(cntrl, W=490, H= 45, **BG, py=10)  ;fr_self._grid(R=4, C=0)
-        fr_othr  = cFr(cntrl, W=490, H= 45, **BG, py=10)  ;fr_othr._grid(R=5, C=0)
-        fr_rank  = cFr(cntrl, W=490, H= 45, **BG, py=10)  ;fr_rank._grid(R=6, C=0)
-        fr_wmvs  = cFr(cntrl, W=490, H= 45, **BG, py=10)  ;fr_wmvs._grid(R=7, C=0)
-        fr_param = cFr(cntrl, W=490, H= 45, **BG, py=10) ;fr_param._grid(R=8, C=0)
-        fr_sbtn  = cFr(cntrl, W=490, H= 50, **BG, py=10)  ;fr_sbtn._grid(R=9, C=0)
+        fr_grade = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_grade._grid(R=3, C=0)
+        fr_class = cFr(cntrl, W=490, H= 40, **BG, py=4)  ;fr_class._grid(R=4, C=0)
+        fr_self  = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_self._grid(R=5, C=0)
+        fr_othr  = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_othr._grid(R=6, C=0)
+        fr_rank  = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_rank._grid(R=7, C=0)
+        fr_wmvs  = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_wmvs._grid(R=8, C=0)
+        fr_bet   = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_bet._grid(R=8, C=0)
+        fr_param = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_param._grid(R=9, C=0)
+        fr_sbtn  = cFr(cntrl, W=490, H= 50, **BG, py=8)  ;fr_sbtn._grid(R=10, C=0)
 
-        cLbl(fr_date, text="DATE ( FROM )", **D_LABEL_OPT)._grid(R=0, C=0, Cspan=6, Stk=ALL) 
+
+        self.fr_othr = fr_othr
+        self.fr_wmvs = fr_wmvs
+        self.fr_bet  = fr_bet
+
+        cLbl(fr_date, text="DATE ( FROM )", **D_LABEL_OPT)._grid(R=0, C=0, Cspan=6, Stk=ALL)
         cLbl(fr_date, text=" DATE ( TO ) ", **D_LABEL_OPT)._grid(R=0, C=8, Cspan=6, Stk=ALL)
         cLbl(fr_date, text=" ～ ",             **MAIN_OPT)._grid(R=1, C=6,    px=3, Stk=ALL)
 
@@ -201,7 +232,7 @@ class PlayerFavorScreen(tk.Frame):
             col = (c if c < 3 else c +1)*2
             var = tk.IntVar(value=None)
             cSpbx(fr_date, **opts1[n], **opts2, Txtv=var)._grid(R=1, C=col, px=2, py=4, ipady=1)
-            cLbl(fr_date, text=texts[n], **MAIN_OPT)._grid(R=1, C=col+1) 
+            cLbl(fr_date, text=texts[n], **MAIN_OPT)._grid(R=1, C=col+1)
             self.date_vars[keys[0]] = var
 
         cBtn( fr_dbtn, W=8, text="直近 1年",  **BTN_OPT, **FG, Com=lambda:self._past_days(365)
@@ -212,7 +243,7 @@ class PlayerFavorScreen(tk.Frame):
         for r in range(4):
             for c in range(6):
                 key = c +(6 *r) +1
-                txt = VENUES[key -1]
+                txt = VENUES[key]
                 var = tk.BooleanVar(value=False if key == 3 else True)
                 ttk.Checkbutton( fr_venue, text=f"{txt:7}", variable=var, style="fpw.TCheckbutton"
                                 ).grid(row=r, column=c, sticky="w", padx=(4,0), pady=4)
@@ -220,7 +251,7 @@ class PlayerFavorScreen(tk.Frame):
 
         cBtn( fr_venue, W=7, text="全 選択", **BTN_OPT, **FG, Com=self._select_all, px=3
              )._grid(R=4, C=0, py=(8,0))
-        cBtn( fr_venue, W=7, text="全 解除", **BTN_OPT, **FG, Com=self._reset_all,  px=3
+        cBtn( fr_venue, W=7, text="全 解除", **BTN_OPT, **FG, Com=self._reset_all,  px=10
              )._grid(R=4, C=1, py=(8,0))
 
         for c in range(4):
@@ -230,14 +261,34 @@ class PlayerFavorScreen(tk.Frame):
                             ).grid(row=0, column=c, sticky="w", padx=px, pady=2)
             self.grd_vars[(G_LIST[c][1])] = var
 
+        cLbl(fr_class, text="級別", **HDR_OPT, px=4, py=2)._grid(R=0, C=0)
+        for idx, cls_code in enumerate(CLASSES, start=1):
+            var = tk.BooleanVar(value=True)
+            ttk.Checkbutton(
+                fr_class,
+                text=f"{cls_code}  ",
+                variable=var,
+                style="fpw.TCheckbutton",
+                command=lambda v=var: self._on_class_changed(v),
+            ).grid(row=0, column=idx, sticky="w", padx=(20 if idx == 1 else 10, 6), pady=2)
+            self.cls_vars[cls_code] = var
+
+
         cLbl(fr_self, text="自", **HDR_OPT, px=4, py=4)._grid(R=0, C=0)
         self.bt_othr = cBtn(fr_othr, text="他", **BTN_OPT, **FG, Com=self._toggle_other)
         self.bt_othr._grid(R=0, C=0)
 
-        for c in range(1,7):
-            ttk.Radiobutton( fr_self, text=f"{c} ｺｰｽ  ", variable=self.self_c_var, value=c,
-                             style="fpw.TRadiobutton"
-                            ).grid(row=0, column=c, sticky="w", padx=6, pady=2)
+        for c in range(1, 7):
+            var = tk.BooleanVar(value=(c == 1))
+            ttk.Checkbutton(
+                fr_self,
+                text=f"{c} ｺｰｽ  ",
+                variable=var,
+                style="fpw.TCheckbutton",
+                command=lambda v=var: self._on_course_changed(v),
+            ).grid(row=0, column=c, sticky="w", padx=6, pady=2)
+            self.course_vars[c] = var
+
 
         for c in range(1,7):
             cb = ttk.Radiobutton( fr_othr, text=f"{c} ｺｰｽ  ", variable=self.othr_c_var, value=c,
@@ -261,10 +312,16 @@ class PlayerFavorScreen(tk.Frame):
             self.wm_vars[W_MOVES[c]] = var
             self.wm_cbs.append(cb)
 
-        ttk.Radiobutton( fr_param, text=f"Best", variable=self.best, value=True,
+        cLbl(fr_bet, text="賭式", **HDR_OPT, px=4, py=4)._grid(R=0, C=0)
+        for idx, (label_txt, code) in enumerate(BET_TYPES, start=1):
+            ttk.Radiobutton( fr_bet, text=label_txt, variable=self.bet_var, value=code,
+                             style="fpw.TRadiobutton"
+                            ).grid(row=0, column=idx, sticky="w", padx=(24 if idx == 1 else 14, 6), pady=2)
+
+        ttk.Radiobutton( fr_param, text="Best", variable=self.best, value=True,
                                   style="fpw.TRadiobutton"
                         ).grid(row=0, column=0, sticky="w", padx=6, pady=2)
-        ttk.Radiobutton( fr_param, text=f"Worst", variable=self.best, value=False,
+        ttk.Radiobutton( fr_param, text="Worst", variable=self.best, value=False,
                                   style="fpw.TRadiobutton"
                         ).grid(row=0, column=1, sticky="w", padx=6, pady=2)
 
@@ -276,13 +333,46 @@ class PlayerFavorScreen(tk.Frame):
 
         cBtn( fr_sbtn, W=11, text="メイン", **BTN_OPT, **FG, Com=lambda:app.show_screen("Main")
              )._grid(R=0, C=0, px=(0,0))
-        cBtn(fr_sbtn,  W=11, text="検 索", **BTN_OPT, **FG, Com=self._reload_table1)._grid(R=0, C=1, px=(200,0))
-        cBtn( fr_sbtn, W=11, text="登 録", **BTN_OPT, fg="#5fda74", Com=self._register_player
-             )._grid(R=0, C=2, px=(30,0))
+        self.bt_mode = cBtn( fr_sbtn, W=11, text="払戻切替", **BTN_OPT, **FG, Com=self._toggle_payout_mode
+                            )
+        self.bt_mode._grid(R=0, C=1, px=(15,0))
+        cBtn( fr_sbtn, W=10, text="検 索", **BTN_OPT, **FG, Com=self._reload_table1
+             )._grid(R=0, C=2, px=(110,0))
+        cBtn( fr_sbtn, W=10, text="登 録", **BTN_OPT, fg="#5fda74", Com=self._register_player
+             )._grid(R=0, C=3, px=(15,0))
 
         self._init_result_table(result)
         self._init_regist_table(fr_btm)
+        self._apply_mode_ui()
         self._past_days(365)
+
+    # --------------------------------------------
+    def _apply_mode_ui(self):
+
+        is_payout = bool(self.payout_mode.get())
+        if is_payout:
+            self.other = False
+            self.bt_othr._config(**BTN_OPT, **FG)
+            for cb in self.othr_c_cbs:
+                cb.config(state=tk.DISABLED)
+            self.fr_othr.grid_remove()
+            self.fr_wmvs.grid_remove()
+            self.fr_bet.grid()
+            self.bt_mode._config(**YEL2_ON, text="着率切替")
+        else:
+            self.fr_bet.grid_remove()
+            self.fr_othr.grid()
+            self.fr_wmvs.grid()
+            self.bt_mode._config(**BTN_OPT, **FG, text="払戻切替")
+            self._update_wm_state()
+
+    # --------------------------------------------
+    def _toggle_payout_mode(self):
+
+        self.payout_mode.set(not self.payout_mode.get())
+        self.selected_row = None
+        self.selected_pid = None
+        self._apply_mode_ui()
 
     # --------------------------------------------
     def _init_result_table(self, table1):
@@ -407,7 +497,34 @@ class PlayerFavorScreen(tk.Frame):
     def _past_days(self, d):
         for n, (k, v) in enumerate(DATE_KEYS):
             if n < 3: self.date_vars[k].set(int(_past(d).strftime(v)))
-            else:     self.date_vars[k].set(int(_today().strftime(v))) 
+            else:     self.date_vars[k].set(int(_today().strftime(v)))
+
+    # --------------------------------------------
+    def _on_course_changed(self, var):
+
+        active = sum(1 for v in self.course_vars.values() if v.get())
+        if active == 0:
+            var.set(True)
+
+    # --------------------------------------------
+    def _get_selected_courses(self) -> list[int]:
+
+        selected = [c for c, v in self.course_vars.items() if v.get()]
+        return selected if selected else [1]
+
+    # --------------------------------------------
+    def _on_class_changed(self, var):
+
+        active = sum(1 for v in self.cls_vars.values() if v.get())
+        if active == 0:
+            var.set(True)
+
+    # --------------------------------------------
+    def _get_selected_classes(self) -> list[str]:
+
+        selected = [c for c, v in self.cls_vars.items() if v.get()]
+        return selected if selected else list(CLASSES)
+
     # --------------------------------------------
     def _on_rank_changed(self, var, key):
 
@@ -421,7 +538,7 @@ class PlayerFavorScreen(tk.Frame):
 
         selected_r = [k for k, v in self.rnk_vars.items() if v.get()]
         is_only_r1 = (selected_r == [1])
-        state      = tk.NORMAL if (not self.other and is_only_r1) else tk.DISABLED
+        state      = tk.NORMAL if (not self.other and not self.payout_mode.get() and is_only_r1) else tk.DISABLED
 
         for cb in self.wm_cbs:
             cb.configure(state=state)
@@ -442,9 +559,16 @@ class PlayerFavorScreen(tk.Frame):
         self._update_wm_state()
 
     # --------------------------------------------
+    def _get_result_cells(self):
+
+        if self.payout_mode.get():
+            return CELLS_PAYOUT
+        return CELLS2 if self.other else CELLS1
+
+    # --------------------------------------------
     def _select_row(self, idx):
 
-        cells  = CELLS2 if self.other else CELLS1
+        cells  = self._get_result_cells()
         n_cols = len(cells)
 
         if self.selected_row is not None:
@@ -523,6 +647,41 @@ class PlayerFavorScreen(tk.Frame):
 
         FAVORITE_JSON.parent.mkdir(parents=True, exist_ok=True)
         FAVORITE_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # --------------------------------------------
+    def _reload_table1(self):
+
+        rows = self._search_payout_players() if self.payout_mode.get() else self._search_players()
+        if not rows: return
+
+        for widget in self.cells.values():
+            widget.destroy()
+        self.cells.clear()
+
+        self.current_rows = rows
+        self.selected_row = None
+        self.selected_pid = None
+
+        cells = self._get_result_cells()
+        self.fr_hdr.Rconf(0, Min=28)
+
+        for c, (k, v) in enumerate(cells.items()):
+            self.fr_hdr.Cconf( c, Min=v[1], W=1)
+            self.inner.Cconf(c, Min=v[1], W=1)
+            hdr = cLbl(self.fr_hdr, text=v[0], **HDR_OPT) ;hdr._grid(R=0, C=c, Stk=ALL)
+            self.cells[c] = hdr
+            for r, data in enumerate(rows):
+                self.inner.Rconf(r, Min=26, W=1)
+                fg  = "yellow" if k in ("rate", "avg_pay", "app_rate") else "white"
+                lbl = cLbl(self.inner, text=data[k], bg=BLACK1, fg=fg, font=(MUI,11), Bd=(1,GR))
+                lbl._grid(R=r, C=c, Stk=ALL)
+                if c == 0:
+                    lbl.bind("<Button-1>", lambda e, pid=data["pid"]:self.app.open_p_analys(pid))
+                    lbl._config(cursor="hand2")
+                else:
+                    lbl.bind("<Button-1>", lambda e, idx=r:self._select_row(idx))
+                    lbl._config(cursor="")
+                self.cells[(r, c)] = lbl
 
     # --------------------------------------------
     def _reload_table2(self):
@@ -706,39 +865,81 @@ class PlayerFavorScreen(tk.Frame):
                 self._reload_table2()
 
     # --------------------------------------------
-    def _reload_table1(self):
+    def _search_payout_players(self):
 
-        rows = self._search_players()
-        if not rows: return
+        d_from     = f"{self.date_vars['fy'].get()}-{self.date_vars['fm'].get()}-{self.date_vars['fd'].get()}"
+        d_to       = f"{self.date_vars['ty'].get()}-{self.date_vars['tm'].get()}-{self.date_vars['td'].get()}"
+        venues     = [k for k, v in self.ven_vars.items() if v.get()] or list(range(1, 25))
+        grades     = [g for k, v in self.grd_vars.items() if v.get() for g in k] or [5, 4, 3, 2, 1, 0]
+        sel_cls    = self._get_selected_classes()
+        f_ranks    = [k for k, v in self.rnk_vars.items() if v.get()]
+        s_courses  = self._get_selected_courses()
+        bet_type   = self.bet_var.get() if self.bet_var.get() in ("3T", "3F", "2T") else "3T"
+        num        = int(self.num_var.get()) or 10
+        run        = int(self.run_var.get()) or 25
+        order      = "DESC" if self.best.get() else "ASC"
 
-        for widget in self.cells.values():
-            widget.destroy()
-        self.cells.clear()
+        pay_col     = f"payout_{bet_type}"
+        ph_course   = ",".join("?" * len(s_courses))
+        ph_cls      = ",".join("?" * len(sel_cls))
+        ph1         = ",".join("?" * len(venues))
+        ph2         = ",".join("?" * len(f_ranks))
+        ph3         = ",".join("?" * len(grades))
+        rank_sql    = f" AND e.finish_rank IN ({ph2})" if f_ranks else ""
+        rank_params = [*f_ranks, *f_ranks, *f_ranks] if f_ranks else []
+        course_lbl  = str(s_courses[0]) if len(s_courses) == 1 else (
+            "全" if len(s_courses) == 6 else ",".join(str(c) for c in s_courses)
+        )
 
-        self.current_rows = rows
-        self.selected_row = None
-        self.selected_pid = None
+        sql = f"""
+            WITH RacePay AS (
+                SELECT race_id,
+                       MAX({pay_col}) AS pay_amt
+                  FROM Payouts
+                 WHERE {pay_col} IS NOT NULL
+                   AND {pay_col} > 0
+                 GROUP BY race_id
+            ),
+            Stats AS (
+                SELECT e.player_id AS pid,
+                       COUNT(DISTINCT e.race_id) AS total,
+                       COUNT(DISTINCT CASE WHEN rp.pay_amt IS NOT NULL {rank_sql} THEN e.race_id END) AS cnt,
+                       AVG(CASE WHEN rp.pay_amt IS NOT NULL {rank_sql} THEN rp.pay_amt END) AS avg_pay,
+                       MAX(CASE WHEN rp.pay_amt IS NOT NULL {rank_sql} THEN rp.pay_amt END) AS max_pay
+                  FROM Race_entries e
+                  JOIN Races r        ON r.race_id = e.race_id
+                  JOIN Players p      ON p.player_id = e.player_id
+                  LEFT JOIN RacePay rp ON rp.race_id = e.race_id
+                 WHERE e.date BETWEEN ? AND ?
+                   AND e.course IN ({ph_course})
+                   AND e.venue_id IN ({ph1})
+                   AND r.grade    IN ({ph3})
+                   AND p.class_now IN ({ph_cls})
+                 GROUP BY e.player_id
+                HAVING COUNT(DISTINCT e.race_id) >= ?
+                   AND avg_pay IS NOT NULL
+            )
+            SELECT ROW_NUMBER() OVER (ORDER BY s.avg_pay {order}, s.cnt DESC) AS rank,
+                   p.player_id AS pid,
+                   p.name,
+                   p.class_now AS cls,
+                   ROUND(s.avg_pay, 1) AS avg_pay,
+                   s.max_pay,
+                   ROUND(100.0 * s.cnt / NULLIF(s.total, 0), 1) AS app_rate,
+                   s.cnt,
+                   s.total
+              FROM Stats s
+              JOIN Players p ON p.player_id = s.pid
+             ORDER BY s.avg_pay {order}, s.cnt DESC
+             LIMIT ?;
+        """
 
-        cells = CELLS2 if self.other else CELLS1
-        self.fr_hdr.Rconf(0, Min=28)
+        params = [*rank_params, d_from, d_to, *s_courses, *venues, *grades, *sel_cls, run, num]
+        rows = dal.fetch_all(sql, params)
+        if not rows:
+            return []
 
-        for c, (k, v) in enumerate(cells.items()):
-            self.fr_hdr.Cconf( c, Min=v[1], W=1)
-            self.inner.Cconf(c, Min=v[1], W=1)
-            hdr = cLbl(self.fr_hdr, text=v[0], **HDR_OPT) ;hdr._grid(R=0, C=c, Stk=ALL)
-            self.cells[c] = hdr
-            for r, data in enumerate(rows):
-                self.inner.Rconf(r, Min=30, W=1)
-                fg  = "yellow" if k == "rate" else "white"
-                lbl = cLbl(self.inner, text=data[k], bg=BLACK1, fg=fg, font=(MUI,11), Bd=(1,GR))
-                lbl._grid(R=r, C=c, Stk=ALL)
-                if c == 0:
-                    lbl.bind("<Button-1>", lambda e, pid=data[k]:self.app.open_p_analys(pid))
-                    lbl._config(cursor="hand2")
-                else:
-                    lbl.bind("<Button-1>", lambda e, idx=r:self._select_row(idx))
-                    lbl._config(cursor="")
-                self.cells[(r, c)] = lbl
+        return [{**dict(row), "course": course_lbl} for row in rows]
 
     # --------------------------------------------
     def _search_players(self):
@@ -746,28 +947,31 @@ class PlayerFavorScreen(tk.Frame):
         d_from = f"{self.date_vars['fy'].get()}-{self.date_vars['fm'].get()}-{self.date_vars['fd'].get()}"
         d_to   = f"{self.date_vars['ty'].get()}-{self.date_vars['tm'].get()}-{self.date_vars['td'].get()}"
 
-        venues   = [k for k, v in self.ven_vars.items() if v.get()]
-        venues   = [v for v in range(1,25)] if not venues else venues
-        grades   = [g for k, v in self.grd_vars.items() if v.get() for g in k]
-        grades   = [5,4,3,2,1,0] if not grades else grades
-        f_ranks  = [k for k, v in self.rnk_vars.items() if v.get()]
-        w_moves  = [k for k, v in self.wm_vars.items()  if v.get()]
-        s_course = self.self_c_var.get()
-        o_course = self.othr_c_var.get()
-        num      = int(self.num_var.get()) or 10
-        run      = int(self.run_var.get()) or 30
-        order    = "DESC" if self.best.get() else "ASC"
+        venues     = [k for k, v in self.ven_vars.items() if v.get()]
+        venues     = [v for v in range(1,25)] if not venues else venues
+        grades     = [g for k, v in self.grd_vars.items() if v.get() for g in k]
+        grades     = [5,4,3,2,1,0] if not grades else grades
+        f_ranks    = [k for k, v in self.rnk_vars.items() if v.get()]
+        w_moves    = [k for k, v in self.wm_vars.items()  if v.get()]
+        s_courses  = self._get_selected_courses()
+        o_course   = self.othr_c_var.get()
+        num        = int(self.num_var.get()) or 10
+        run        = int(self.run_var.get()) or 30
+        order      = "DESC" if self.best.get() else "ASC"
 
-        ph1 = ",".join("?" * len(venues))
-        ph2 = ",".join("?" * len(f_ranks))
-        ph3 = ",".join("?" * len(grades))
+        ph_course = ",".join("?" * len(s_courses))
+        ph1       = ",".join("?" * len(venues))
+        ph2       = ",".join("?" * len(f_ranks))
+        ph3       = ",".join("?" * len(grades))
+        course_lbl = str(s_courses[0]) if len(s_courses) == 1 else (
+            "全" if len(s_courses) == 6 else ",".join(str(c) for c in s_courses)
+        )
 
         if self.other:
             sql = f"""
                 WITH Stats AS (SELECT p.player_id                              AS pid,
                                       p.name,
                                       p.class_now                              AS cls,
-                                      e1.course                                AS self_c,
                                       e2.course                                AS othr_c,
                                       COUNT(DISTINCT e1.race_id)               AS total,
                                       SUM(CASE WHEN e2.finish_rank IN ({ph2})
@@ -778,7 +982,7 @@ class PlayerFavorScreen(tk.Frame):
                                  JOIN      Players p  ON p.player_id  = e1.player_id
                                  JOIN        Races r  ON   r.race_id  = e1.race_id
                                 WHERE e1.date BETWEEN ? AND ?
-                                  AND e1.course = ?
+                                  AND e1.course IN ({ph_course})
                                   AND e2.course = ?
                                   AND e1.venue_id IN ({ph1})
                                   AND r.grade     IN ({ph3})
@@ -789,7 +993,6 @@ class PlayerFavorScreen(tk.Frame):
                      pid,
                      name,
                      cls,
-                     self_c,
                      othr_c,
                      ROUND(100.0 * cnt / total, 1) AS rate,
                      cnt,
@@ -798,7 +1001,7 @@ class PlayerFavorScreen(tk.Frame):
                ORDER BY rate {order}
                LIMIT {num};
             """
-            params = (*f_ranks, d_from, d_to, s_course, o_course, *venues, *grades, run)
+            params = (*f_ranks, d_from, d_to, *s_courses, o_course, *venues, *grades, run)
             rows   = dal.fetch_all(sql, params)
 
         else:
@@ -806,8 +1009,7 @@ class PlayerFavorScreen(tk.Frame):
             ph   = f" AND e.win_move IN ({ph4})" if w_moves else ""
 
             sql = f"""
-                WITH Stats AS (SELECT e.course,
-                                      e.player_id                             AS pid,
+                WITH Stats AS (SELECT e.player_id                             AS pid,
                                       COUNT(*)                                AS total,
                                       SUM(CASE WHEN(e.finish_rank IN ({ph2})
                                                     {ph})
@@ -816,7 +1018,7 @@ class PlayerFavorScreen(tk.Frame):
                                  FROM Race_entries e
                                  JOIN        Races r ON r.race_id = e.race_id
                                 WHERE e.date BETWEEN ? AND ?
-                                  AND e.course = ?
+                                  AND e.course IN ({ph_course})
                                   AND e.venue_id IN ({ph1})
                                   AND r.grade    IN ({ph3})
 
@@ -827,7 +1029,6 @@ class PlayerFavorScreen(tk.Frame):
                      p.player_id                   AS pid,
                      p.name,
                      p.class_now                   AS cls,
-                     course,
                      ROUND(100.0 * cnt / total, 1) AS rate,
                      cnt,
                      total
@@ -836,21 +1037,29 @@ class PlayerFavorScreen(tk.Frame):
                ORDER BY rate {order}
                LIMIT {num};
                 """
-            if w_moves: params = (*f_ranks, *w_moves, d_from, d_to, s_course, *venues, *grades)
-            else:       params = (*f_ranks, d_from, d_to, s_course, *venues, *grades)
+            if w_moves: params = (*f_ranks, *w_moves, d_from, d_to, *s_courses, *venues, *grades)
+            else:       params = (*f_ranks, d_from, d_to, *s_courses, *venues, *grades)
 
             rows = dal.fetch_all(sql, params)
 
         if not rows: return []
 
-        couese    = o_course if self.other else s_course
-        json_data = self._from_json()
-        avrg_rate = sum(json_data[couese]["rate"][r] for r in f_ranks) *100.0
-        out_rows  = []
-
+        out_rows = []
         for row in rows:
-            prow  = dict(row)
-            prow |= {"all_over":round(avrg_rate,1), "diff":round(row["rate"] -avrg_rate,1)}
+            prow = dict(row)
+            if self.other:
+                prow["self_c"] = course_lbl
+                avrg_rate = sum(self.app.overall[o_course]["rate"][r] for r in f_ranks) * 100.0 if self.app.overall else 0.0
+            else:
+                prow["course"] = course_lbl
+                if self.app.overall:
+                    avrg_rate = sum(
+                        sum(self.app.overall[c]["rate"][r] for r in f_ranks) * 100.0
+                        for c in s_courses
+                    ) / len(s_courses)
+                else:
+                    avrg_rate = 0.0
+            prow |= {"all_over": round(avrg_rate, 1), "diff": round(prow["rate"] - avrg_rate, 1)}
             out_rows.append(prow)
 
         return out_rows
@@ -876,3 +1085,27 @@ class PlayerFavorScreen(tk.Frame):
                 return {}
         else:
             return {}
+    # --------------------------------------------
+    def _fetch_overall(self):
+        #---------------
+        def convert_keys_to_int(d:dict):
+            return {int(k) if k.isdigit() else k:v for k, v in d.items()}
+        #---------------
+
+        row = dal.fetch_one(f"""
+                      SELECT all_venue
+                        FROM Daily_Overall
+                       WHERE date = ?
+                      """,
+                      (today_iso(),) )
+
+        if row:
+            json_txt = row[0]
+            try:
+                return json.loads(json_txt, object_hook=convert_keys_to_int)
+            except json.JSONDecodeError as e:
+                print(f"JSON復元エラー: {e}")
+                return {}
+        else:
+            return {}
+    # --------------------------------------------

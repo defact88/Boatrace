@@ -7,12 +7,16 @@ from datetime    import datetime as dt, date
 from pathlib     import Path
 from typing      import Dict, List, Tuple, Optional
 
-DB_PATH    = Path(r"C:\boatrace\boatrace.db")
-INBOX_DIR  = Path(r"C:\boatrace\INBOX\Fan")
-ARC_DIR    = Path(r"C:\boatrace\Archive\FAN\FAN_TXT")
-LAYOUT_TXT = Path(r"C:\boatrace\tmp\FAN\fan_data_layout.txt")
+import Dal as dal
 
-# ============================== SQL =================================
+DB_PATH     = Path(r"C:\boatrace\boatrace.db")
+INBOX_DIR   = Path(r"C:\boatrace\INBOX\Fan")
+ARC_DIR     = Path(r"C:\boatrace\Archive\FAN\FAN_TXT")
+LAYOUT_TXT  = Path(r"C:\boatrace\tmp\FAN\fan_data_layout.txt")
+DL_IMG_PATH = Path(r"C:\boatrace\Import\FAN\DL_player_img.py")
+
+# ========================= SQL ============================
+
 # 変動5項目のみ差分更新: 通常モード(最新ファイル時)
 PLAYER_UPDATE_DIFF_SQL = """
     UPDATE Players
@@ -49,6 +53,7 @@ PLAYER_UPDATE_ALL_SQL = """
 
      WHERE player_id     = :player_id
     """
+
 # Players INSERT: 新規ID
 PLAYER_INSERT_SQL = """
     INSERT INTO Players( player_id,     name,       name_kana, sex,    age,
@@ -59,8 +64,9 @@ PLAYER_INSERT_SQL = """
          VALUES( :player_id,     :name,       :name_kana, :sex,    :age, 
                  :regist_period, :regions,    :height,    :weight, :blood_type, 
                  :birthday,      :birthplace, 0, 0,       :class_now,
-                  None, None, None, None, None, None                            )
+                  NULL, NULL, NULL, NULL, NULL                                  )
     """
+
 # Season_result UPSERTモード
 SEASON_UPSERT_SQL = """
     INSERT INTO Season_result( player_id, year,   season, class_in, score_ave,
@@ -75,7 +81,20 @@ SEASON_UPSERT_SQL = """
                 overall_rating = excluded.overall_rating
     """
 
-#---------------------------------------------------------------------
+RETIRE_PLAYERS_SQL = """
+    UPDATE Players
+       SET retirement = 1
+     WHERE COALESCE(retirement, 0) <> 1
+       AND player_id NOT IN ({placeholders})
+    """
+
+REACTIVATE_PLAYERS_SQL = """
+    UPDATE Players
+       SET retirement = 0
+     WHERE retirement = 1
+       AND player_id IN ({placeholders})
+    """
+#-----------------------------------------------------------
 @dataclass
 class Summary:
     before_players:int     = 0
@@ -90,15 +109,37 @@ class Summary:
     def __post_init__(self):
         if self.warnings is None: self.warnings = []
 
-# =========================== ユーティリティ =========================
-def conn():
+#-----------------------------------------------------------
+def mark_retirement(ids:set[int]) -> int:
 
-    c = sqlite3.connect(DB_PATH)
-    c.execute("PRAGMA foreign_keys=ON;")
+    if not ids: return 0
 
-    return c
+    sorted_ids = sorted(ids)
+    size       = 900
 
-#---------------------------------------------------------------------
+    for i in range(0, len(sorted_ids), size):
+        chunk = sorted_ids[i:i +size]
+        ph    = ",".join("?" for _ in chunk)
+        dal.execute(REACTIVATE_PLAYERS_SQL.format(placeholders=ph), chunk,)
+
+    rows = dal.fetch_all("""
+               SELECT player_id
+                 FROM Players
+                WHERE COALESCE(retirement, 0) <> 1
+               """)
+
+    targets = [int(r[0]) for r in rows if int(r[0]) not in ids]
+
+    cnt = 0
+    for i in range(0, len(targets), size):
+        chunk = targets[i:i +size]
+        ph    = ",".join("?" for _ in chunk)
+        dal.execute(RETIRE_PLAYERS_SQL.format(placeholders=ph), chunk,)
+
+        cnt += cur
+
+    return cnt
+#-----------------------------------------------------------
 def load_layout():
 
     names, offs = [], []
@@ -123,10 +164,10 @@ def load_layout():
 
     return names, offs
 
-#---------------------------------------------------------------------
+#-----------------------------------------------------------
 def decode_line(line_bytes:bytes, names:List[str], offs:List[Tuple[int,int]]):
 
-    out:Dict[str, str] = {}
+    out:Dict[str,str] = {}
 
     for name, (pos, w) in zip(names, offs):
         raw       = line_bytes[pos:pos+w]
@@ -134,7 +175,7 @@ def decode_line(line_bytes:bytes, names:List[str], offs:List[Tuple[int,int]]):
 
     return out
 
-#---------------------------------------------------------------------
+#-----------------------------------------------------------
 def parse_birthday(era:str, yymmdd:str):
 
     e = era.upper()
@@ -145,15 +186,15 @@ def parse_birthday(era:str, yymmdd:str):
         mm = int(yymmdd[2:4])
         dd = int(yymmdd[4:6])
 
-        if    e == "S": yyyy = 1925 +yy
-        elif  e == "H": yyyy = 1988 +yy
-        else          : yyyy = 2018 +yy
+        if   e == "S": yyyy = 1925 +yy
+        elif e == "H": yyyy = 1988 +yy
+        else         : yyyy = 2018 +yy
 
         return f"{yyyy:04d}-{mm:02d}-{dd:02d}"
 
     return 0
 
-#---------------------------------------------------------------------
+#-----------------------------------------------------------
 def compute_age(birthday_iso:str, asof:Optional[date]=None):
 
     y, m, d = map(int, birthday_iso.split("-"))
@@ -163,30 +204,29 @@ def compute_age(birthday_iso:str, asof:Optional[date]=None):
 
     return max(a, 0)
 
-#---------------------------------------------------------------------
-def count_players(c:sqlite3.Connection):
+#-----------------------------------------------------------
+def count_players():
 
-    row = c.execute("""
+    row = dal.fetch_one("""
               SELECT COUNT(*)
                 FROM Players
-              """).fetchone()[0]
+              """)[0]
 
     return row
 
-#---------------------------------------------------------------------
-def select_player(c:sqlite3.Connection, player_id:int):
+#-----------------------------------------------------------
+def select_player(player_id:int):
 
-    c.row_factory = sqlite3.Row
-    row = c.execute("""
+    row = dal.fetch_one("""
               SELECT *
                 FROM Players
                WHERE player_id=?
               """,
-              (player_id,) ).fetchone()
+              (player_id,) )
 
     return row
 
-#---------------------------------------------------------------------
+#-----------------------------------------------------------
 def archive_files(paths:List[Path]):
 
     ARC_DIR.mkdir(parents=True, exist_ok=True)
@@ -197,8 +237,8 @@ def archive_files(paths:List[Path]):
 
         shutil.move(str(src), str(dst))
 
-# ======================= パース関数 =================================
-def parse_player_row(obj:Dict[str,str], is_old:bool, applicable:bool):
+#-----------------------------------------------------------
+def parse_player_row(obj:Dict[str,str], is_old:bool, applicable):
 
     sex = {1:"男", 2:"女"}
 
@@ -212,7 +252,7 @@ def parse_player_row(obj:Dict[str,str], is_old:bool, applicable:bool):
     blood_type    = obj.get("血液型").strip()
     birthday      = parse_birthday( obj.get("年号").strip(), obj.get("生年月日").strip() )
     age_val       = compute_age(birthday)
-    class_now     = obj.get("級").strip() or "B2" if applicable else None
+    class_now     = (obj.get("級").strip() or "B2") if applicable else None
 
     if is_old:
         regions    = None
@@ -235,7 +275,7 @@ def parse_player_row(obj:Dict[str,str], is_old:bool, applicable:bool):
                  "birthplace":birthplace,
                   "class_now":class_now,     }
 
-#---------------------------------------------------------------------
+#-----------------------------------------------------------
 def parse_season_row(obj:Dict[str,str]):
 
     player_id = int(obj.get("登番").strip())
@@ -256,7 +296,7 @@ def parse_season_row(obj:Dict[str,str]):
                      "ST_ave":st,
              "overall_rating":overall    }
 
-#---------------------------------------------------------------------
+#-----------------------------------------------------------
 def passed_applicable(season:int):
 
     ym     = f"{dt.now().year+1}-01" if season == 2 else f"{dt.now().year}-07"
@@ -265,20 +305,20 @@ def passed_applicable(season:int):
 
     return bool(_today >= d)
 
-# ------------------------ 最新／過去 判定 ---------------------------
-def get_latest_season(c:sqlite3.Connection):
+# ----------------------------------------------------------
+def get_latest_season():
 
-    row = c.execute("""
+    row = dal.fetch_all("""
         SELECT DISTINCT year,
                season
           FROM Season_result
       ORDER BY year DESC, season DESC
          LIMIT 2
-        """).fetchall()
+        """)
 
     return (int(row[1][0]), int(row[1][1])) if row else (None, None)
 
-#---------------------------------------------------------------------
+#-----------------------------------------------------------
 def parse_year_season(path:Path):
 
     m = re.search(r"fan(\d{2})(\d{2})", path.name, re.I)
@@ -290,55 +330,61 @@ def parse_year_season(path:Path):
 
     return year, season
 
-#---------------------------------------------------------------------
+#-----------------------------------------------------------
 def upsert_players_and_terms(paths:List[Path], overwrite:bool=False):
 
-    names, offs = load_layout()
-    summ        = Summary()
+    names, offs         = load_layout()
+    summ                = Summary()
+    summ.before_players = count_players()
+    latest_ys           = get_latest_season()
+    valid_periods       = [ parse_year_season(p) for p in paths
+                             if parse_year_season(p) != (None,None) ]
+    target_latest_ys    = max(valid_periods) if valid_periods else (None,None)
 
-    with conn() as c:
-        summ.before_players = count_players(c)
-        latest_ys           = get_latest_season(c)
-        c.execute("BEGIN IMMEDIATE;")
+    for p in paths:
+        yyyy, season = parse_year_season(p)
+        is_old       = bool(yyyy %100 <= 13)
+        is_latest    = bool( (yyyy, season) == latest_ys )
+        applicable   = bool(is_latest and passed_applicable(season))
+        seen_ids     = set()
 
-        for p in paths:
-            yyyy, season = parse_year_season(p)
-            is_old       = bool(yyyy %100 <= 13)
-            is_latest    = bool( (yyyy, season) == latest_ys )
-            applicable   = bool(is_latest and passed_applicable(season))
+        with open(p, "rb") as f:
+            p_cnt = 0
+            for line in f:
+                line = line.rstrip(b"\r\n")
+                if not line: continue
 
-            with open(p, "rb") as f:
-                p_cnt = 0
-                for line in f:
-                    line = line.rstrip(b"\r\n")
-                    if not line: continue
+                p_cnt += 1
+                obj    = decode_line(line, names, offs)
+                pd     = parse_player_row(obj, is_old, applicable)
+                exists = select_player(pd["player_id"])
+                seen_ids.add(pd["player_id"])
 
-                    p_cnt += 1
-                    obj    = decode_line(line, names, offs)
-                    pd     = parse_player_row(obj, is_old, applicable)
-                    exists = select_player(c, pd["player_id"])
-                    if not exists:
-                        c.execute(PLAYER_INSERT_SQL, pd)
-                        summ.inserted_players += 1
+                if not exists:
+                    dal.execute(PLAYER_INSERT_SQL, pd)
+                    summ.inserted_players += 1
+                else:
+                    if overwrite:
+                        dal.execute(PLAYER_UPDATE_ALL_SQL, pd)
+                        summ.updated_players += 1
                     else:
-                        if overwrite:
-                            c.execute(PLAYER_UPDATE_ALL_SQL, pd)
-                            summ.updated_players += 1
-                        else:
-                            if is_latest:
-                                rc = c.execute(PLAYER_UPDATE_DIFF_SQL, pd)
-                                if rc.rowcount > 0: summ.updated_players += rc.rowcount
+                        if is_latest:
+                            rc = dal.execute(PLAYER_UPDATE_DIFF_SQL, pd)
+                            if rc > 0: summ.updated_players += rc
 
-                    sd  = parse_season_row(obj)
-                    cur = c.execute(SEASON_UPSERT_SQL, sd)
-                    if cur.rowcount == 1: summ.updated_season += 1
+                sd  = parse_season_row(obj)
+                cur = dal.execute(SEASON_UPSERT_SQL, sd)
+                if cur == 1: summ.updated_season += 1
 
-        summ.after_players = count_players(c)
-        c.commit()
+        if p_cnt > 0 and (yyyy, season) == target_latest_ys:
+            mark_retirement(seen_ids)
+
+    summ.after_players = count_players()
+
 
     return summ
 
-#---------------------------------------------------------------------
+#-----------------------------------------------------------
 def resolve_targets_by_tag(tag:Optional[str]):
 
     if tag:
@@ -355,7 +401,7 @@ def resolve_targets_by_tag(tag:Optional[str]):
 
     return [Path(p) for p in glob.glob(str(INBOX_DIR / "fan*.txt"))]
 
-#-------------------------------------------------------------------------------
+#-----------------------------------------------------------
 def main():
 
     ap = argparse.ArgumentParser(description="FAN(選手/期別ﾃﾞｰﾀ)取込")
@@ -387,11 +433,11 @@ def main():
     if not summ.warnings: archive_files(paths)
 
     try:
-        subprocess.run( ["python", r"C:\boatrace\Import\FAN\DL_player_img.py"], check=True )
+        subprocess.run( ["python", DL_IMG_PATH, "--overwrite"], check=True )
     except Exception as e:
         print(f"[WARN] download_player_images.py 呼び出し失敗: {e}")
 
-#-------------------------------------------------------------------------------
+#-----------------------------------------------------------
 if __name__ == "__main__":
     main()
 

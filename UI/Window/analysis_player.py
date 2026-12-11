@@ -10,7 +10,7 @@ from collections            import defaultdict
 from datetime               import datetime as dt, date, time, timedelta
 import os, tkinter as tk, Dal as dal
 
-from Custum_func        import cFr, cLbl, cBtn, cCvs, cSrb
+from Custum_func        import cFr, cLbl, cBtn, cCvs, cSrb, cTxt
 from queries            import Query
 from widgets            import set_player_image, framing_graph
 from classification     import PlayerClassificationWindow
@@ -21,9 +21,9 @@ GUI, MUI, HNH, CBR     = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "C
 GR, SD, RD, RA, SK, BD = "groove", "solid", "ridge", "raised", "sunken", "bold"
 ALL, CT                = "nsew", "center"
 
-VENUES    = [ " 桐生 "," 戸田 ","江戸川","平和島","多摩川","浜名湖"," 蒲郡 "," 常滑 ","　津　",
-              " 三国 ","びわこ","住之江"," 尼崎 "," 鳴門 "," 丸亀 "," 児島 "," 宮島 "," 徳山 ",
-              " 下関 "," 若松 "," 芦屋 "," 福岡 "," 唐津 "," 大村 ",                           ]
+VENUES    = [ "", " 桐生 "," 戸田 ","江戸川","平和島","多摩川","浜名湖"," 蒲郡 "," 常滑 ",
+                  "　津　"," 三国 ","びわこ","住之江"," 尼崎 "," 鳴門 "," 丸亀 "," 児島 ",
+                  " 宮島 "," 徳山 "," 下関 "," 若松 "," 芦屋 "," 福岡 "," 唐津 "," 大村 ", ]
 
 GRADE     = ["一般", " G3 ", " G2 ", " G1 ", "PG1", " SG "]
 COL_KEYS  = ["全", "SG", "G1", "G2", "一 般"]
@@ -32,6 +32,7 @@ ROW_KEYS  = [ ("starts",      "出走 数"),
               ("series_cnt",  "出場 節"),
               ("score_ave",   "勝率"   ),
               ("st_ave",      "平均 ST"),
+              ("to_prefin",   "準優 出"),
               ("to_final",    "優 出"  ),
               ("victory",     "優 勝"  ),
               ("r1",          "1 着"   ),
@@ -40,8 +41,7 @@ ROW_KEYS  = [ ("starts",      "出走 数"),
               ("r4",          "4 着"   ),
               ("r5",          "5 着"   ),
               ("r6",          "6 着"   ),
-              ("F_L",         "F / L"  ),
-              ("S_K",         "S / K"  ), ]
+              ("F_L",         "F / L"  ), ]
 
 MONTH        = { "1M": 1, "2M": 2, "3M": 3, "4M": 4, "5M": 5, "6M": 6, "7M": 7, "8M": 8, "9M": 9,
                  "1Y":12, "2Y":24, "3Y":36, "4Y":48, "5Y":60,"10Y":120 }
@@ -49,19 +49,20 @@ MONTH        = { "1M": 1, "2M": 2, "3M": 3, "4M": 4, "5M": 5, "6M": 6, "7M": 7, 
 ADJUST       = {"pre_y":-12, "pre_m":-1, "next_y":12, "next_m":1}
 
 FINAL_RNK    = { 1:"①", 2:"②", 3:"③", 4:"④", 5:"⑤", 6:"⑥",
-                 "F":"(F)", "L":"(L)", "S":"(S)", "K":"(K)"       }
+                 "F":"(F)", "L":"(L)", "S0":"(S)", "S1":"(S)", "K":"(K)", "妨":"(妨)" }
 
 PREFINAL_RNK = { 1:"[１]", 2:"[２]", 3:"[３]", 4:"[４]", 5:"[５]", 6:"[６]",
-                 "F":"[Ｆ]", "L":"[Ｌ]", "S":"[Ｓ]", "K":"[Ｋ]"       }
+                 "F":"[Ｆ]", "L":"[Ｌ]", "S0":"[Ｓ]", "S1":"[Ｓ]", "K":"[Ｋ]", "妨":"[妨]" }
 
-SRC_COL, SRS_COL = "#A463FF", "#505050"
-STC_COL, STR_COL = "#2A62FF", "#2A9A01"
+SRC_COL, SRS_COL = "#A463FF", "#999999"
+STC_COL, STS_COL = "#2A9A01", "#999999" 
 
-G_COL   = {0:"#616161", 1:"#616161", 2:"#00B008", 3:"#3F76FF", 4:"#3F76FF", 5:"RED"}
+G_COL   = {0:"#000000", 1:"#000000", 2:"#00B008", 3:"#006FFF", 4:"#006FFF", 5:"RED"}
 NOR_COL = dict(bg="white", fg="black")
 
 HDR_COL = "#E0E1F4"
 HDR_BG  = "#2B4A7A"
+BTN_BG  = "#385f9b"
 WHITE   = "#FFFFFF"
 PURPLE  = "#b050d0"
 YELL1   = "#FFF6B0"
@@ -74,20 +75,24 @@ BLACK1  = "#000000"
 BLACK2  = "#222222"
 BLUE1   = "#002AFF"
 BLUE2   = "#003ED9"
-BLUE3   = "#CCE8FF"
+BLUE3   = "#def7ff"
 RED1    = "#FF0000"
 RED2    = "#D50202"
 GREEN1  = "#007F02"
 GREEN2  = "#00980A"
+GREEN3  = "#e3ffde"
 
-HDR_B   = dict(bg=HDR_BG)
-HDR_BF  = dict(bg=HDR_BG, fg=WHITE)
-BTN_BF  = dict(bg=GRAY1,  fg=BLACK1)            # gray
-BTN_OPT = dict(bg=GRAY1,  fg=BLACK1, Bd=(1,RA)) # gray
-HDR_OPT = dict(bg=HDR_BG, fg=WHITE,  Bd=(2,RA))
+HDR_B    = dict(bg=HDR_BG)
+HDR_BF   = dict(bg=HDR_BG, fg=WHITE)
+BTN1_BF  = dict(bg=GRAY1,  fg=BLACK1)
+BTN2_BF  = dict(bg=BTN_BG, fg=WHITE)
+BTN1_OFF = dict(bg=GRAY1,  fg=BLACK1,    Bd=(1,RA))
+BTN2_OFF = dict(bg=BTN_BG, fg="#EDEDED", Bd=(2,RA))
+HDR_OPT  = dict(bg=HDR_BG, fg=WHITE,     Bd=(2,RA))
 
-HL_BLUE = dict(bg=BLUE3,  fg=BLACK1, Bd=(1,GR))
-HL_YELL = dict(bg=YELL1,  fg=BLACK1, Bd=(1,SK), font=(MUI,8))
+HL_GREEN = dict(bg=GREEN3, fg=BLACK1, Bd=(1,SK))
+HL_BLUE  = dict(bg=BLUE3,  fg=BLACK1, Bd=(1,SK))
+HL_YELL  = dict(bg=YELL1,  fg=BLACK1, Bd=(1,SK), font=(MUI,8))
 
 TITLE_B  = dict(bg=GRAY3)
 TITLE_BF = dict(bg=GRAY3, fg=BLACK1)
@@ -119,7 +124,7 @@ CLS_COLOR = { "A1": dict(fg="blue",    bg="white", font=(GUI,10,BD)),
               "B1": dict(fg="black",   bg="white", font=(GUI,10   )),
               "B2": dict(fg="red",     bg="white", font=(GUI,10,BD))  }
 
-CEL_W  = 65
+CEL_W  = 66
 CEL_H  = 27
 TBL_W  = CEL_W  *6 -1
 TBL_H  = CEL_H *15 -1
@@ -138,18 +143,22 @@ def wid_txt(s:str) -> str:
 # ----------------------------
 def convert_rank(rank:int|str, final:int, prefinal:int):
 
-    if final:
-        font = (MUI,12,BD) if rank not in ("F","L","S","K") else (MUI,10,BD)
-        return dict(text=FINAL_RNK[rank], font=font)
-    elif prefinal:
-        return dict(text=PREFINAL_RNK[rank], font=(GUI,9,BD)) 
+    if prefinal:
+        fg = "blue" if rank in (1,2) else "red" if rank in ("F","L","S1","K","妨") else "black"
+        return dict(text=PREFINAL_RNK[rank], font=(GUI,9,BD), fg=fg) 
+    elif final:
+        font = (MUI,12,BD) if rank in range(1,7) else (GUI,9,BD) if rank == "妨" else (MUI,10,BD)
+        fg = "blue" if rank == 1 else "red" if rank in ("F","L","S1","K","妨") else "black"
+        return dict(text=FINAL_RNK[rank], font=font, fg=fg)
+
     else:
-        return dict(text=rank, font=(GUI,9,BD)) 
+        fg = "red" if rank in ("F","L","S1","K","妨") else "black"
+        return dict(text=rank, font=(GUI,9,BD), fg=fg) 
 
 #===============================================================================
 class PlayerAnalysisWindow(tk.Toplevel):
 
-    def __init__(self, parent, p_id:int, v_id:int=None, d_iso:str=None, cou:int=None):
+    def __init__(self, parent, p_id:int, v_id:int=None, d_iso:str=None, cou:int=0):
         super().__init__(parent)
 
         self.title("")
@@ -165,10 +174,14 @@ class PlayerAnalysisWindow(tk.Toplevel):
         self.s_years     = []
         self.year_idx    = 0
         self.adjustment  = False
+        self.overall     = self.parent.overall
 
         self.course      = cou
         self.rank        = 0
         self.dist_refs   = {}
+        self.ach_mode    = "archive"
+        self.cmt_editing = False
+        self.txt_comment = None
         self.disp        = 1
         self.player_id   = p_id
         self.venue_id    = v_id
@@ -178,7 +191,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
         self.grade_state  = { (0, 1):True, (2,):True, (3, 4):True, (5,):True }
 
         self.trend_state  = {  "sr_single":True,   "sr_cumltv":True,
-                               "st_single":False,  "st_cumltv":False  }
+                               "st_single":False,  "st_cumltv":False }
 
         self.filter_state = {   "str_wind":False,      "local":False,
                               "all_ladies":False, "not_ladies":False,
@@ -208,7 +221,6 @@ class PlayerAnalysisWindow(tk.Toplevel):
         self._apply_period("9M")
 
         self._update_rows()
-
         self._refresh_players_data()
         self._refresh_bar_graph()
         self._refresh_trend_graph()
@@ -239,13 +251,13 @@ class PlayerAnalysisWindow(tk.Toplevel):
         fr_imag  = cFr(fr_plyr, W= 140, H=198)
         fr_prof  = cFr(fr_plyr, W= 218, H=205, Bd=(1,SD))
 
-        self.bar = cFr(fr_grph, W= 320, H=253)
-        fr_trnd  = cFr(fr_grph, W= 480, H=260)
-        fr_Gbtn  = cFr(fr_grph, W= 320, H= 45)
-        fr_Tbtn  = cFr(fr_grph, W= 480, H= 45)
+        fr_Gbtn  = cFr(fr_grph, W= 320, H= 32)
+        fr_Tbtn  = cFr(fr_grph, W= 480, H= 32)
+        fr_bar   = cFr(fr_grph, W= 320, H=265)
+        fr_trnd  = cFr(fr_grph, W= 480, H=265)
 
-        self.win = cFr(fr_botm, W= 780, H=222)
-        self.achiev = cFr(fr_botm, W=401, H=222, Bd=(1,SD))
+        self.win = cFr(fr_botm, W= 780, H=230)
+        self.achiev = cFr(fr_botm, W=401, H=230, Bd=(1,SD))
 
         fr_root._grid( R=0, C=0, px=10,     py=( 0,10))
         fr_main._grid( R=0, C=0                       )
@@ -263,15 +275,17 @@ class PlayerAnalysisWindow(tk.Toplevel):
         fr_btnB._grid( R=3, C=0,            py=( 0, 6))
         fr_btnC._grid( R=4, C=0,            py=( 0, 6))
         fr_btnD._grid( R=5, C=0,            py=( 0, 6))
-        fr_trnd._grid( R=0, C=1                       )
-        fr_Gbtn._grid( R=1, C=0, py=(8,0)             )
-        fr_Tbtn._grid( R=1, C=1, py=(8,0)             )
+        fr_Gbtn._grid( R=0, C=0, py=(8,0))
+        fr_Tbtn._grid( R=0, C=1, py=(8,0))
+        fr_trnd._grid( R=1, C=1)
+        fr_bar._grid(  R=1, C=0)
         self.win._grid(R=0, C=0)
-        self.bar._grid(R=0, C=0, py=(8,0))
         self.achiev._grid(R=0, C=1)
 
         # グラフ -------------
-        self.cv_trend_graph  = cCvs(fr_trnd, W=480, H=260)
+        self.fr_bar_graph    =  cFr(fr_bar,  W=320, H=265)
+        self.cv_trend_graph  = cCvs(fr_trnd, W=480, H=265)
+        self.fr_bar_graph.place(   x=0, y=0)
         self.cv_trend_graph.place( x=0, y=0)
 
         # 選手ﾌﾟﾛﾌｨｰﾙ --------
@@ -296,9 +310,9 @@ class PlayerAnalysisWindow(tk.Toplevel):
                  ("選手歴", "career")                                   ]
 
         for r,(cap,key) in enumerate(rows):
-            cLbl(fr_prof, text=cap, **HDR_OPT, font=(MUI,8,BD), py=5)._grid(R=r, C=0, Stk=ALL)
+            cLbl(fr_prof, text=cap, **HDR_OPT, font=(MUI,8,BD), py=5)._grid(R=r, C=0)
             lbl = cLbl(fr_prof, Txtv=self.basic_vars[key], font=(MUI,9),Bd=(1,GR))
-            lbl._grid(R=r, C=1, Stk=ALL)
+            lbl._grid(R=r, C=1)
             if r == 3:
                 lbl.bind("<Button-1>",lambda e:self._same_period())
                 lbl.config(cursor="hand2")
@@ -320,13 +334,13 @@ class PlayerAnalysisWindow(tk.Toplevel):
             frA.Cconf(0, W=1); frA.Rconf(0, W=1)
             frB.Cconf(0, W=1); frB.Rconf(0, W=1)
             frC.Cconf(0, W=1); frC.Rconf(0, W=1)
-            l_a = cLbl(frA, font=(MUI, 8,BD), **HDR_OPT) ;l_a._grid(R=0, C=0, Stk=ALL)
-            l_b = cLbl(frB, font=(GUI,10), Bd=(1,GR)   ) ;l_b._grid(R=0, C=0, Stk=ALL)
-            l_c = cLbl(frC, font=(MUI, 8), Bd=(1,GR)   ) ;l_c._grid(R=0, C=0, Stk=ALL)
+            l_a = cLbl(frA, font=(MUI,8), **HDR_OPT)  ;l_a._grid(R=0, C=0)
+            l_b = cLbl(frB, font=(GUI,10), Bd=(1,GR)) ;l_b._grid(R=0, C=0)
+            l_c = cLbl(frC, font=(MUI,8),  Bd=(1,GR)) ;l_c._grid(R=0, C=0)
 
             key = y_s[4-c]
             l_a.config(cursor= "hand2")
-            l_a.bind( "<Button-1>",lambda e, k=key: self._on_switch(k, 0))
+            l_a.bind("<Button-1>",lambda e, k=key: self._on_switch(k, 0))
 
             self.season[key] = l_a ;self._class[key] = l_b ;self.sc_ave[key] = l_c
 
@@ -334,7 +348,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
         self.fr_tbl = cFr(fr_right, W=TBL_W, H=TBL_H, Bd=(1,RD))
         self.fr_tbl._grid(R=0, C=0)
 
-        self.fr_tbl.Cconf(0, minsize=CEL_W -3) ;self.fr_tbl.Rconf(0, minsize=CEL_H -3)
+        self.fr_tbl.Cconf(0, minsize=CEL_W -8) ;self.fr_tbl.Rconf(0, minsize=CEL_H -3)
 
         for c in range(1, len(COL_KEYS) +1): self.fr_tbl.Cconf(c, minsize=CEL_W)
         for r in range(1, len(ROW_KEYS) +1): self.fr_tbl.Rconf(r, minsize=CEL_H)
@@ -343,8 +357,8 @@ class PlayerAnalysisWindow(tk.Toplevel):
         # ----------
         def make_cell(r:int, c:int, text:str, f:str):
             opt = HDR_OPT if (r==0 or c==0) else {"bg":"white", "Bd":(1,GR)}
-            lbl = cLbl(self.fr_tbl, text=text, font=f, Anc=CT, **opt)
-            lbl._grid(R=r, C=c, Stk=ALL)
+            lbl = cLbl(self.fr_tbl, text=text, font=f, **opt)
+            lbl._grid(R=r, C=c)
             self.cells[(r,c)] = lbl
         #-----------
         make_cell(0, 0, text="", f=(MUI,10))
@@ -357,58 +371,66 @@ class PlayerAnalysisWindow(tk.Toplevel):
                 make_cell(r, c, text="-", f=(MUI,9))
 
         # ボタン -------------
-        self.btns  = [{}, {}, {}, {}, {}]
+        self.btns   = [{}, {}, {}, {}, {}]
+        self.length = {}
         # ----------
         def mk_btn(fr, txt, key, idx, w, px):
-            b = cBtn( fr, W=w, text=txt, font=(MUI,8), **BTN_BF,
-                         Com=lambda k=key:self._on_switch(k, idx) )
-            b._pack(side=tk.LEFT, px=px)
+            if not fr in self.length.keys():
+                self.length[fr] = 0
+            self.length[fr] += px[0]
+            b = cBtn( fr, text=txt, font=(MUI,8), **BTN2_OFF, Csr="hand2", Anc="s",
+                         Com=lambda k=key:self._on_switch(k,idx) )
+            b.place(x=self.length[fr], y=2, height=21, width=w*9)
+            self.length[fr] += w *9 +px[1]
             self.btns[idx][key] = b
             return b
         # ----------
-        mk_btn(fr_btnA, "全期間",  "ALL",            0,  7,  2)
-        mk_btn(fr_btnA, "今期",   "THIS",            0,  7, (0,12))
-        for m in [3,6,9]: mk_btn(fr_btnA, f"{m}ヶ月", f"{m}M", 0,7,2)
-        mk_btn(fr_btnA, "1 年",     "1Y",            0,  7,  2)
-        mk_btn(fr_btnB, "指定期間","adjust",         0,  7, 13)
-        mk_btn(fr_btnB, "<<", "pre_y", 4,3,2) ;mk_btn(fr_btnB, "<",   "pre_m", 4,4,2)
-        self.lb_period = cLbl(fr_btnB, text=" 1 年  0 ヶ月", font=(MUI,9), bg=WHITE, Bd=(1,GR), px=8)
-        self.lb_period._pack(side=tk.LEFT, px=3)
-        mk_btn(fr_btnB, ">", "next_m", 4,4,2) ;mk_btn(fr_btnB, ">>", "next_y", 4,3,2)
+        mk_btn(fr_btnA, "全期間",     "ALL",         0,  7,  (2,2))
+        mk_btn(fr_btnA, "今期",       "THIS",        0,  7, (0,12))
+        for m in [3,6,9]:
+            mk_btn(fr_btnA, f"{m}ヶ月", f"{m}M",     0,  6,  (2,2))
+        mk_btn(fr_btnA, "1 年",       "1Y",          0,  6,  (2,2))
+        mk_btn(fr_btnB, "<<",         "pre_y",       4,  4, (30,2))
+        mk_btn(fr_btnB, "<",          "pre_m",       4,  4,  (2,5))
+        self.lb_period = cLbl(fr_btnB, text=" 1 年  0 ヶ月", font=(MUI,8), **HL_BLUE, px=8)
+        self.lb_period.place(x=self.length[fr_btnB], y=2, height=22, width=90)
+        self.length[fr_btnB] += 90
+        mk_btn(fr_btnB, ">",          "next_m",      4,  4,  (5,2))
+        mk_btn(fr_btnB, ">>",         "next_y",      4,  4,  (2,2))
+        mk_btn(fr_btnB, "指定期間",   "adjust",      0,  7, (15,2))
+        mk_btn(fr_btnC, "当 地",      "local",       3,  6,  (3,3))
+        mk_btn(fr_btnC, "海水",       "sea_water",   3,  6,  (3,3))
+        mk_btn(fr_btnC, "淡水",       "fresh_water", 3,  6,  (3,3))
+        mk_btn(fr_btnC, "河川",       "river",       3,  6,  (3,3))
+        mk_btn(fr_btnC, "混合戦",     "not_ladies",  3,  6,  (3,3))
+        mk_btn(fr_btnC, "女子戦",     "all_ladies",  3,  6,  (3,3))
 
-        mk_btn(fr_btnC, "当 地",      "local",       3,  6,  3)
-        mk_btn(fr_btnC, "海水",       "sea_water",   3,  6,  3)
-        mk_btn(fr_btnC, "淡水",       "fresh_water", 3,  6,  3)
-        mk_btn(fr_btnC, "河川",       "river",       3,  6,  3)
-        mk_btn(fr_btnC, "混合戦",     "not_ladies",  3,  6,  3)
-        mk_btn(fr_btnC, "女子戦",     "all_ladies",  3,  6,  3)
+        mk_btn(fr_btnD, "強 風",      "str_wind",    3,  6,  (3,3))
+        mk_btn(fr_btnD, "雨",         "rain",        3,  6,  (4,4))
+        mk_btn(fr_btnD, "ﾌﾗｲﾝｸﾞ",     "has_flying",  3,  6,  (3,3))
+        mk_btn(fr_btnD, "点増し",     "point_up",    3,  7, (50,10))
 
-        mk_btn(fr_btnD, "強 風",      "str_wind",    3,  6,  3)
-        mk_btn(fr_btnD, "雨",         "rain",        3,  6,  4)
-        mk_btn(fr_btnD, "ﾌﾗｲﾝｸﾞ",     "has_flying",  3,  6,  3)
-        mk_btn(fr_btnD, "点増し",     "point_up",    3,  8, 30)
+        mk_btn(fr_Gbtn, "SG",          (5,),         1,  7, (20,4))
+        mk_btn(fr_Gbtn, "G1",          (3, 4),       1,  7,  (4,4))
+        mk_btn(fr_Gbtn, "G2",          (2,),         1,  7,  (4,4))
+        mk_btn(fr_Gbtn, "一般/G3",     (0, 1),       1,  7,  (4,4))
 
-        mk_btn(fr_Gbtn, "SG",                (5,),   1,  8,(20,4))
-        mk_btn(fr_Gbtn, "G1",                (3, 4), 1,  8,  4)
-        mk_btn(fr_Gbtn, "G2",                (2,),   1,  8,  4)
-        mk_btn(fr_Gbtn, "一般/G3",           (0, 1), 1,  8,  4)
-
-        mk_btn(fr_Tbtn, "勝 率 ( 単 )", "sr_single",  2, 11,(30,5))
-        mk_btn(fr_Tbtn, "勝 率 (累 積)","sr_cumltv",  2, 11,  4)
-        mk_btn(fr_Tbtn, "ＳＴ ( 単 )",  "st_single",  2, 11,(30,5))
-        mk_btn(fr_Tbtn, "ＳＴ (累 積)", "st_cumltv",  2, 11,  4)
+        mk_btn(fr_Tbtn, "勝 率 ( 単 )", "sr_single", 2,  9, (40,5))
+        mk_btn(fr_Tbtn, "勝 率 (累 積)","sr_cumltv", 2,  9,  (4,4))
+        mk_btn(fr_Tbtn, "ＳＴ ( 単 )",  "st_single", 2,  9, (30,5))
+        mk_btn(fr_Tbtn, "ＳＴ (累 積)", "st_cumltv", 2,  9,  (4,4))
 
         # サイド =======================
         # 節間成績------------
         hdr = cFr(fr_side, W=379, H=30, **HDR_B, Bd=(1,RD))
         bdy = cFr(fr_side, W=379, H=670)
-        hdr._grid(R=0, C=0, Stk=ALL)
-        bdy._grid(R=1, C=0, Stk=ALL)
+        hdr._grid(R=0, C=0)
+        bdy._grid(R=1, C=0)
 
         self.btn_prev = cBtn(hdr, text="＜", W=6, font=(MUI,7,BD), **HDR_BF, Com=lambda:self._on_series_btn(+1))
         self.btn_next = cBtn(hdr, text="＞", W=6, font=(MUI,7,BD), **HDR_BF, Com=lambda:self._on_series_btn(-1))
 
-        self.lbl_year = cLbl(hdr, text="---- 年", font=(MUI,8,BD), **HDR_BF, Anc=CT)
+        self.lbl_year = cLbl(hdr, text="---- 年", font=(MUI,8,BD), **HDR_BF)
 
         self.btn_prev._grid(R=0, C=0, px=(90, 0), py=1)
         self.lbl_year._grid(R=0, C=1, px=(30,30), py=1)
@@ -423,7 +445,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
 
         self.canvas._config(YscrCom=self.scrbar.set)
 
-        self.canvas._grid(R=0, C=0, Stk=ALL)  ;self.canvas.grid_propagate(False)
+        self.canvas._grid(R=0, C=0)  ;self.canvas.grid_propagate(False)
         self.scrbar._grid(R=0, C=1, Stk="ns") ;self.scrbar.grid_propagate(False)
 
         self.window = self.canvas.create_window((0, 0), window=self.body, anchor="nw")
@@ -448,11 +470,28 @@ class PlayerAnalysisWindow(tk.Toplevel):
         self.canvas.bind("<Configure>", _on_conf)
         self.protocol("WM_DELETE_WINDOW", _on_close)
 
-        lb_ach_hdr = cLbl(self.achiev, text="タイトル 実績", **HDR_BF, font=(MUI,9), Anc=CT)
-        lb_ach_hdr._grid(R=0, C=0, Stk=ALL)
+        fr_ach_hdr = cFr(self.achiev, **HDR_B, W=399, H=28) ;fr_ach_hdr._grid(R=0, C=0)
+
+        self.bt_ach_mode = cBtn( fr_ach_hdr, text="切 替", font=(MUI,8), **BTN2_OFF,
+                                 Com=self._toggle_ach_mode )
+        self.lb_ach_hdr  = cLbl(fr_ach_hdr, text="タイトル 実績", **HDR_BF, font=(MUI,9))
+        self.bt_cmt_edit = cBtn( fr_ach_hdr, text="編 集", font=(MUI,8), **BTN2_OFF,
+                                 Com=self._start_comment_edit )
+        self.bt_cmt_save = cBtn( fr_ach_hdr, text="更 新", font=(MUI,8), **BTN2_OFF,
+                                 Com=self._save_player_comment )
+
+        self.bt_ach_mode.place(x=  8, y=4, height=20, width= 50)
+        self.lb_ach_hdr.place( x=135, y=3, height=22, width=100)
+        self.bt_cmt_edit.place(x=290, y=4, height=20, width= 45)
+        self.bt_cmt_save.place(x=340, y=4, height=20, width= 45)
+
+        self.place_info = { "edit":self.bt_cmt_edit.place_info(),
+                            "save":self.bt_cmt_save.place_info() }
+        self.bt_cmt_edit.place_forget()
+        self.bt_cmt_save.place_forget()
 
         fr_ach_body = cFr(self.achiev, W=399, H=198)
-        fr_ach_body._grid(R=1, C=0, Stk=ALL)
+        fr_ach_body._grid(R=1, C=0)
 
         self.ach_canvas = cCvs(fr_ach_body, W=376, H=198, HLth=0)
         self.ach_scrbar = cSrb(fr_ach_body, orient="vertical", Com=self.ach_canvas.yview)
@@ -460,7 +499,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
 
         self.ach_canvas._config(YscrCom=self.ach_scrbar.set)
 
-        self.ach_canvas._grid(R=0, C=0, Stk=ALL)  ;self.ach_canvas.grid_propagate(False)
+        self.ach_canvas._grid(R=0, C=0)  ;self.ach_canvas.grid_propagate(False)
         self.ach_scrbar._grid(R=0, C=1, Stk="ns") ;self.ach_scrbar.grid_propagate(False)
 
         self.ach_window = self.ach_canvas.create_window((0,0), window=self.ach_list, anchor="nw")
@@ -482,15 +521,15 @@ class PlayerAnalysisWindow(tk.Toplevel):
     def _update_toggle_btn_state(self, idx:int, filter_dict:dict):
 
         for k, b in self.btns[idx].items():
-            if filter_dict.get(k): b._config(**HL_BLUE)
-            else:                  b._config(**BTN_OPT)
+            if filter_dict.get(k): b._config(**HL_GREEN)
+            else:                  b._config(**BTN2_OFF)
 
     # --------------------------------------------
     def _update_radio_btn_state(self, idx:int, key:str|tuple):
 
         for k, b in self.btns[idx].items():
             if k == key: b._config(**HL_YELL)
-            else:        b._config(**BTN_BF, Bd=(1,RD))
+            else:        b._config(**BTN2_OFF)
         for k, lbl in self.season.items():
             if k == key: lbl._config(**HL_YELL)
             else:        lbl._config(**HDR_OPT)
@@ -534,7 +573,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
         self.year_idx += step
         self._refresh_series_panel(read_only=True)
 
-    # --------------- rows 更新 ------------------
+    # --------------- data 更新 ------------------
     def _update_rows(self):
 
         opts   = {}
@@ -544,13 +583,13 @@ class PlayerAnalysisWindow(tk.Toplevel):
                 opts[opt]    = param
 
         self.query = Query( self.date_from.isoformat(), self.date_to.isoformat(),
-                                 q_results= True,
-                             q_self_others= True,
+                                     q_results= True,
+                                 q_self_others= True,
                                      player_id= self.player_id,
                                          grade= self.grade_key,
                                 exclude_rookie= [False,False],
                                         **opts                  )
-        self.data_rows  = self.query._pack(for_distribute=True)
+        self.data_rows = self.query._pack(for_distribute=True)
 
         self._render_distribute_table()
 
@@ -659,13 +698,14 @@ class PlayerAnalysisWindow(tk.Toplevel):
             if s["starts"] == 0: cells = ["-"] * len(ROW_KEYS)
             else:                cells = [      s["starts"],        s["series"],
                                            _fmt(s["sc_ave"]),  _fmt(s["st_ave"]),
+                                                s["to_pref"],
                                                 s["to_final"],      s["victory"],
                                                 s["r1"],  s["r2"], s["r3"],
                                                 s["r4"],  s["r5"], s["r6"],
-                                                s["F_L"], s["S_K"],               ]
+                                                s["F_L"],                    ]
 
             for r, val in enumerate(cells, start=1):
-                if (c in [2,3,4]) and (r == 6) and (s["victory"] >= 1):
+                if (c in [2,3,4]) and (r == 7) and (s["victory"] >= 1):
                     self.cells[(r, c)].config(text=wid_txt(val), fg="blue", bg="white", font=(MUI,10,BD))
                 else: self.cells[(r, c)].config(text=wid_txt(val), fg="black", bg="white")
 
@@ -673,99 +713,88 @@ class PlayerAnalysisWindow(tk.Toplevel):
     def _refresh_bar_graph(self):
 
         row = self.query._pack(by_course=True)
-        lb1 = cFr(self.bar, W= 50, H=252) ;lb1._grid(R=0, C=0)
-        fr  = cFr(self.bar, W=240, H=252) ;fr._grid( R=0, C=1)
-        lb2 = cFr(self.bar, W= 30, H=252) ;lb2._grid(R=0, C=2)
+        lb1 = cFr(self.fr_bar_graph, W= 38, H=252) ;lb1._grid(R=0, C=0)
+        fr  = cFr(self.fr_bar_graph, W=250, H=252) ;fr._grid( R=0, C=1)
+        lb2 = cFr(self.fr_bar_graph, W= 32, H=252) ;lb2._grid(R=0, C=2)
 
-        rows2 = self.parent.overall
-        framing_graph(self, fr, [1,2,3,4,5,6], rows1=row, rows2=rows2, W=240, H=246)
+        framing_graph(self, fr, [1,2,3,4,5,6], rows1=row, rows2=self.overall, W=250, H=246)
 
         for ln in range(6):
-            cnt     = row[ln+1]["cnt"]
-            v       = row[ln+1]["st_ave"]
-            fg      = "red" if cnt < 10 else "black"
-            label_A = f"{ln+1} コース"
-            label_B = f"   / {cnt} "
-            label_C = "ー" if v is None else v
+            cnt   = row[ln+1]["cnt"]
+            st    = float(row[ln+1]["st_ave"])
+            fg1   = "red" if st >= 0.20 else "blue" if st <= 0.12 else "black"
+            fg2   = "red" if cnt < 10 else "black"
+            lbl_A = row[ln+1]["st_ave"] or "ー"
+            lbl_B = f" / {cnt} "
 
-            cLbl(lb1, anchor="w", text=label_A, font=(MUI,8   )         ).place(x=0, y=ln*41   )
-            cLbl(lb1, anchor="w", text=label_B, font=(MUI,8,BD), fg=fg, ).place(x=0, y=ln*41+15)
-            cLbl(lb2, anchor="w", text=label_C, font=(MUI,8   )         ).place(x=0, y=ln*41 +5)
+            cLbl(lb1, anchor="w", text=lbl_A, font=(MUI,8,BD), fg=fg1).place(x=0, y=ln*41+8)
+            cLbl(lb2, anchor="w", text=lbl_B, font=(MUI,7,BD), fg=fg2).place(x=0, y=ln*41+8)
 
     #------------------------ 折れ線グラフ描画 -----------------------
     def _refresh_trend_graph(self):
 
         # ----------
-        def _fixed(v:float) -> int:
+        def _fixed(v:float):
             vv = 0.0 if v is None else max(0.0, min(0.4, float(v)))
             return T + YH -int((vv / 0.4) *YH)
         # ----------
-        cv         = self.cv_trend_graph;  cv.delete("all")
+        cv = self.cv_trend_graph ;cv.delete("all")
 
         W, H       = 465, 260
-        L, R, T, B = 23, 20, 5, 26
+        L, R, T, B = 25, 20, 5, 24
         XW, YH     = W -(L+R), H -(T+B)
-
-        data    = self.query._pack(by_series=True, for_trend=True)
-        n       = len(data)
-        step    = XW / max(1, (n-1))
-        xs      = [L + int(round(i * step)) for i in range(n)]
-        ys_sr_c = [T + YH -int((min(max(d["sr_cumltv"], 0.0), 10.0)/ 10.0) * YH) for d in data]
-        ys_sr_s = [T + YH -int((min(max(d["sr_single"], 0.0), 10.0)/ 10.0) * YH) for d in data]
-        ys_st_c = [_fixed(d["st_cumltv"]) if d["st_cumltv"] is not None else None for d in data]
-        ys_st_s = [_fixed(d["st_single"]) if d["st_single"] is not None else None for d in data]
-        show_st = (self.trend_state.get("st_cumltv") or self.trend_state.get("st_single"))
-        show_sr = (self.trend_state.get("sr_cumltv") or self.trend_state.get("sr_single"))
-        grade   = [d["grade"] for d in data]
 
         cv.create_rectangle(L, T, L+XW, T+YH, outline="#a4b7cb", width=1, fill="white")
 
-        if show_sr:                 
-            for yv in [0, 3.0, 6.0, 10]:
-                y = T + YH - int( (yv / 10.0) * YH )
-                cv._crtxt(W-R +5, y, text=f"{yv}", Anc="w", font=(GUI,9)) # 右軸ﾗﾍﾞﾙ
-                if yv == 6.0:
-                    cv.create_line(L, y, XW+L, y, fill="#d7d7d7", width=1)
-                if yv in [3.0]:
-                    cv.create_line(L, y, XW+L, y, fill="#dedede", width=1)
-            if not data:
-                cv.create_text(L+XW / 2, YH+T / 2, text="データなし", font=(MUI, 10))
-                return
+        data = self.query._pack(by_series=True, for_trend=True)
+        if not data:
+            cv.create_text(L+XW / 2, T+YH / 2, text="No data", font=(MUI,11))
+            return
 
-        if show_st:
-            for tv in [0, 0.10, 0.20]:
-                lbl = f"{tv:.2f}"[1:] if tv != 0 else tv
-                y   = _fixed(tv)
-                cv._crtxt(20, y, text=lbl, Anc="e", font=(GUI,9,BD), fill=STC_COL) # 左軸ﾗﾍﾞﾙ
+        n     = len(data)
+        step  = XW / max(1,(n-1))
+        xs    = [L +int(round(i *step)) for i in range(n)]
+        grade = [d["grade"] for d in data]
+
+        show_sr = (self.trend_state["sr_cumltv"] or self.trend_state["sr_single"])
+        show_st = (self.trend_state["st_cumltv"] or self.trend_state["st_single"])
+
+        if show_sr:                  # Y軸ﾗﾍﾞﾙ(右)
+            for yv in [3.0, 6.0, 10]:
+                y = T + YH - int( (yv / 10.0) * YH )
+                cv._crtxt(W-R +5, y, text=f"{yv}", Anc="w", font=(GUI,9))
+                if yv != 10:
+                    cv.create_line(L, y, XW+L, y, fill="#d7d7d7", width=1)
+        if show_st:                   # Y軸ﾗﾍﾞﾙ(左)
             for tv in [0.10, 0.15, 0.20]:
                 y   = _fixed(tv)
                 cv.create_line(L, y, L+XW, y, fill="#d7d7d7", width=1)
+                if tv != 0.15:
+                    cv._crtxt(13, y, text=f"{tv:.2f}"[1:], font=(GUI,9))
 
+        for i, x in enumerate(xs, 1): # X軸ﾗﾍﾞﾙ
+            cv.create_text(x, T+YH+5, text=str(i), anchor="n", font=(GUI,8))
         for i, d in enumerate(data):  # ﾌﾗｲﾝｸﾞ線
             if d["has_F"]:
-                x = xs[i]
-                cv.create_line(x, T, x, T+YH, fill="#FF2A2A", width=1)
+                cv.create_line(xs[i], T, xs[i], T+YH, fill="#FF2A2A", width=1)
         #-----------
         def draw_line(xs, ys, color, line=False):
-            pts = [(xs[i], ys[i]) for i in range(n) if ys[i] is not None]
+            pts = [(xs[i], ys[i]) for i in range(n)]
             for i in range(1, len(pts)):
-                x1,y1 = pts[i-1] ;x2,y2 = pts[i]
+                g = grade[i-1] ;x1, y1 = pts[i-1] ;x2, y2 = pts[i]
                 cv.create_line(x1, y1, x2, y2, fill=color, width=1)
-            for i,(x,y) in enumerate(pts):
-                g = grade[i]
                 if not line:
-                    cv.create_oval(x-1.8, y-1.8, x+1.8, y+1.8, fill=G_COL[g], outline="")          
+                    cv.create_oval(x1-2, y1-2, x1+2, y1+2, fill=G_COL[g], outline="")
         #-----------
-        if self.trend_state.get("sr_cumltv"): draw_line(xs, ys_sr_c, SRC_COL, True)
-        if self.trend_state.get("sr_single"): draw_line(xs, ys_sr_s, SRS_COL)
-        if self.trend_state.get("st_cumltv") and any(v is not None for v in ys_st_c):
-            draw_line(xs, ys_st_c, STR_COL, True)
-        if self.trend_state.get("st_single") and any(v is not None for v in ys_st_s):
-            draw_line(xs, ys_st_s, STC_COL)
+        ys_sr_c = [T +YH -int((min(max(d["sr_cumltv"], 0.0), 10.0)/ 10.0) *YH) for d in data]
+        ys_sr_s = [T +YH -int((min(max(d["sr_single"], 0.0), 10.0)/ 10.0) *YH) for d in data]
+        ys_st_c = [_fixed(d["st_cumltv"] or None) for d in data]
+        ys_st_s = [_fixed(d["st_single"] or None) for d in data]
 
-        # X目盛(節番号)
-        for i, x in enumerate(xs, 1):
-            cv.create_text(x, T+YH+5, text=str(i), anchor="n", font=(GUI, 8))
+        if self.trend_state["sr_cumltv"]: draw_line(xs, ys_sr_c, SRC_COL, True)
+        if self.trend_state["sr_single"]: draw_line(xs, ys_sr_s, SRS_COL)
+        if self.trend_state["st_cumltv"]: draw_line(xs, ys_st_c, STC_COL, True)
+        if self.trend_state["st_single"]: draw_line(xs, ys_st_s, STS_COL)
 
     #-------------------------- 節間 成績 ----------------------------
     def _apply_series_year_state(self):
@@ -779,7 +808,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
         else:                                    self.btn_next.config(state="disable")
 
     #-----------------------  節間成績 更新 --------------------------
-    def _refresh_series_panel(self, read_only:bool= False):
+    def _refresh_series_panel(self, read_only:bool=False):
 
         for w in self.body.winfo_children(): w.destroy()
 
@@ -803,11 +832,11 @@ class PlayerAnalysisWindow(tk.Toplevel):
                 row = self.series_rows[year]
 
         for r, seri in enumerate(reversed(row.values())):
-            d_min, d_max, v_id, title, grade, _, slots = seri.values()
+            d_min, d_max, vid, title, grade, _, slots = seri.values()
 
             fr_grid = cFr(self.body, W=352, H= 172, **TITLE_B, Bd=(1,GR))
             fr_term = cFr(fr_grid,   W=350, H=  20, **TITLE_B, px=1)
-            fr_grde = cFr(fr_grid,   W= 46, H=  20,            px=1)
+            fr_grde = cFr(fr_grid,   W= 45, H=  20,            px=1)
             fr_titl = cFr(fr_grid,   W=300, H=  20, **TITLE_B)
             fr_cell = cFr(fr_grid,   W=350, H= 120)
 
@@ -817,29 +846,30 @@ class PlayerAnalysisWindow(tk.Toplevel):
             fr_titl._grid(R=1, C=1,          py=(0,7))
             fr_cell._grid(R=2, C=0, Cspan=2          )
 
-            fr_grde.Rconf(0, W=1) ;fr_grde.Cconf(0, W=1)
-            fr_term.Rconf(0, W=1) ;fr_term.Cconf(0, W=1)
-            fr_titl.Rconf(0, W=1) ;fr_titl.Cconf(0, W=1)
+            fr_grde.Cconf(0, Min= 45) ;fr_grde.Rconf(0, Min=20)
+            fr_term.Cconf(0, Min=300) ;fr_term.Rconf(0, Min=20)
+            fr_term.Cconf(1, Min= 45)
+            fr_titl.Cconf(0, Min=300) ;fr_titl.Rconf(0, Min=20)
 
             term = self._to_range(d_min, d_max)
 
-            cLbl(fr_term, text=term, **TITLE_BF, font=(MUI,8))._grid(R=0, C=0)
-            cLbl( fr_term, W=6, text=wid_txt(VENUES[v_id-1]), font=(MUI,8), **HDR_BF, Bd=(1,RD), px=7
-                 )._grid(R=0, C=1, px=(67,0))
+            cLbl(fr_term, text=term, **TITLE_BF, font=(MUI,8))._grid(R=0, C=0, px=(0,10))
+            cLbl( fr_term, text=wid_txt(VENUES[vid]), font=(MUI,8), **HDR_BF, Bd=(1,RD), px=3
+                 )._grid(R=0, C=1)
             cLbl(fr_grde, **GOPT[grade], Bd=(2,RA))._grid(R=0, C=0)
-            cLbl( fr_titl, text=title, Anc="w", **GTITLE[grade]
-                 )._grid(R=0, C=0, px=(13,0), py=(6,0))
+            cLbl(fr_titl, text=title, Anc="w", **GTITLE[grade])._grid(R=0, C=0, px=8, py=(3,0))
 
             for col, item in enumerate(slots):
                 d     = item['date'].strip()
-                r_no  = f"{item['r_no']}R" if item['r_no'] else ""
-                frn   = item["fr_no"]
+                r_no  = f"{item['r_no']:2}R" if item['r_no'] else ""
+                frn   = item["frn"]
                 cour  = item["cour"]
                 s_adj = float(abs(item['s_adj'])) if item['s_adj'] else None
                 slit  = f"{s_adj:.2f}"[1:] if s_adj else ""
                 rnk   = convert_rank(item["finish"], item["final"], item["prefnl"])
-                fg2   = ("red" if item["finish"] == "F"               else "black")
-                fg3   = ("red" if item["finish"] in ("F","L","S","K") else "black")
+                opt0  = dict(fg="blue", font=(GUI,8,BD)) if item["final"] or item["prefnl"] else(
+                        dict(fg="black", font=(GUI,8)) )
+                fg2   = "red" if item["finish"] == "F" else "black"
                 bg    = YELL1 if cour == self.course else "white"
                 fr_cell.Cconf(col, Min=25)
 
@@ -847,22 +877,123 @@ class PlayerAnalysisWindow(tk.Toplevel):
                     fr_cell.Rconf(r, Min=30)
 
                     py  = (0,2) if item["final"] and r == 3 else 0
-                    opt = { 0:dict(text=r_no,                    font=(GUI,8   ), Bd=(1,GR)),
-                            1:dict(text=cour, **FRM_COLOR[frn],  font=(GUI,9,BD), Bd=(2,RD)),
-                            2:dict(text=slit, fg=fg2, bg=WHITE,  font=(MUI,8   ), Bd=(1,GR)),
-                            3:dict(**rnk,     fg=fg3, bg=bg,                      Bd=(1,GR)), }
+                    opt = { 0:dict(text=r_no, **opt0,                            Bd=(1,GR)),
+                            1:dict(text=cour, **FRM_COLOR[frn], font=(GUI,9,BD), Bd=(2,RD)),
+                            2:dict(text=slit, fg=fg2, bg=WHITE, font=(MUI,8   ), Bd=(1,GR)),
+                            3:dict(**rnk,             bg=bg,                     Bd=(1,GR)), }
 
                     lbl = cLbl(fr_cell, **opt[r]) ;lbl._grid(R=r, C=col, py=py)
                     if r == 3 and item["finish"]:
-                        lbl.bind("<Button-1>", lambda e, d=d, v=v_id, r=item['r_no']:brouse_replay(d,v,r))
+                        lbl.bind("<Button-1>", lambda e, d=d, v=vid, r=item['r_no']:brouse_replay(d,v,r))
                         lbl._config(Csr="hand2")
 
         self.canvas.configure(scrollregion= self.canvas.bbox("all"))
 
-    # --------------- 優勝実績 (G2以上) 更新 ------------------
+    # --------------- 実績 / コメント 切替・更新 ----------------
+    def _toggle_ach_mode(self):
+
+        if self.cmt_editing:
+            ans = messagebox.askyesno("確認", "編集を破棄して切替えますか？", parent=self)
+            if not ans:
+                return
+            self.cmt_editing = False
+
+        if self.ach_mode == "archive":
+            self.ach_mode = "comment"
+        else:
+            self.ach_mode = "archive"
+
+        self._sync_ach_header_buttons()
+        self._refresh_achievement_panel()
+
+    # --------------------------------------------
+    def _sync_ach_header_buttons(self):
+
+        if self.ach_mode == "comment":
+            self.lb_ach_hdr.config(text="選手 コメント")
+            self.bt_cmt_edit.place(**self.place_info["edit"])
+            self.bt_cmt_save.place(**self.place_info["save"])
+            self.bt_cmt_edit._config( state="disabled" if self.cmt_editing else "normal",
+                                      **(HL_YELL if self.cmt_editing else BTN2_OFF)       )
+            self.bt_cmt_save._config(state="normal" if self.cmt_editing else "disabled")
+        else:
+            self.lb_ach_hdr.config(text="タイトル 実績 一覧")
+            self.bt_cmt_edit.place_forget() 
+            self.bt_cmt_save.place_forget() 
+
+    # --------------------------------------------
+    def _fetch_player_comment(self) -> str:
+
+        row = dal.fetch_one("""
+                   SELECT comment
+                     FROM Players
+                    WHERE player_id = ?
+                   """,
+                   (self.player_id,) )
+
+        if not row: return ""
+        val = row["comment"] if isinstance(row, dict) or hasattr(row, "keys") else row[0]
+        return val or ""
+
+    # --------------------------------------------
+    def _start_comment_edit(self):
+
+        if self.ach_mode != "comment" or self.txt_comment is None:
+            return
+        self.cmt_editing = True
+        self._sync_ach_header_buttons()
+        self.txt_comment.configure( state=tk.NORMAL, bg=WHITE, relief=SK, bd=1)
+        self.txt_comment.focus_set()
+
+    # --------------------------------------------
+    def _save_player_comment(self):
+
+        if self.ach_mode != "comment" or self.txt_comment is None:
+            return
+        new_comment = self.txt_comment.get("1.0", "end-1c")
+
+        dal.execute("""
+            UPDATE Players
+               SET comment   = ?
+             WHERE player_id = ?
+            """,
+            (new_comment, self.player_id) )
+
+        self.cmt_editing = False
+        self._sync_ach_header_buttons()
+        self.txt_comment.configure(state=tk.DISABLED, bg="#F7F9FC", relief="flat", bd=0)
+
+    # --------------------------------------------
+    def _render_comment_panel(self):
+
+        text   = self._fetch_player_comment()
+        state  = tk.NORMAL if self.cmt_editing else tk.DISABLED
+        bg     = WHITE     if self.cmt_editing else "#F7F9FC"
+        relief = SK        if self.cmt_editing else "flat"
+        bd     = 1         if self.cmt_editing else 0
+
+        self.txt_comment = cTxt( self.ach_list, W=44, H=9, wrap=tk.WORD, font=(MUI,9),
+                                 bg=bg, fg=BLACK1, Rel=relief, bd=bd)
+        self.txt_comment.insert("1.0", text)
+        self.txt_comment.configure(state=state)
+        self.txt_comment.place(x=0, y=0, width=376, height=198)
+
+        if self.cmt_editing:
+            self.txt_comment.focus_set()
+
+        self.ach_canvas.configure(scrollregion=self.ach_canvas.bbox("all"))
+
+    # --------------- 優勝実績 (G2以上) / コメント更新 ---------------
     def _refresh_achievement_panel(self):
 
         for w in self.ach_list.winfo_children(): w.destroy()
+        self.txt_comment = None
+
+        self._sync_ach_header_buttons()
+
+        if self.ach_mode == "comment":
+            self._render_comment_panel()
+            return
 
         sql = """
             SELECT e.date,
@@ -887,13 +1018,13 @@ class PlayerAnalysisWindow(tk.Toplevel):
 
         for r, row in enumerate(rows):
             d_disp = self._to_date(row["date"]).strftime("%y/%m/%d")
-            v_name = VENUES[int(row["venue_id"]) -1]
+            v_name = VENUES[int(row["venue_id"])]
             grade  = GRADE[int(row["grade"])]
             title  = row["series_title"]
             bg     = "white" if r %2 == 0 else "#EFEFEF"
             fg     = grade_color[int(row["grade"])]
             fr_row = cFr(self.ach_list, W=381, H=24, bg=bg)
-            fr_row._grid(R=r, C=0, Stk=ALL)
+            fr_row._grid(R=r, C=0)
 
             fr_row.Cconf(3, W=1)
 
@@ -938,35 +1069,35 @@ class PlayerAnalysisWindow(tk.Toplevel):
                                           ("恵まれ",     "恵まれ"),    ],  }
 
         self.lb_totl = cLbl(fr_left, text="", font=(MUI,8,BD), bg="#4A6A9A", fg="white", Bd=(1,RA))
-        self.lb_totl._grid(R=0, C=0, px=1, py=1, Stk=ALL)
+        self.lb_totl._grid(R=0, C=0, px=1, py=1)
         self.lb_totl.bind("<Button-1>",lambda e:self._change_disp())
 
         for rnk in range(1, 7):
             rbtn = cBtn( fr_left, text=f"{rnk} 着", font=(MUI,8), **HDR_OPT,
                              Com=lambda r=rnk: self._toggle_subject_rank(r) )
-            rbtn._grid(R=0, C=rnk, py=(0,1), Stk=ALL)
+            rbtn._grid(R=0, C=rnk, py=(0,1))
             self.dist_refs["rank_btn"][rnk] = rbtn
 
         for c in range(1, 7):
             cbtn = cBtn( fr_left, text=f"{c}コース", font=(MUI,8,BD), **HDR_OPT,
-                              Com=lambda c=c:self._on_subject_course_btn(c) )
-            cbtn._grid(R=c, C=0, px=1, Stk=ALL)
+                              Com=lambda c=c:self._toggle_subject_course(c) )
+            cbtn._grid(R=c, C=0, px=1)
             self.dist_refs["course_btn"][c] = cbtn
 
             for rnk in range(1, 7):
-                cell = cLbl(fr_left, text="", Bd=(1,RD), Anc=CT)
-                cell._grid(R=c, C=rnk, Stk=ALL)
+                cell = cLbl(fr_left, text="", Bd=(1,RD))
+                cell._grid(R=c, C=rnk)
                 self.dist_refs["cells"][(c, rnk)] = cell
 
         for j, (label, keys) in enumerate(self.dist_refs["move_cols"]):
-            cLbl(fr_right, text=label, py=1, font=(MUI,8,BD), **HDR_OPT, Anc=CT
-                 )._grid(R=0, C=j, py=(0,1), Stk=ALL)
+            cLbl(fr_right, text=label, py=1, font=(MUI,8,BD), **HDR_OPT
+                 )._grid(R=0, C=j, py=(0,1))
 
         for r in range(1, 7):
             for c, (label, keys) in enumerate(self.dist_refs["move_cols"]):
                 bg ="#e9e6e6" if r >=2 and c == 0 else "white"
-                cell = cLbl(fr_right, text="", py=1, Bd=(1,RD), Anc=CT, bg=bg)
-                cell._grid(R=r, C=c, Stk=ALL)
+                cell = cLbl(fr_right, text="", py=1, Bd=(1,RD), bg=bg)
+                cell._grid(R=r, C=c)
                 self.dist_refs["move_cells"][(r,label)] = cell
 
         self._render_distribute_table()
@@ -985,14 +1116,6 @@ class PlayerAnalysisWindow(tk.Toplevel):
         mv_all  = self.data_rows["win_move"]
         starts  = self.data_rows["starts"]
 
-        for c, b in self.dist_refs["course_btn"].items():
-            if subj_c == c: b._config(**HL_BLUE)
-            else:           b._config(**HDR_OPT)
-
-        for rk, b in self.dist_refs["rank_btn"].items():
-            if subj_r == rk: b._config(**HL_BLUE)
-            else:            b._config(**HDR_OPT)
-
         total = own_cnt[subj_c][subj_r] if subj_r else starts[subj_c]
         self.lb_totl.config(text=f"{total}")
 
@@ -1004,7 +1127,9 @@ class PlayerAnalysisWindow(tk.Toplevel):
                 if rk <= 3: bg="white"
                 else:       bg="#e9e6e6"
 
-                if c  == subj_c and ((subj_r == 0) or (subj_r != 0 and rk == subj_r)):
+                if subj_c == 0:
+                    v  = own_cnt[c][rk]
+                elif subj_c == c and (subj_r == 0 or subj_r == rk):
                     bg = "#cce8ff"
                     v  = own_cnt[subj_c][rk]
                 elif subj_r == 0:
@@ -1024,13 +1149,18 @@ class PlayerAnalysisWindow(tk.Toplevel):
                 else: text = ""
                 cell.config(text=text, bg=bg, font=f)
 
-        if subj_r in range(1, 7): win_move = self.data_rows["subj_wm"][subj_c][subj_r] or None
-        else:                     win_move = mv_all.get(subj_c, None)
-
-        if win_move is None: win_move = {c:{} for c in range(1, 7)}
-
         for cou in range(1, 7):
+            if subj_r in range(1,7):
+                win_move = self.data_rows["subj_wm"][subj_c][subj_r] or None
+            else:
+                if subj_c == 0:
+                    win_move = mv_all.get(cou, None)
+                else:
+                    win_move = mv_all.get(subj_c, None)
+            if win_move is None:
+                win_move = {c:{} for c in range(1, 7)}
             wmv = win_move.get(cou, {})
+
             for col, (label, key) in enumerate(self.dist_refs["move_cols"]):
                 if cou >= 2 and col == 0: continue
                 lb_wm = self.dist_refs["move_cells"][(cou, label)]
@@ -1050,19 +1180,39 @@ class PlayerAnalysisWindow(tk.Toplevel):
         else:
             self.disp = 1
             self.lb_totl._config(Bd=(1,RA))
+
         self._render_distribute_table()
 
     #-----------------------------------
-    def _on_subject_course_btn(self, c:int):
+    def _toggle_subject_course(self, c:int):
 
-        self.course = c
+        if self.course == c:
+            if self.rank ==0:
+                self.course = 0
+            else: return
+        else:
+            self.course = c
+
+        for c, b in self.dist_refs["course_btn"].items():
+            if self.course == c: b._config(**HL_GREEN)
+            else:                b._config(**HDR_OPT)
+
         self._render_distribute_table()
-
+        self._refresh_series_panel()
     #-----------------------------------
-    def _toggle_subject_rank(self, rk: int):
+    def _toggle_subject_rank(self, rk:int):
 
-        if self.rank == rk: self.rank = 0
-        else:               self.rank = rk
+        if self.rank == rk:
+            self.rank = 0
+        else:
+            if self.course != 0:
+                self.rank = rk
+            else: return
+
+        for rk, b in self.dist_refs["rank_btn"].items():
+            if self.rank == rk: b._config(**HL_GREEN)
+            else:               b._config(**HDR_OPT)
+
         self._render_distribute_table()
 
     #-----------------------------------
@@ -1108,13 +1258,16 @@ class PlayerAnalysisWindow(tk.Toplevel):
 
         return date.fromisoformat(d_frm), date.fromisoformat(d_to)
     # ----------------------------------
-    def _5seasons(self):
+    @staticmethod
+    def _5seasons():
 
-        today = date.today()
-        y = int(today.year)
-        s = (1 if 1 <= today.month <= 6 else 2)
-        if s == 1: y_s = [ (y, 1), (y-1, 2), (y-1, 1), (y-2, 2), (y-2, 1) ]
-        else:      y_s = [ (y, 2), (y,   1), (y-1, 2), (y-1, 1), (y-2, 2) ]
+        year  = date.today().year
+        month = date.today().month
+        y = year if       month <= 10  else year+1
+        s = 2    if (5 <= month <= 10) else 1
+
+        if s == 1: y_s = [(y, 1),(y-1, 2),(y-1, 1),(y-2, 2),(y-2, 1)]
+        else:      y_s = [(y, 2),(y,   1),(y-1, 2),(y-1, 1),(y-2, 2)]
 
         return y_s
     # ----------------------------------

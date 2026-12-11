@@ -211,8 +211,8 @@ class WordReplacerGUI(tk.Tk):
         grouped = {}
 
         for r in self.file_map:
-            cat    = r.get("カテゴリ")     or "未分類"
-            subcat = r.get("サブカテゴリ") or "未分類"
+            cat    = r.get("category") or "未分類"
+            subcat = r.get("subcat")   or "未分類"
             grouped.setdefault(cat, {}).setdefault(subcat, []).append(r)
 
         for cat, subcats in grouped.items():
@@ -224,8 +224,8 @@ class WordReplacerGUI(tk.Tk):
                 lbl_sub.pack(fill="x", padx=15, pady=(3,1))
 
                 for rec in records:
-                    fname     = rec.get("ファイル名", "")
-                    fpath_str = rec.get("実行パス", "")
+                    fname     = rec.get("file_name", "")
+                    fpath_str = rec.get("path", "")
                     
                     var = tk.BooleanVar(value=False)
                     self.file_vars[fpath_str]    = var
@@ -253,8 +253,8 @@ class WordReplacerGUI(tk.Tk):
     #-------------------------------------------------------
     def backup_single_file(self, record:dict, src:Path) -> tuple[bool, str]:
 
-        category = record.get("カテゴリ")     or "Unknown"
-        subcat   = record.get("サブカテゴリ") or "Unknown" 
+        category = record.get("category") or "Unknown"
+        subcat   = record.get("subcat")   or "Unknown" 
         today    = datetime.datetime.now().strftime("%Y%m%d")
         dst_dir  = BACKUP_ROOT / category / subcat / src.stem
 
@@ -314,7 +314,7 @@ class WordReplacerGUI(tk.Tk):
         for fpath_str in target_paths:
             src = Path(fpath_str)
             rec = self.file_records.get(fpath_str, {})
-            fname = rec.get("ファイル名", src.name)
+            fname = rec.get("file_name", src.name)
 
             if not src.exists():
                 self.log(f"× [{fname}] ファイルが存在しません: {fpath_str}", "ERROR")
@@ -385,7 +385,7 @@ class WordReplacerGUI(tk.Tk):
         for fpath_str in target_paths:
             src = Path(fpath_str)
             rec = self.file_records.get(fpath_str, {})
-            fname = rec.get("ファイル名", src.name)
+            fname = rec.get("file_name", src.name)
 
             if not src.exists():
                 self.log(f"× [{fname}] ファイルが存在しません: {fpath_str}", "ERROR")

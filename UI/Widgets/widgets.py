@@ -21,10 +21,9 @@ PLAYER_IMG_CACHE:dict[tuple[int,int,int], "ImageTk.PhotoImage"] = {}
 IMG_CACHE:       dict[tuple[int,int,int], "ImageTk.PhotoImage"] = {}
 
 # ----------------------------
-def _wid(s: str) -> str:
+def _wid(s:str):
 
     hair = "\u200A"
-
     return hair.join(list(s))
 
 #  ============================== グラフ表示 ===================================
@@ -52,7 +51,8 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
 
     for lane in range(1,7):
 
-        sL = (lane -1) *lane_H +2  ;eL = sL +lane_H
+        sL = (lane -1) *lane_H +2
+        eL = sL +lane_H
 
         cv.create_rectangle(0, sL, W, eL, fill=(subj_col if lane == s_lane else lane_col))
 
@@ -79,7 +79,6 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
                         rate1 = nz(rows2[lane]["rate"][1])
                         rate2 = nz(rows2[lane]["rate"][2])
                         rate3 = nz(rows2[lane]["rate"][3])
-
                     else:
                         rate1 = nz(own_rows[lane]["rate"][1])
                         rate2 = nz(own_rows[lane]["rate"][2])
@@ -96,19 +95,18 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
                     rate3 = nz(oth_rows[oth_lane][lane][3])
 
                     c1, c2, c3 = colorA, colorB, colorC
-                    total      = rate1 + rate2 + rate3
-                    o_a_total  = rows2[lane]["rate"][1] +rows2[lane]["rate"][2] +rows2[lane]["rate"][3]
-                    edge       = "red" if  total < o_a_total*0.65 else ("blue"
-                                       if  total > o_a_total*1.25 else EDGE2   )
-                    print(rows2[lane]["cnt"])
+                    total      = rate1 +rate2 +rate3
+                    oa_total   = rows2[lane]["rate"][1] +rows2[lane]["rate"][2] +rows2[lane]["rate"][3]
+                    edge       = ( "red"  if total < oa_total *0.65 else
+                                   "blue" if total > oa_total *1.25 else EDGE2 )
 
                     s_y  = cy
                     e_y  = s_y +4
-                    cy  += 4 + gap
+                    cy  += 4 +gap
 
-                seg1 =        int(W * rate1)
-                seg2 = seg1 + int(W * rate2)
-                seg3 = seg2 + int(W * rate3)
+                seg1 =       int(W * rate1)
+                seg2 = seg1 +int(W * rate2)
+                seg3 = seg2 +int(W * rate3)
 
                 if seg1 > 0:
                     cv.create_rectangle(   0, s_y, seg1, e_y, fill=c3, outline=edge, width=1)
@@ -118,8 +116,8 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
                     cv.create_rectangle(seg2, s_y, seg3, e_y, fill=c1, outline=edge, width=1)
 
         else:
-            s1 = sL +15 ;e1 = s1 +11       # ｸﾞﾗﾌ1 始端/終端(Y)
-            s2 = e1 +1  ;e2 = s2 +6        # ｸﾞﾗﾌ2 始端/終端(Y)
+            s1 = sL +15 ;e1 = s1 +11   # ｸﾞﾗﾌ1 始端/終端(Y)
+            s2 = e1 +1  ;e2 = s2 +6    # ｸﾞﾗﾌ2 始端/終端(Y)
             edge = EDGE1
             wid  = 1
 
@@ -133,15 +131,15 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
                 rate3 = nz(oth_rows[s_lane][lane][3])
 
                 if s_lane != 0:
-                    total     = rate1 + rate2 + rate3
-                    o_a_total = rows2[lane]["rate"][1] + rows2[lane]["rate"][2] + rows2[lane]["rate"][3]
-                    edge = "red" if  total < o_a_total*0.65 else ("blue"
-                                 if  total > o_a_total*1.25 else EDGE1   )
-                    wid  = 2 if edge == "blue" else 1
+                    total    = rate1 +rate2 +rate3
+                    oa_total = rows2[lane]["rate"][1] +rows2[lane]["rate"][2] +rows2[lane]["rate"][3]
+                    edge     = ( "red"  if total < oa_total *0.65 else
+                                 "blue" if total > oa_total *1.25 else EDGE1 )
+                    wid      = 2 if edge == "blue" else 1
 
-            seg1 =       int(W * rate1)
-            seg2 = seg1 +int(W * rate2)
-            seg3 = seg2 +int(W * rate3)
+            seg1 =       int(W *rate1)
+            seg2 = seg1 +int(W *rate2)
+            seg3 = seg2 +int(W *rate3)
 
             cv.create_rectangle(       0, s1, seg1, e1, fill=color3, outline=edge, width=wid)
             if seg2 != seg1:
@@ -150,9 +148,9 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
                 cv.create_rectangle(seg2, s1, seg3, e1, fill=color1, outline=edge, width=wid)
 
             if rows2:
-                rateA = nz(rows2[lane]["rate"][1]) ;segA =        int(W * rateA)
-                rateB = nz(rows2[lane]["rate"][2]) ;segB = segA + int(W * rateB)
-                rateC = nz(rows2[lane]["rate"][3]) ;segC = segB + int(W * rateC)
+                rateA = nz(rows2[lane]["rate"][1]) ;segA =       int(W *rateA)
+                rateB = nz(rows2[lane]["rate"][2]) ;segB = segA +int(W *rateB)
+                rateC = nz(rows2[lane]["rate"][3]) ;segC = segB +int(W *rateC)
 
                 cv.create_rectangle(       0, s2, segA, e2, fill=colorC, outline=EDGE2, width=1)
                 if segB != segA:
@@ -175,7 +173,7 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
         base_w   = img.width()
         img      = Image.open(fpath).convert("RGBA")
         w0, h0   = img.size
-        target_h = max(1, int(h0 * (target_w / w0))) -4
+        target_h = max(1, int(h0 *(target_w / w0))) -4
         pil      = img.resize((target_w, target_h), Image.LANCZOS)
         tkimg    = ImageTk.PhotoImage(pil)
 
@@ -202,17 +200,16 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
     fig_frame._img_refs.append(bg_img) 
     cv.create_image(0, 0, image=bg_img, anchor="nw")
 
-    sec_range  = [ -6, -5, -4, -3, -2, -1, 0, 1, 1.5]
+    sec_range  = [ -6, -5, -4, -3, -2, -1, 1, 1.5]
     px_per_sec = W / 0.75
-    zero_x     = px_per_sec * 0.6 +adW
-    target_w   = int(px_per_sec * 0.15)
-
-    cv.create_line(zero_x, 0, zero_x, H, fill="#d58b36", width=1) # ｽﾘｯﾄﾗｲﾝ
+    zero_x     = px_per_sec*0.6 +adW
+    target_w   = int(px_per_sec *0.15)
 
     for k in sec_range:
-        x = zero_x + (k * 0.1 * px_per_sec)
-        if x == zero_x: continue
+        x = zero_x +(k *0.1 *px_per_sec)
         cv.create_line(x, 0, x, H, fill="#00ceff", width=1)       # 0.1秒線
+
+    cv.create_line(zero_x, 0, zero_x, H, fill="#d58b36", width=1) # ｽﾘｯﾄﾗｲﾝ
 
     cv._drag_data = {"item":None, "x":0, "lane":None}
     cv._init_data = {}
@@ -231,58 +228,46 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
     def on_motion(event):
         item = cv._drag_data.get("item")
         if item:
-            dx = event.x - cv._drag_data["x"]
+            dx   = event.x -cv._drag_data["x"]
             lane = cv._drag_data["lane"]
             
             cv.move(item, dx, 0)
             cv._drag_data["x"] = event.x
             
-            coords = cv.coords(item)
+            coords  = cv.coords(item)
             right_x = coords[0]
-            new_st = (zero_x + 5 - right_x) / px_per_sec
-            
-            # --- 1. ST値の更新表示 ---
-            txt1_item = cv.find_withtag(f"text1_{lane}")
-            if txt1_item:
-                tx = f"{new_st:.2f}"
-                txt = f"{tx[1:]}" if new_st >= 0 else f"{tx[2:]}"
-                t_col = "red" if new_st < 0 else "black"
-                cv.itemconfig(txt1_item[0], text=_wid(list(txt)), fill=t_col)
+            new_st  = (zero_x +5 -right_x) / px_per_sec
+            item_1  = cv.find_withtag(f"text1_{lane}")
+            item_2  = cv.find_withtag(f"text2_{lane}")
 
-            # --- 2. 加減値(text2)の更新表示 ---
-            txt2_item = cv.find_withtag(f"text2_{lane}")
+            if item_1:                          # --- ST値(text1)の更新表示
+                txt  = f"{new_st:.2f}"[1:] if new_st >= 0 else f"{new_st:.2f}"[2:]
+                fill = "red" if new_st < 0 else "black"
+                cv.itemconfig(item_1[0], text=_wid(list(txt)), fill=fill)
 
-            if txt2_item and lane in cv._init_data:
-                init_v   = cv._init_data[lane]["st"]
-                init_st  = float(init_v) if init_v != "" else 0.47
-                diff_st  = new_st - init_st
-                diff_val = int(round(diff_st * 100))
-                
-                if diff_val == 0:
-                    cv.itemconfig(txt2_item[0], text="", fill="black")
-                else:
-                    if diff_val > 0:
-                        diff_txt = f"+{diff_val}"
-                        diff_col = "red"
-                    else:
-                        diff_txt = f"{diff_val}"
-                        diff_col = "blue"
-                        
-                    cv.itemconfig(txt2_item[0], text=_wid(list(diff_txt)), fill=diff_col)
+            if item_2 and lane in cv._init_data: # --- 加減値(text2)の更新表示
+                init_v  = cv._init_data[lane]["st"]
+                init_st = float(init_v) if init_v != "" else 0.47
+                st      = new_st -init_st
+                val     = int(round(st *100))
+                opt     = ( dict(txt="",                    fill="black") if val == 0 else
+                            dict(txt=_wid(list(f"+{val}")), fill="red")   if val  > 0 else
+                            dict(txt=_wid(list(f"{val}")),  fill="blue")                   )
+                cv.itemconfig(txt2_item[0], **opt)
     #---------------
     def on_release(event):
         item = cv._drag_data.get("item")
         if item:
-            lane = cv._drag_data["lane"]
-            coords = cv.coords(item)
+            lane    = cv._drag_data["lane"]
+            coords  = cv.coords(item)
             right_x = coords[0]
-            new_st = (zero_x + 5 - right_x) / px_per_sec
-            
-            frno = frame_order[lane-1]
+            new_st  = (zero_x +5 -right_x) / px_per_sec
+            frno    = frame_order[lane-1]
+
             if rowA and frno in rowA:
                 rowA[frno] = str(round(new_st, 2))
-                
-            cv._drag_data = {"item": None, "x": 0, "lane": None}
+
+            cv._drag_data = {"item":None, "x":0, "lane":None}
     #---------------
     def reset_slit():
         if not cv._init_data: return
@@ -294,16 +279,16 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
 
             boat_item = cv.find_withtag(f"boat_{lane}")
             if boat_item:
-                cy = (lane - 1) * row_h + row_h // 2 + 3
+                cy = (lane -1)*row_h +(row_h // 2) +3
                 cv.coords(boat_item[0], init["right_x"], cy)
 
-            txt1_item = cv.find_withtag(f"text1_{lane}")
-            txt2_item = cv.find_withtag(f"text2_{lane}")
+            item_1 = cv.find_withtag(f"text1_{lane}")
+            item_2 = cv.find_withtag(f"text2_{lane}")
 
-            if txt1_item:
-                cv.itemconfig(txt1_item[0], text=_wid(list(init["txt"])), fill=init["t_col"])
-            if txt2_item:
-                cv.itemconfig(txt2_item[0], text="", fill=init["t_col"])
+            if item_1:
+                cv.itemconfig(item_1[0], text=_wid(list(init["txt"])), fill=init["fill"])
+            if item_2:
+                cv.itemconfig(item_2[0], text="", fill=init["fill"])
     #---------------
     fig_frame.reset_figure = reset_slit
 
@@ -319,34 +304,26 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
         frno = frame_order[lane-1]
         v    = rowA[frno] if rowA else rowB[frno]["st"]
 
-        if v == None: continue
-        if frno in self.is_absent: continue
+        if v == None or frno in self.is_absent: continue
 
-        st       = float(v) if v != "" else 0.47
-        right_x  = zero_x -(st * px_per_sec) +5
-        boat_img = load_scaled_boat(frno, target_w)
-        cy       = (lane - 1) * row_h + row_h // 2 +3
+        st        = float(v) if v != "" else 0.47
+        right_x   = zero_x -(st *px_per_sec) +5
+        boat_img  = load_scaled_boat(frno, target_w)
+        cy        = (lane -1) *row_h +row_h // 2 +3
+        boat_tags = (f"boat_{lane}", "draggable") if rowA else (f"boat_{lane}",)
 
         fig_frame._img_refs.append(boat_img) 
 
-        boat_tags = (f"boat_{lane}", "draggable") if rowA else (f"boat_{lane}",)
         cv.create_image(right_x, cy, image=boat_img, anchor="e", tags=boat_tags)
 
-        if v == "":
-            txt = " ー"
-        else:
-            tx  = f"{st:.2f}"
-            txt = f"{tx[1:]}" if st >= 0 else f"{tx[2:]}"
+        txt  = " ー" if v == "" else f"{st:.2f}"[1:] if st >= 0 else f"{st:.2f}"[2:]
+        fill = "red" if st < 0 or st >= 0.20 else "#0000FF" if st <= 0.12 else "black"
 
-        t_col = "red" if st < 0 else "black"
-        cv.create_text( 241+adW, (lane-1)*44+22, text=_wid(list(txt)), fill=t_col,
+        cv.create_text( 238+adW, (lane-1)*44+22, text=_wid(list(txt)), fill=fill,
                                           font=(GUI,10,BD), tags=(f"text1_{lane}",) )
-        cv.create_text( 217+adW, (lane-1)*44+23, text="",              fill=t_col,
+        cv.create_text( 215+adW, (lane-1)*44+23, text="",              fill=fill,
                                           font=(GUI, 9,BD), tags=(f"text2_{lane}",) )
-        cv._init_data[lane] = {      "st":v,
-                                "right_x":right_x,
-                                    "txt":txt,
-                                  "t_col":t_col    }
+        cv._init_data[lane] = { "st":v, "right_x":right_x, "txt":txt, "fill":fill }
 
         if rowB and rowB[frno]["opt"]:
             opt = rowB[frno]["opt"]

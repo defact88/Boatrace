@@ -133,10 +133,13 @@ class SummarizeTodayInfo:
                         late_tasks.append( Task( kind="before", run_at=now, d=d,
                                                  venue_id=v_id, race_no=rno, meta={"prio":0} ) )
                     else:
-                        if rno == 1: run_d =      deadline -timedelta(minutes=15)
-                        else:        run_d = prev_deadline +timedelta(minutes=OFFSET_BEFORE)
-                        new_tasks.append( Task( kind="before", run_at=run_d, d=d,
-                                                venue_id=v_id, race_no=rno, meta={"prio":1} ) )
+                        run_d = deadline -timedelta(minutes=30)
+                        if rno == 1:
+                            next = deadline -timedelta(minutes=15)
+                        else:
+                            next = prev_deadline +timedelta(minutes=OFFSET_BEFORE)
+                        new_tasks.append( Task( kind="before", run_at=run_d, d=d, venue_id=v_id,
+                                                race_no=rno, meta={"prio":1, "next":next} ) )
                 #-------------
                 if v_id in ORI_VENUES and not self._exists_oriten(d, v_id, rno):
                     if now > deadline:
@@ -237,10 +240,13 @@ class SummarizeTodayInfo:
                     late_tasks.append( Task( kind="before", run_at=now, d=d,
                                              venue_id=v_id, race_no=rno, meta={"prio":0} ) )
                 else:
-                    if rno == 1: run_d =      deadline -timedelta(minutes=15)
-                    else:        run_d = prev_deadline +timedelta(minutes=OFFSET_BEFORE)
-                    new_tasks.append( Task( kind="before", run_at=run_d, d=d,
-                                            venue_id=v_id, race_no=rno, meta={"prio":1} ) )
+                    run_d = deadline -timedelta(minutes=30)
+                    if rno == 1:
+                        next = deadline -timedelta(minutes=15)
+                    else:
+                        next = prev_deadline +timedelta(minutes=OFFSET_BEFORE)
+                        new_tasks.append( Task( kind="before", run_at=run_d, d=d, venue_id=v_id,
+                                              race_no=rno, meta={"prio":1, "next":next} ) )
             #-----------------
             if ( v_id in ORI_VENUES and not self._exists_oriten(d, v_id, rno)
                                     and not self._has_task("oriten", d, v_id, rno) ):
@@ -415,7 +421,10 @@ class SummarizeTodayInfo:
                         return
                     ok = self._exec_before(t)
                     if not ok:
-                        t.next_try = now + timedelta(seconds=RETRY_BEF)
+                        if t.tries == 0:
+                            t.next_try = t.meta["next"]
+                        else:
+                            t.next_try = now + timedelta(seconds=RETRY_BEF)
                         print( f"[    info    ] 【 before 】[{VENUES[t.venue_id-1]} {t.race_no:02}R]"
                                f"  retry at [{to_date(t.next_try).strftime('%H:%M:%S')}]"                   )
                 #-------------

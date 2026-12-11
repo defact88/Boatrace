@@ -26,6 +26,10 @@ RE_FINAL = re.compile(    r"(?<!準)"
 
 IMPACT = ["プロペラ","ピストン","シリンダ","シャフト","キャリボ"]
 
+GUI, MUI, HNH, CBR = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambria"
+GR, SD, RD, RA, BD = "groove", "solid", "ridge", "raised", "bold"
+ALL, CT            = "nsew", "center"
+
 FRAME_COLORS   = { 0: dict(bg="white",   fg="#000000"),
                    1: dict(bg="#FFFFFF", fg="#000000"),
                    2: dict(bg="#000000", fg="#FFFFFF"),
@@ -34,17 +38,16 @@ FRAME_COLORS   = { 0: dict(bg="white",   fg="#000000"),
                    5: dict(bg="#FFD400", fg="#000000"),
                    6: dict(bg="#008A2E", fg="#FFFFFF"), }
 
+SLIT_OPT       = { 0:dict(fg="red",   font=(MUI,8)),
+                   1:dict(fg="#0033FF",  font=(MUI,8,BD)),
+                   2:dict(fg="black", font=(MUI,8)),    }
+
 RNK_BY_C_POINT = { 1:{1:0, 2:-1, 3:-2, 4:-3, 5:-3, 6:-4},
                    2:{1:2, 2: 0, 3: 0, 4:-1, 5:-2, 6:-3},
                    3:{1:2, 2: 0, 3: 0, 4:-1, 5:-2, 6:-3},
                    4:{1:3, 2: 1, 3: 0, 4: 0, 5:-1, 6:-2},
                    5:{1:4, 2: 3, 3: 1, 4: 0, 5: 0, 6:-1},
                    6:{1:5, 2: 3, 3: 2, 4: 1, 5: 0, 6:-1}, }
-
-GUI, MUI, HNH, CBR = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambria"
-GR, SD, RD, RA, BD = "groove", "solid", "ridge", "raised", "bold"
-ALL, CT            = "nsew", "center"
-"#E9F1F2"
 
 BG_COL  = "#F0F4FA"
 HL_BLU  = "#D0E3FF"
@@ -53,7 +56,8 @@ WHITE   = "#FFFFFF"
 BLACK   = "#000000"
 HDR_BG  = "#2B4A7A"
 BTN_BG  = "#4A6A9A"
-RN_OPT  = dict(bg="#e4ecff", fg="BLACK", Bd=(1,GR))
+RN_OPT  = { 0:dict(bg="#e4ecff", fg="#333333", Bd=(1,GR), HLbg="black",   HLth=0),
+            1:dict(bg="#e4ecff", fg="#3000ff", Bd=(1,GR), HLbg="#3000ff", HLth=1) }
 
 HDR_B   = dict(bg=HDR_BG)
 HDR_BF  = dict(bg=HDR_BG, fg=WHITE)
@@ -252,6 +256,7 @@ def _assign_series_idx(self, slots, lineup):
         SELECT r.date,
                e.player_id,
                r.race_no,
+               r.is_prefinal,
                e.frame_no,
                e.course,
                e.slit_ADJ,
@@ -284,15 +289,15 @@ def _assign_series_idx(self, slots, lineup):
     # --------------
     def _conv_one(row):
 
-        slit = row["slit_ADJ"]
         A    = row["race_no"]
         B    = row["course"]
-        C    = ((f"{slit:.2f}").strip('-'))[1:] if slit else ""
+        C    = row["slit_ADJ"]
         D    = row["finish_rank"] or row["fault_code"]
         E    = row["frame_no"]
         F    = [s.strip("×１２３４") for s in (row["repr"] or "").split(",") if s]
+        G    = row["is_prefinal"]
 
-        return (A, B, C, D, E, F)
+        return (A, B, C, D, E, F, G)
     # --------------
     for lane in range(1, 7):
         p_id  = lineup[self.frame_order[lane -1]]
@@ -315,22 +320,25 @@ def _assign_series_idx(self, slots, lineup):
             L = _conv_one(row[0]) if len(row) >= 1 else None
             R = _conv_one(row[1]) if len(row) >= 2 else None
 
-            if L: _paint_abcd(self, cells[i*2   ], L[0], L[1], L[2], L[3], L[4], L[5], d_iso)
-            if R: _paint_abcd(self, cells[i*2 +1], R[0], R[1], R[2], R[3], R[4], R[5], d_iso)
+            if L: _paint(self, cells[i*2   ], L[0], L[1], L[2], L[3], L[4], L[5], L[6], d_iso)
+            if R: _paint(self, cells[i*2 +1], R[0], R[1], R[2], R[3], R[4], R[5], L[6], d_iso)
 
 # ----------------------------------------------------------
-def _paint_abcd(self, cells:list, r_no:int, cou:int, st:str, rnk:str, f_no:int, rep:int, d:str):
+def _paint(self, cells:list, r_no:int, c:int, st:str, rnk:str, frn:int, rep:int, pf:int, d:str):
 
-    col = FRAME_COLORS[f_no]
-    fg  = "red" if rnk in ("F", "L", "S", "K") else "black"
-    opt = dict(   bg="#fffdbb"    if len(rep)                      else "white",
-                  fg="red"        if any(p in rep for p in IMPACT) else "black",
-                  font=(MUI,8,BD) if any(p in rep for p in IMPACT) else (MUI,8) )
+    col   = FRAME_COLORS[frn]
+    fg    = "red" if rnk in ("F","L","S","K") else "black"
+    s_opt = SLIT_OPT[0 if rnk in ("F","L","S","K") or st >= 0.20 else 1 if st < 0.10 else 2]
+    opt   = dict( bg="#fffdbb"    if len(rep)                      else "white",
+                fg="red"        if any(p in rep for p in IMPACT) else "black",
+                font=(MUI,8,BD) if any(p in rep for p in IMPACT) else (MUI,8) )
+    txt = w_txt(f"{r_no}R")
+    st  = ((f"{st:.2f}").strip('-'))[1:] if st else ""
 
-    cells[0]._config(text=w_txt(f"{r_no}R"), font=(GUI,8,BD), **RN_OPT, Csr="hand2")
-    cells[1]._config(text=cou,               font=(MUI,8,BD), **col, Bd=(3,GR))
-    cells[2]._config(text=st,                font=(MUI,8),    fg=fg, bg=WHITE, Bd=(1,GR))
-    cells[3]._config(text=rnk,               font=(MUI,8,BD), fg=fg, bg=WHITE, Bd=(1,GR), Csr="hand2")
+    cells[0]._config(text=txt, font=(GUI,8,BD), **RN_OPT[pf], Csr="hand2")
+    cells[1]._config(text=c,   font=(MUI,8,BD), **col, Bd=(2,GR))
+    cells[2]._config(text=st,                 **s_opt, bg=WHITE, Bd=(1,GR))
+    cells[3]._config(text=rnk, font=(MUI,8,BD), fg=fg, bg=WHITE, Bd=(1,GR), Csr="hand2")
     cells[4]._config(text=len(rep) if rep else "",  **opt, Bd=(1,GR))
     cells[3].bind("<Button-1>", lambda e:self._reload_for(d, self.venue_id, r_no, result=True))
     cells[0].bind("<Button-1>", lambda e:brouse_replay(d, self.venue_id, r_no))

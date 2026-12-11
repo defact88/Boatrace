@@ -129,7 +129,7 @@ class SeleniumBuyer:
     def _navigate_to_login(self):
 
         self.driver.set_window_size(1200, 950)
-        self.driver.set_window_position(1000, 450)
+        self.driver.set_window_position(1500,90)
 
         self.driver.get(LOGIN_URL)
         logger.info(f"ログインページ アクセス")

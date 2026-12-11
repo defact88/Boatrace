@@ -175,7 +175,7 @@ def load_schedule_lines(year:int):
     return lines
 
 # ------------------- ﾚﾃﾞｨｰｽCC/ﾁｬﾚﾝｼﾞｶｯﾌﾟ個別UPSERT ------------------
-def upsert_cc_lcc(schedule:list, overwrite:bool):
+def upsert_cc_lcc(schedule:list, overwrite:bool, quiet_mode:bool):
 
     processed_cnt, upd_g2, upd_sg = 0, 0, 0
     targets = {(dd, fd, vid) for (dd, fd, vid, _, _, title) in schedule if CC_LCC.search(title)}
@@ -223,7 +223,7 @@ def upsert_cc_lcc(schedule:list, overwrite:bool):
                     sql += " AND grade IS NULL"
                 upd_sg += dal.execute(sql, (race_id,))
 
-    if processed_cnt:
+    if processed_cnt and not quiet_mode:
         summs = f"( {exe_dates[0]:>}～{exe_dates[-1]} )\t{len(exe_dates)}日間：総更新数"
 
         print(f"SG\t{pad_display('チャレンジカップ',30)}\t{VENUES[venue_id]}\t{summs}{upd_sg}")
@@ -232,7 +232,7 @@ def upsert_cc_lcc(schedule:list, overwrite:bool):
     return upd_g2, upd_sg, processed_cnt
 
 # ----------------- クイーンズCLIMAX(PG1)個別 UPSERT -----------------
-def upsert_climax(schedule:list, overwrite:bool):
+def upsert_climax(schedule:list, overwrite:bool, quite_mode:bool):
     # --------------
     def _get_title_held(_date:str, venue_id:int, race_no:int):
 
@@ -321,15 +321,15 @@ def upsert_climax(schedule:list, overwrite:bool):
                            {where_null}
                                 """,
                                 (venue_id, dt_str, rno))
-
             total_updated += updated
 
-            print(f"PG1\t{pad_display(title, 30)}\t{VENUES[venue_id]}\t"
-                  f"( {due_date}～{final_date} )\t{day}日間：総更新数{updated}")
+            if not quite_mode:
+                print(f"PG1\t{pad_display(title, 30)}\t{VENUES[venue_id]}\t"
+                      f"( {due_date}～{final_date} )\t{day}日間：総更新数{updated}")
 
-        else:
-            print(f"[Q_CLIMAX] 警告: 8レース確定できず (trial={trials_found}, "
-                  f"finals={finals_found} {title} ({due_date}～{final_date})")
+            else:
+                print(f"[Q_CLIMAX] 警告: 8レース確定できず (trial={trials_found}, "
+                      f"finals={finals_found} {title} ({due_date}～{final_date})")
 
     return total_updated, processed_cnt
 
@@ -458,14 +458,14 @@ def upsert_Grade( year:int, date_from:str=None, date_to:str=None,
             log.write( f"{summs1}\t{summs2} ★★ 警告:期間超過 days = {len(exe_date)} ★★\n")
             bad_days += 1
 
-        n = upsert_event_grade(v_id, exe_date, g_num, overwrite=overwrite)
+        n = upsert_event_grade(v_id, exe_date, g_num, overwrite)
         log.write(f"{summs1}\t{summs2}\t{len(exe_date)}日間：総更新数{n}\n")
 
         if g_num in cnt_upserted_gr:
             cnt_upserted_gr[g_num] += n
 
-    if cc_esc: upd_g2, upd_sg, exe_cc = upsert_cc_lcc(lines, overwrite=overwrite)
-    if qc_esc: upd_qc, exe_qc         = upsert_climax(lines, overwrite=overwrite)
+    if cc_esc: upd_g2, upd_sg, exe_cc = upsert_cc_lcc(lines, overwrite, quiet_mode)
+    if qc_esc: upd_qc, exe_qc         = upsert_climax(lines, overwrite, quiet_mode)
 
     cnt_upserted_gr[4] += upd_qc
     cnt_upserted_gr[2] += upd_g2
@@ -501,15 +501,15 @@ def upsert_Grade( year:int, date_from:str=None, date_to:str=None,
            f" 全ｸﾞﾚｰﾄﾞ既存総数: {total_gr_aft}\n"
            f"     開催日数異常: {bad_days}\n"      )
 
-    if exe_cc:
-        print(  "[ CC/LCC 別処理 ]\n"
-               f"対象開催:{exe_qc}  G2 更新:{upd_g2}  SG 更新:{upd_sg}" )
-    if exe_qc:
-        print(  "[Q_CLIMAX 別処理]\n"
-               f"対象開催:{exe_qc}  PG1 更新:{upd_qc}\n"
-                "\n===DB内総数 実行前 >> 実行後／今回更新数===" )
-
     if not quiet_mode:
+        if exe_cc:
+            print(  "[ CC/LCC 別処理 ]\n"
+                   f"対象開催:{exe_qc}  G2 更新:{upd_g2}  SG 更新:{upd_sg}" )
+        if exe_qc:
+            print(  "[Q_CLIMAX 別処理]\n"
+                   f"対象開催:{exe_qc}  PG1 更新:{upd_qc}\n"
+                    "\n===DB内総数 実行前 >> 実行後／今回更新数===" )
+
         for i in range(6):
             before   = grades_bfr.get(i, 0)
             after    = grades_aft.get(i, 0)

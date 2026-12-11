@@ -229,12 +229,12 @@ def upsert_Races(venue_id:int, body:str, filename:str, overwrite:bool=False):
         is_final   = _is_final(race_title) if race_title else None
 
         to_upsert( dict(
-            race_id  = can_rid, date         = date_iso, venue_id    = venue_id,
-            race_no  = race_no, day_no       = day_no,   race_title  = race_title,
-            grade    = grade,   series_title = s_title,  weather     = None,
-            wind_dir = None,    wind_spd     = None,     wave_hgt    = None,
-            distance = None,    is_final     = is_final, is_prefinal = 0,     
-            status   = "cancelled",                                               ))
+            race_id  =can_rid, date         =date_iso, venue_id    =venue_id,
+            race_no  =race_no, day_no       =day_no,   race_title  =race_title,
+            grade    =grade,   series_title =s_title,  weather     =None,
+            wind_dir =None,    wind_spd     =None,     wave_hgt    =None,
+            distance =None,    is_final     =is_final, is_prefinal =0,     
+            status   = "cancelled",                                             ))
 
         cnt_canc += 1
 
@@ -248,18 +248,19 @@ RE_RESULT_HEAD = re.compile(r"^\s*着\s+艇\s+登番", re.M)
 RE_ROW_LINE    = re.compile(r"""
     ^\s*
     (?P<head>(?:\d{2}|F|L[01]|K[01]?|S[012])) \s+
-    (?P<frame_no>[1-6])      \s+
-    (?P<player_id>\d{4})     \s+
-    (?P<name>.{1,16}?)       \s+
-    (?P<motor_no>\d{1,3})    \s+
-    (?P<boat_no>\d{1,3})     \s+
+    (?P<frame_no>[1-6])  \s+
+    (?P<player_id>\d{4}) \s+
+    (?P<name>.{1,16}?)   \s+
+    (?P<motor_no>\d{1,3})\s+
+    (?P<boat_no>\d{1,3}) \s+
     (?:K|\s*)
     (?P<exhibition>(?:\d{1,2}\.\d{2})|(?:\s+\.\s{2})) \s+
     (?P<course>(?:[1-6]|\s)) \s+
     (?:F|L|K|\s)
     (?P<st>(?:\d\.\d{2})|(?:\s\.\s{2})) \s+
     (?P<race_time>(?:\d\.\d{2}\.\d)|(?:\s+\.\s{2}\.\s)) ?\s*$
-""", re.X | re.M)
+    """,
+    re.X | re.M)
 
 #-----------------------------
 def _parse_time(s:str):
@@ -268,18 +269,11 @@ def _parse_time(s:str):
 
     return float(s) if s and s[0].isdigit() else None
 
-#-----------------------------
-def _parse_course(s:str):
-
-    s = s.strip()
-
-    return int(s) if s.isdigit() else None
-
 #-------------------------------------------------
 def _subblocks_by_race(body:str):
 
-    ms                            = list(RE_ENTRY_HEAD.finditer(body))
-    subs:List[Tuple[int,int,int]] = []
+    ms   = list(RE_ENTRY_HEAD.finditer(body))
+    subs = []
 
     for i, m in enumerate(ms):
         rno   = int(m.group(1))
@@ -312,7 +306,7 @@ def _parse_fin_head(head:str):
     return None, None, None
 
 #-------------------------------------------------
-def _not_all_ladies(c:dal.transaction, race_id:int) -> bool:
+def _not_all_ladies(c:dal.transaction, race_id:int):
 
     row = c.execute("""
         SELECT 1
@@ -363,7 +357,7 @@ def upsert_entry(c:dal.transaction, race_id:int, venue_id:int, e:Dict):
 
              VALUES( :race_id,    :entry_id,    :venue_id, :race_no,  :date, 
                      :frame_no,   :player_id,   :course,   :win_move, :finish_rank,
-                     :fault_code, :fault_level, :motor_no, :boat_no,  :slit_ADJ,    :race_time )
+                     :fault_code, :fault_level, :motor_no, :boat_no,  :slit_ADJ,  :race_time )
 
             ON CONFLICT(entry_id) DO UPDATE SET
                 race_id     = excluded.race_id,
@@ -423,7 +417,7 @@ def upsert_Race_entries(venue_id:int, body:str, date_iso:str):
                 entry_id   = race_id*10 + frame_no
                 player_id  = int(r.group("player_id"))
                 head       =     r.group("head").strip()
-                course     = _parse_course(r.group("course"))
+                course     = r.group("course").strip()
                 motor_no   = int(r.group("motor_no"))
                 boat_no    = int(r.group("boat_no"))
                 finish_rank, fault_code, fault_level = _parse_fin_head(head)
@@ -453,13 +447,12 @@ def upsert_Race_entries(venue_id:int, body:str, date_iso:str):
                                    race_time   = race_time    ) )
 
                 total += 1
-
         _update_all_ladies_day(c, date_iso, venue_id)
 
     return total
 
 #=====================================================================
-def _parse_payout_block(sub:str) -> list[dict]|None:
+def _parse_payout_block(sub:str):
 
     lines        = sub.split('\n')
     parsed       = {"TT":[], "FF":[], "2T":[], "2F":[], "KK":[], "3T":[], "3F":[]}
@@ -469,7 +462,7 @@ def _parse_payout_block(sub:str) -> list[dict]|None:
         if not line.strip(): continue
 
         if "レース不成立" in line:
-            parsed = {k:[(0, None)] for k in parsed}
+            parsed = {k:[(0,None)] for k in parsed}
         m_type = re.match(r"^\s*(単勝|複勝|２連単|２連複|拡連複|３連単|３連複)", line)
 
         if m_type:
@@ -512,8 +505,8 @@ def _parse_payout_block(sub:str) -> list[dict]|None:
             multiplier = math.ceil(count / slots)
             if multiplier > max_multiplier:
                 max_multiplier = multiplier
-                
-    results = []
+
+    results  = []
     statuses = ["normal", "tie_1", "tie_2", "tie_3", "tie_4"]
     
     for m in range(max_multiplier):
@@ -579,16 +572,16 @@ def upsert_Payouts_from_K(venue_id:int, body:str, date_iso:str, r_no=None) -> in
         for pd in payouts_list:
             dal.execute("""
                 INSERT INTO Payouts
-                    ( race_id,   date,    venue_id, race_no, status,
-                      combo_3T,  combo_3F, combo_2T, combo_2F, combo_TT,
-                      combo_FF1, combo_FF2,
-                      combo_KK1, combo_KK2, combo_KK3,
-                      payout_3T, payout_3F, payout_2T, payout_2F, payout_TT,
-                      payout_FF1, payout_FF2,
-                      payout_KK1, payout_KK2, payout_KK3 )
-                VALUES (?,?,?,?,?,
-                        ?,?,?,?,?,?,?,?,?,?,
-                        ?,?,?,?,?,?,?,?,?,?)
+                    ( race_id, date, venue_id, race_no, status,
+                      combo_3T,   combo_3F,   combo_2T,  combo_2F,
+                      combo_TT,   combo_FF1,  combo_FF2,
+                      combo_KK1,  combo_KK2,  combo_KK3,
+                      payout_3T,  payout_3F,  payout_2T, payout_2F,
+                      payout_TT,  payout_FF1, payout_FF2,
+                      payout_KK1, payout_KK2, payout_KK3            )
+
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+
                 ON CONFLICT(race_id, status) DO UPDATE SET
                       combo_3T   = excluded.combo_3T,
                       combo_3F   = excluded.combo_3F,
@@ -612,14 +605,12 @@ def upsert_Payouts_from_K(venue_id:int, body:str, date_iso:str, r_no=None) -> in
                       payout_KK3 = excluded.payout_KK3
                 """,
                 ( race_id, date_iso, venue_id, race_no, pd["status"],
-                  pd["combo_3T"],  pd["combo_3F"],  pd["combo_2T"],
-                  pd["combo_2F"],  pd["combo_TT"],
-                  pd["combo_FF1"], pd["combo_FF2"],
+                  pd["combo_3T"],  pd["combo_3F"],  pd["combo_2T"],  pd["combo_2F"],
+                  pd["combo_TT"],  pd["combo_FF1"], pd["combo_FF2"],
                   pd["combo_KK1"], pd["combo_KK2"], pd["combo_KK3"],
-                  pd["payout_3T"], pd["payout_3F"], pd["payout_2T"],
-                  pd["payout_2F"], pd["payout_TT"],
-                  pd["payout_FF1"],pd["payout_FF2"],
-                  pd["payout_KK1"],pd["payout_KK2"],pd["payout_KK3"], ))
+                  pd["payout_3T"], pd["payout_3F"], pd["payout_2T"], pd["payout_2F"],
+                  pd["payout_TT"], pd["payout_FF1"],pd["payout_FF2"],
+                  pd["payout_KK1"],pd["payout_KK2"],pd["payout_KK3"],                 ) )
 
         total += 1
 

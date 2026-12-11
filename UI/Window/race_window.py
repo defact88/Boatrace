@@ -154,6 +154,7 @@ class RaceWindow(tk.Toplevel):
         self.last_date     = None
         self.last_race     = None
         self.wdgt_no       = 1
+        self.cw_display    = 0
         self.sub_window    = [sub_window, 0]
         self.frame_order   = [1,2,3,4,5,6]
         self.entry_rows    = []
@@ -552,9 +553,9 @@ class RaceWindow(tk.Toplevel):
             wdg_m["cv3"]._crtxt(151, 20, text=row["wkg"  ],       font=(MUI, 8), fill="black")
 
             f_l     = int(row["flyg"] or 0) +int(row["late"] or 0)
-            cnt_opt = dict(fg="#FF5C00" if row["cnt"][lane] < 10 else "white")
+            cnt_opt = dict(fg="#FFFA00" if row["cnt"][lane] < 10 else "white")
             bg      = GRAY2 if frn in self.is_absent else "white"
-            cnt     = f" / {row['cnt'][lane]}" if frn not in self.is_absent else ""
+            cnt     = f" / {row['cnt'][lane]:2}" if frn not in self.is_absent else ""
 
             wdg_s["frno"].config(text=str(frn), **FRM_COLOR[frn] )
             wdg_s["name"].config(text=f"{row.get('name')}", bg=bg)

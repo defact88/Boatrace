@@ -293,10 +293,10 @@ class App(tk.Tk):
             messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")
 
     # ======= 選手詳細ウィンドウ =======
-    def open_p_analys(self, p_id:int, v:int=None, d:str=None, c:int=None):
+    def open_p_analys(self, p_id:int, v:int=None, d:str=today_iso(), c:int=0):
 
         try:
-            win = PlayerAnalysisWindow(self, p_id, v_id=v, d_iso=d, cou=c if c else 1)
+            win = PlayerAnalysisWindow(self, p_id, v_id=v, d_iso=d, cou=c)
             win.grab_set()
         except Exception as e:
             messagebox.showerror("ウィンドウ生成エラー", f"{e}\n\n{traceback.format_exc()}")

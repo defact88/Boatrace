@@ -1,6 +1,11 @@
 ﻿import tkinter as tk
 from Custum_func  import cFr, cLbl, cBtn, cCvs
 
+    #self.fg.bind_canvas_item(cv, self.id, "fill")
+    #self.bg.bind_canvas_item(cv, self.id, "bg")
+    #self.fg.bind_widget(lbl, "fg")
+    #self.bg.bind_widget(lbl, "bg")
+    #MyColor.activate_all(self, {"背景色": self.bg, "文字色": self.fg})
 
 GUI, MUI, HNH, CBR = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambria"
 GR, SD, RD, RA, SK = "groove", "solid", "ridge", "raised", "sunken"

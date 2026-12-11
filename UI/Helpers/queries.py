@@ -16,6 +16,50 @@ P_SG_PRE   = [0, 12, 10, 8, 6, 4, 3]
 P_SG_FIN   = [0, 13, 11, 9, 8, 6, 5]
 
 BT_KEY = "ファン感謝３Ｄａｙｓボートレースバトルトーナメント"
+
+# ===========  共通ヘルパー  ===========
+def today_iso() -> str:
+
+    JST = timezone(timedelta(hours=9))
+
+    return dt.now(JST).date().strftime("%Y-%m-%d")
+
+#-------------------
+def yesterday(x) -> str:
+
+    if isinstance(x, date): return to_str(x -timedelta(days=1))
+    if isinstance(x,  str): return to_str(to_date(x) -timedelta(days=1))
+
+# ------------------
+def to_str(x) -> str:
+
+    if isinstance(x,  str): return x
+    if isinstance(x, date): return x.strftime("%Y-%m-%d")
+
+    raise ValueError("str conv error")
+
+# ------------------
+def to_date(x) -> date:
+
+    if isinstance(x, date): return x
+    if isinstance(x,  str): return date.fromisoformat(x)
+
+    raise ValueError("date conv error")
+
+#-----------------------------
+def days_ago(d:str, range:int)-> str:
+
+    d = to_date(d)
+
+    return to_str(d -timedelta(days=range))
+
+#-----------------------------
+def days_pass(d:str, range:int):
+
+    d = to_date(d)
+
+    return to_str(d +timedelta(days=range))
+
 # ====================================================================
 class Query():
     def __init__( self, date_from, date_to,
@@ -47,8 +91,8 @@ class Query():
         super().__init__()
 
         self.option         = {k:v for k, v in locals().items() if v is not None} or {}
-        self.date_from      = self.to_str(date_from)
-        self.date_to        = self.to_str(date_to)
+        self.date_from      = to_str(date_from)
+        self.date_to        = to_str(date_to)
         self.player_id      = player_id
         self.exclude_rookie = exclude_rookie
         self.point_up       = point_up
@@ -203,7 +247,8 @@ class Query():
     def _packing_by_grade(self, rows, point_up:bool=False):  # ｸﾞﾚｰﾄﾞ別選手成績一覧
 
         out = { g:{   "starts":0,  "series":0,
-                    "to_final":0, "victory":0,
+                    "to_final":0, "to_pref":0, 
+                     "victory":0,
                       "sc_ave":0,  "st_ave":0,
                          "F_L":0,     "S_K":0,
                           "r1":0, "r2":0, "r3":0,
@@ -212,7 +257,7 @@ class Query():
         cnts = { g:{ "sc_sum":0, "st_sum":0,
                      "sc_cnt":0, "st_cnt":0, "series":set() } for g in ["ALL","SG","G1","G2","G0"] }
 
-        for _, _, title, grade, _, is_final, _, _, _, s_adj, rank, f_code, f_level in rows:
+        for _, _, title, grade, _, is_final, is_pre, _, _, s_adj, rank, f_code, f_level in rows:
 
             if   grade ==    5 : targets = ["ALL", "SG"]
             elif grade in (4,3): targets = ["ALL", "G1"]
@@ -241,6 +286,8 @@ class Query():
                 if is_final:
                     o["to_final"] += 1
                     if rank == 1: o["victory"] += 1
+                if is_pre:
+                    o["to_pref"] += 1
 
         for c, o in zip(cnts.values(), out.values()):
             o["series"] = len(c["series"]) if c["series"] else 0
@@ -290,38 +337,51 @@ class Query():
     # ------------------------------------------------------
     def _packing_by_series(self, rows):
 
-        out = [{},{}]
+        out       = [{},{}]
         cnts, sum = 0, 0
+        seq_map   = defaultdict(int)
 
-        for _date, v_id, title, grade, r_no, final, prefnl, frno, cour, s_adj, rank, fcode, flevel in rows:
+        for d, vid, title, grade, r_no, final, prefnl, frn, cour, s_adj, rank, fcode, flevel in rows:
 
-            year = dt.fromisoformat(_date).year
+            year = dt.fromisoformat(d).year
 
-            if year not in out[0]: out[0][year] = {}
-            if title not in out[0][year]:
-                out[0][year][title] = { "start":_date,  "end":_date, "v_id":v_id,
-                                        "title":title, "grade":grade,
-                                        "results":[], "slots":[], "d_pack":{},    }
+            if year  not in out[0]:
+                out[0][year] = {}
 
-            if _date < out[0][year][title]["start"]: out[0][year][title]["start"] = _date
-            if _date > out[0][year][title]["end"]:   out[0][year][title]["end"]   = _date
+            seq = seq_map[(year, title)]
+            key = (title, seq)
 
-            out[0][year][title]["results"].append([grade, final, rank, fcode, flevel, s_adj])
+            if key in out[0][year] and to_date(d) > to_date(out[0][year][key]["start"]) +timedelta(days=9):
+                seq += 1
+                seq_map[(year, title)] = seq
+                key = (title, seq)
+
+            if key not in out[0][year]:
+                out[0][year][key] = { "start":d, "end":d, "vid":vid, "title":title,
+                                      "grade":grade, "results":[], "slots":[], "d_pack":{}, }
+
+            else:
+                if d < out[0][year][key]["start"]:
+                     out[0][year][key]["start"] = d
+                elif d > out[0][year][key]["end"]:
+                     out[0][year][key]["end"] = d
+
+            out[0][year][key]["results"].append([grade, final, rank, fcode, flevel, s_adj])
             pts, cnt = self._point_for(title, grade, final, rank, flevel)
-            sum  += pts ;cnts += cnt
+            sum += pts ;cnts += cnt
 
-            if _date not in out[0][year][title]["d_pack"]:
-                out[0][year][title]["d_pack"][_date] = []
+            if d not in out[0][year][key]["d_pack"]:
+                out[0][year][key]["d_pack"][d] = []
 
-            out[0][year][title]["d_pack"][_date].append({   "date":_date,
-                                                            "r_no":r_no,
-                                                           "final":final,
-                                                          "prefnl":prefnl,
-                                                           "fr_no":frno,
-                                                            "cour":cour  if cour  else "",
-                                                           "s_adj":s_adj if s_adj else None,
-                                                          "finish":rank  if rank  else fcode } )
-        out[1]["sc_total"] = (sum / cnts)*5
+            out[0][year][key]["d_pack"][d].append({   "date":d,       "r_no":r_no,
+                                                     "final":final, "prefnl":prefnl,
+                                                       "frn":frn,
+                                                      "cour":cour  if cour  else "",
+                                                     "s_adj":s_adj if s_adj else None,
+                                                    "finish":rank  if rank  else(
+                                                             fcode if fcode != "S" else(
+                                                      f"S{flevel}" if flevel !=2 else "妨")) })
+        out[1]["sc_total"] = (sum / cnts) *5 if cnts else 0
 
         return out
 
@@ -335,12 +395,12 @@ class Query():
                         year[seri]['slots'].append(items)
                         if len(year[seri]["d_pack"][day]) == 1:
                             year[seri]["slots"].append( { "date":"", "r_no":"",
-                                                          "final":0, "prefnl":0, "fr_no":0,
+                                                          "final":0, "prefnl":0, "frn":0,
                                                           "cour":"", "s_adj":"", "finish":"" } )
 
                 while len(year[seri]["slots"]) < 14:
                     year[seri]["slots"].append( { "date":"", "r_no":"", 
-                                                  "final":0, "prefnl":0, "fr_no":0,
+                                                  "final":0, "prefnl":0, "frn":0,
                                                   "cour":"", "s_adj":"", "finish":"" } )
  
                 year[seri].pop("d_pack", None)
@@ -354,11 +414,12 @@ class Query():
         cumltv = dict(sr_cnt=5, st_cnt=0, sr_sum=rows[1]["sc_total"], st_sum=0)
 
         for idx, year in enumerate(rows[0].values()):
-            for title in year.keys():
+            for series in year.values():
+                title  = series["title"]
                 single = dict(sr_cnt=0, st_cnt=0, sr_sum=0, st_sum=0)
                 has_F  = False
 
-                for grade, is_final, rank, f_code, f_level, s_adj in year[title]["results"]:
+                for grade, is_final, rank, f_code, f_level, s_adj in series["results"]:
 
                     if (f_code == 'F') or (f_code == 'L' and f_level != 0): has_F = True
                     pts, cnt = self._point_for(title, grade, is_final, rank, f_level)
@@ -393,7 +454,7 @@ class Query():
                               for oc in range(1,7)} for mrk in range(1,7)} for mc in range(1,7)}
         win_move = defaultdict(lambda:{c:defaultdict(int) for c in range(1,7)})
         subj_wm  = {sc:{sr:{c:{} for c in range(1,7)} for sr in range(1,7)} for sc in range(1,7)}
-        starts   = {c:0 for c in range(1,7)} 
+        starts   = {c:0 for c in range(0,7)} 
 
         by_race  = defaultdict(list)
 
@@ -416,6 +477,7 @@ class Query():
             if subj_r not in range(1,7): continue
 
             starts[subj_c]          += 1
+            starts[0]               += 1
             own_cnt[subj_c][subj_r] += 1
 
             for ent in entries:
@@ -443,7 +505,7 @@ class Query():
                  "oth_by_r": dict(oth_by_r),
                  "win_move": dict(win_move),
                   "subj_wm": dict(subj_wm),
-                  "starts": dict(starts),    }
+                   "starts": dict(starts),    }
 
     # ------------------------------------------------------
     def _packing_graph(self, rows1, rows2):
@@ -555,10 +617,10 @@ class Query():
         wins = []
 
         for (d_str,) in rows:
-            f_date           = self.to_date(d_str)
+            f_date           = to_date(d_str)
             _start, term_end = self._calc_term_bounds_for_date(f_date)
-            start            = max(  f_date, self.to_date(self.date_from))
-            end              = min(term_end, self.to_date(self.date_to  ))
+            start            = max(  f_date, to_date(self.date_from))
+            end              = min(term_end, to_date(self.date_to  ))
             if start <= end: wins.append((start, end))
 
         if not wins: 
@@ -605,22 +667,6 @@ class Query():
         if      m >= 11: return (date(y,11, 1), date(y+1,4,30))
 
         return (date(y-1,11, 1), date(y, 4,30))
-
-    # --------------------------------------------
-    def to_date(self, x) -> date:
-
-        if isinstance(x, date): return x
-        if isinstance(x,  str): return date.fromisoformat(x)
-
-        raise ValueError("date conv error")
-
-    # --------------------------------------------
-    def to_str(self, x) -> str:
-
-        if isinstance(x,  str): return x
-        if isinstance(x, date): return x.strftime("%Y-%m-%d")
-
-        raise ValueError("str conv error")
 
     # --------------------------------------------
     def _point_for( self, title:str, grade:int, is_final:int, rank:int, f_level:int):
