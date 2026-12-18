@@ -4,7 +4,6 @@
 from __future__ import annotations
 from datetime   import datetime as dt, timedelta, timezone, date
 from pathlib    import Path
-from typing     import Iterable, Iterator, List, Optional, Tuple, Dict
 from curl_cffi  import requests
 from bs4        import BeautifulSoup, FeatureNotFound, XMLParsedAsHTMLWarning
 import argparse, re, sqlite3, shutil, lhafile, warnings, time, sys, random, io
@@ -83,6 +82,25 @@ def jst_today():
     JST = timezone(timedelta(hours=9))
 
     return dt.now(JST).date()
+#-------------------
+def yesterday(x) -> str:
+
+    if isinstance(x, date): return to_str(x -timedelta(days=1))
+    if isinstance(x,  str): return to_str(to_date(x) -timedelta(days=1))
+# ------------------
+def to_str(x) -> str:
+
+    if isinstance(x,  str): return x
+    if isinstance(x, date): return x.strftime("%Y-%m-%d")
+
+    raise ValueError("str conv error")
+# ------------------
+def to_date(x) -> date:
+
+    if isinstance(x, date): return x
+    if isinstance(x,  str): return date.fromisoformat(x)
+
+    raise ValueError("date conv error")
 # ----------------------------
 def url_candidate(d:date):
 
@@ -103,11 +121,11 @@ def download_lzh(url:str):
                 print(f" not found : {url} (status={r.status_code})")
                 return None
 
-            print(f"     download : {url}")
+            print(f"     download : OK")
             return r.content
 
         except Exception as e:
-            print(f"download失敗 : {url} ({e})")
+            print(f"     download : NG ({e})")
 
         return None
 
@@ -174,8 +192,8 @@ def parse_block(venue_id:int, block_lines:List[str], file_date:date):
 
     i = 11
     while i + 10 < len(block_lines):
-        head    = block_lines[i   :  i+5]
-        details = block_lines[i+5 : i+11]
+        head    = block_lines[i  :i+ 5]
+        details = block_lines[i+5:i+11]
         i      += 12
         m       = RE__HEADER.search(head[0])
         if not m: continue
@@ -209,6 +227,71 @@ def parse_block(venue_id:int, block_lines:List[str], file_date:date):
                     race_no,  race_title, frame_no, player_id,    weight_tdy,
                     motor_no, motor_ave,  boat_no,  boat_ave,     deadline    )
 
+# ------------------- series_id 解決 -------------------
+def resolve_series_id(venue_id:int, date_iso:str, series_title:str):
+
+    prev_date  = yesterday(date_iso)
+    exist_prev = dal.fetch_one("""
+                     SELECT 1
+                       FROM Race_programs
+                      WHERE date = ?
+                      LIMIT 1
+                     """,
+                     (prev_date,) )
+
+    if not exist_prev:
+        print(f"[WARN] 前日({prev_date})の Race_programs レコードなし"
+              f" -> series_id=NULL で挿入します")
+        return None
+
+    row = dal.fetch_one("""
+              SELECT date, series_id
+                FROM Race_programs
+               WHERE venue_id = ?
+                 AND date < ?
+                 AND series_id IS NOT NULL
+            ORDER BY date DESC
+               LIMIT 1
+              """,
+              (venue_id, date_iso) )
+
+    if row:
+        prev_date, prev_sid = row[0], row[1]
+
+    if (to_date(date_iso) -to_date(prev_date)).days <= 1:
+        return prev_sid
+
+    start  = to_date(date_iso)
+    yy     = start.year %100
+    prefix = int(f"{yy:02d}{venue_id:02d}00")
+
+    row = dal.fetch_one(
+        """
+        SELECT COALESCE(MAX(series_id %100), 0)
+          FROM ( SELECT series_id
+                   FROM Race_programs
+                  WHERE venue_id = ?
+                    AND series_id BETWEEN ? AND ?
+                  UNION ALL
+                 SELECT series_id
+                   FROM Series_index
+                  WHERE venue_id = ?
+                    AND series_id BETWEEN ? AND ? )
+        """,
+        (venue_id, prefix +1, prefix +99, venue_id, prefix +1, prefix +99), )
+
+    next_seq = (row[0] or 0) +1
+    new_sid  = int(f"{yy:02d}{venue_id:02d}{next_seq:02d}")
+
+    dal.execute("""
+            INSERT OR IGNORE INTO Series_index( series_id, venue_id, series_title,
+                                                due_date, final_date               )
+                           VALUES (?, ?, ?, ?, ?)
+            """,
+            (new_sid, venue_id, series_title, date_iso, date_iso), )
+
+    return new_sid
+
 # ----------------------- DB: INSERT -----------------------
 def insert_programs(rows, overwrite:bool=False):
 
@@ -218,13 +301,23 @@ def insert_programs(rows, overwrite:bool=False):
                   {verb} INTO Race_programs(
                            entry_id, date,       venue_id, series_title, day_no,
                            race_no,  race_title, frame_no, player_id,    weight_tdy,
-                           motor_no, motor_ave,  boat_no,  boat_ave,     deadline_vote )
-                  VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           motor_no, motor_ave,  boat_no,  boat_ave,     deadline_vote,
+                           series_id )
+                  VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """
-        cnt = 0
+        sids = {}
+        cnt  = 0
 
         for row in rows:
-            cur  = dal.execute(sql, row)
+            date_iso     = row[1]
+            venue_id     = row[2]
+            series_title = row[3]
+            key          = (venue_id, date_iso)
+
+            if key not in sids:
+                sids[key] = resolve_series_id(venue_id, date_iso, series_title)
+
+            cur  = dal.execute(sql, (*row, sids[key]))
             cnt += cur
 
         return cnt
@@ -278,8 +371,8 @@ def grade_from_classes(classes:List[str]):
 # ----------------------------------------------------------
 def parse_schedule(html:str):
 
-    soup            = BeautifulSoup(html, "lxml")
-    rows:List[Dict] = []
+    soup = BeautifulSoup(html, "lxml")
+    rows = []
 
     for tbody in soup.find_all("tbody"):
 
@@ -331,7 +424,7 @@ def parse_ladies(html:str):
     return rows
 
 # ---------------------------------------------------------
-def update_grade_held(date_iso:str, rows:List[Dict], overwrite:bool=False):
+def update_grade_held(date_iso:str, rows:list, overwrite:bool=False):
 
     for row in rows:
         venue_id  = row["venue_id"]
@@ -354,32 +447,33 @@ def update_grade_held(date_iso:str, rows:List[Dict], overwrite:bool=False):
     return
 
 # ---------------------------------------------------------
-def update_all_ladies(date_iso:str, rows:List[Dict]):
+def update_all_ladies(date_iso:str, rows:list):
 
     total = 0
     for row in rows:
         venue_id = row[0]
 
         cur = dal.execute("""
-            UPDATE Race_programs
-               SET all_ladies = 1
-             WHERE date       = ?
-               AND venue_id   = ?
-            """, (date_iso, venue_id))
+                  UPDATE Race_programs
+                     SET all_ladies = 1
+                   WHERE date       = ?
+                     AND venue_id   = ?
+                  """,
+                  (date_iso, venue_id) )
 
         total += cur
 
     return total
 
 # ----------------- HTML/抽出結果 ﾃｷｽﾄ出力 -----------------
-def dump_schedule_files(d:date, html:str, rows:List[Dict]):
+def dump_schedule_files(d:date, html:str, rows:list):
 
     yyyymmdd = d.strftime("%Y%m%d")
     date_iso = d.strftime("%Y-%m-%d")
 
     (DIR_HTML / f"{yyyymmdd}html.txt").write_text(html, encoding="utf-8", errors="ignore")
 
-    lines:List[str] = []
+    lines = []
     for row in rows:
         vid    = row["venue_id"]
         grade  = row["grade"]
@@ -390,7 +484,7 @@ def dump_schedule_files(d:date, html:str, rows:List[Dict]):
     (DIR_TEXT / f"{yyyymmdd}.txt").write_text("\n".join(lines), encoding="utf-8")
 
 # ---------------------------------------------------------
-def iter_target_dates(args: argparse.Namespace) -> List[date]:
+def iter_target_dates(args:argparse.Namespace):
 
     if args.date and (args.date_from or args.date_to):
         print("date / (date_from , date_to) 両方の指定はできません")
@@ -406,9 +500,10 @@ def iter_target_dates(args: argparse.Namespace) -> List[date]:
         d0 = dt.strptime(args.date_from, "%Y-%m-%d").date()
         d1 = dt.strptime(args.date_to,   "%Y-%m-%d").date()
 
-        if d1 < d0: d0, d1 = d1, d0
+        if d1 < d0:
+            d0, d1 = d1, d0
 
-        days = (d1 - d0).days
+        days = (d1 -d0).days
 
         return [d0 + timedelta(days=i) for i in range(days + 1)]
 
@@ -436,10 +531,7 @@ def main(argv=None) -> int:
         start    = raw.find("STARTB")
         end      = raw.rfind("FINALB")
         text     = raw[start:end] if (start != -1 and end != -1 and end > start) else raw
-
-        rows:List[Tuple[int,int,int,str,int,str,int,int,float,int,float,int,float]] = []
-
-        print(f"     [target] : {date_iso}")
+        rows     = []
 
         for venue_id, block in split_venue_blocks(text):
             for row in parse_block(venue_id, block, d):
@@ -459,7 +551,6 @@ def main(argv=None) -> int:
 
         update_grade_held(date_iso, rows, overwrite=args.overwrite)
         updated = update_all_ladies(date_iso, ladies_rows)
-        print(f"       UPDATE : all_ladies = {updated}")
 
         if d == today: time.sleep(1)
 

@@ -25,8 +25,8 @@ SP_RESULT      = Path(r"C:\boatrace\UI\Scraper\get_results_today.py")
 SP_ORI         = Path(r"C:\boatrace\UI\Scraper\get_oriten_info.py")
 LOCK_PATH      = Path(r"C:\boatrace\tmp\json\summarizer.lock")
 
-CHANGE_INTERVAL = 300  #   変更: n秒 間隔で巡回
-CANCEL_INTERVAL = 15   #   中止: n分 間隔で巡回
+CHANGE_INTERVAL = 900  #   変更: n秒 間隔で巡回
+CANCEL_INTERVAL = 20   #   中止: n分 間隔で巡回
 OFFSET_BEFORE   = 12   #   展示:   前レース締切から n分後 に実行
 OFFSET_RESULT   = 20   #   結果: 当該レース締切から n分後 に実行
 OFFSET_ODDS     = 5    # オッズ: 当該レース締切から n分後 に実行
@@ -133,7 +133,7 @@ class SummarizeTodayInfo:
                         late_tasks.append( Task( kind="before", run_at=now, d=d,
                                                  venue_id=v_id, race_no=rno, meta={"prio":0} ) )
                     else:
-                        run_d = deadline -timedelta(minutes=30)
+                        run_d = deadline -timedelta(minutes=40)
                         if rno == 1:
                             next = deadline -timedelta(minutes=15)
                         else:

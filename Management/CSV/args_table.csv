@@ -82,6 +82,11 @@ delete_data.py,            --enable_B,   required=False
 delete_data.py,            --date_from,  required=False
 delete_data.py,            --date_to,    required=False
 
+update_overall.py,         --date,       required=False
+update_overall.py,         --date_from,  required=False
+update_overall.py,         --date_to,    required=False
+update_overall.py,         --overwrite,  required=False
+
 get_payouts.py,            --date,       required=True
 get_payouts.py,            --venue,      required=True
 get_payouts.py,            --race,       required=True

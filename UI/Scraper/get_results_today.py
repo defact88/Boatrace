@@ -318,7 +318,7 @@ def insert_race(d_iso:str, venue_id:int, race_no:int, race_meta:dict):
 
     return dal.execute(sql, params)
 
-# ------------------------------------------------------------
+# ----------------------------------------------------------
 def upsert_results(d_iso:str, venue_id:int, race_no:int, prog, fin, stinfo, winmv:str|None):
 
     sql = """
@@ -373,40 +373,31 @@ def upsert_results(d_iso:str, venue_id:int, race_no:int, prog, fin, stinfo, winm
 
     return dal.executemany(sql, params)
 
-# ------------------------------------------------------------
-def main():
+# ==========================================================
+def main(date:str, venue:int=None, race:int=None, ALL_venue:bool=False, ALL_race:bool=False):
 
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--date",  required=True, help="YYYY-MM-DD")
-    ap.add_argument("--venue",                type=int)
-    ap.add_argument("--race",                 type=int)
-    ap.add_argument("--ALL_venue", action="store_true")
-    ap.add_argument("--ALL_race",  action="store_true")
+    if not venue and not ALL_venue:
+        print(f"input 'venue_id' or select 「ALL_venue」") ;return
+    if not race  and not ALL_race:
+        print(f"input 'race_no'  or select 「ALL_race」")  ;return
 
-    args = ap.parse_args()
-    hd   = args.date.replace("-", "")
-
-    if not args.venue and not args.ALL_venue:
-        print(f"input 'venue_id' or select 「--ALL_venue」") ;return
-    if not args.race  and not args.ALL_race:
-        print(f"input 'race_no'  or select 「--ALL_race」")  ;return
-
-    target_v = fetch_venues(args.date) if args.ALL_venue else [args.venue]
+    hd   = date.replace("-", "")
+    target_v = fetch_venues(date) if ALL_venue else [venue]
 
     for jcd in target_v:
-        target_r   = list(range(1, 13)) if args.ALL_race else [args.race]
+        target_r   = list(range(1, 13)) if ALL_race else [race]
         r_no1_skip = False
 
-        if args.ALL_race:
+        if ALL_race:
             for r in range(1,13):
-                if fetch_cancelled(args.date, jcd, r):
+                if fetch_cancelled(date, jcd, r):
                     r_no1_skip =True
                     break
 
         for rno in target_r:
             if r_no1_skip and rno == 1: continue
-            if fetch_cancelled(args.date, jcd, rno):
-                if not args.ALL_race:
+            if fetch_cancelled(date, jcd, rno):
+                if not ALL_race:
                     print(f"[OK] {rno}R is cancelled. skip import_Result.")
                     return 0
                 print(f"[OK] jcd={jcd}  {rno}R is cancelled")
@@ -438,43 +429,57 @@ def main():
 
             lack = [fr for fr in range(1, 7) if fr not in fin]
             if lack:
-                if not args.ALL_race:
+                if not ALL_race:
                     print(f"page update yet")
                     return 3
                 continue
 
-            prog = fetch_program(args.date, jcd, rno)
+            prog = fetch_program(date, jcd, rno)
             if not prog:
-                if not args.ALL_race:
+                if not ALL_race:
                     print("[WARN] Race_programs が未整備です")
                     return 2
                 continue
 
-            inserted = insert_race(args.date, jcd, rno, race_meta)
+            inserted = insert_race(date, jcd, rno, race_meta)
             if not inserted:
-                if not args.ALL_race:
+                if not ALL_race:
                     print("[WARN] Insert Races error")
                     return 2
                 continue
 
-            upserted = upsert_results(args.date, jcd, rno, prog, fin, stinfo, winmv)
+            upserted = upsert_results(date, jcd, rno, prog, fin, stinfo, winmv)
             if not upserted:
-                if not args.ALL_race:
+                if not ALL_race:
                     print("[WARN] Upsert Race entries error")
                     return 2
                 continue
 
-            upsert_payouts(args.date, jcd, rno, soup)
+            upsert_payouts(date, jcd, rno, soup)
 
-            if args.ALL_race: print(f"[JCD={jcd}  {rno} R] done.")
+            if ALL_race: print(f"[JCD={jcd}  {rno} R] done.")
 
-        if args.ALL_race: rno = "1～12"
-        print(f"[OK] Insert: {args.date} jcd={jcd} {rno}R")
+        if ALL_race: rno = "1～12"
+        print(f"[OK] Insert: {date} jcd={jcd} {rno}R")
 
-        if not args.ALL_venue:
+        if not ALL_venue:
             return 0
     return 0
 
-    # ------------------------------------------------------------
+# ----------------------------------------------------------
+def parse_args(argv=None):
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--date",  required=True, help="YYYY-MM-DD")
+    ap.add_argument("--venue",                type=int)
+    ap.add_argument("--race",                 type=int)
+    ap.add_argument("--ALL_venue", action="store_true")
+    ap.add_argument("--ALL_race",  action="store_true")
+
+    args = ap.parse_args(argv)
+
+    main(args.date, args.venue, args.race, args.ALL_venue, args.ALL_race)
+
+# ----------------------------------------------------------
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(parse_args())

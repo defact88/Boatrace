@@ -7,6 +7,7 @@ import tkinter as tk
 from datetime                 import date, datetime as dt
 from Custum_func              import cFr, cLbl, cBtn, cCvs
 from Helpers.build_series_idx import build_day_lbl
+from Scraper                  import get_results_today
 
 #-----------------------------------------------------------
 DB = r"C:\boatrace\boatrace.db"
@@ -176,13 +177,15 @@ class ResultsWindow(tk.Tk):
 
         cBtn( hdr, text=" 更   新 ", Com=self._on_refresh, font=(GUI,9,BD), **BTN_OFF, px=8
              )._pack(side="right", px=(0,10), py=4)
+        cBtn( hdr, text=" 取   得 ", Com=self._get_data, font=(GUI,9,BD), **BTN_OFF, px=8
+             )._pack(side="right", px=(0,10), py=4)
 
         self.btn_mode = cBtn( hdr, text=" 単  日 ", font=(GUI,9,BD), bg="#2F75B5", fg="white",
                               Com=self._toggle_summary_mode, Rel=RA, px=8 )
-        self.btn_mode._pack(side="right", px=(3,10), py=4)
+        self.btn_mode._pack(side="left", px=(3,10), py=4)
 
-        self.btn_fr = cFr(hdr, bg=HDR_BG, H=35) ;self.btn_fr._pack(side="left", px=30)
-        self._mk_day_buttons(self.btn_fr)
+        fr = cFr(hdr, bg=HDR_BG, H=35) ;fr._pack(side="left", px=30)
+        self._mk_day_buttons(fr)
 
         body = cFr(self, bg=MAIN_BG) ;body._pack(fill="both", expand=True)
 
@@ -213,6 +216,11 @@ class ResultsWindow(tk.Tk):
 
         self._load_data()
         self._render()
+
+    # ------------------------------------------------------
+    def _get_data(self):
+
+        get_results_today.main(self.date, self.venue_id, ALL_race=True)
 
     # ------------------ DB 読み込み -----------------------
     def _load_data(self):

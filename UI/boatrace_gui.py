@@ -9,7 +9,7 @@ from pathlib      import Path
 from collections  import deque
 
 import Dal as dal
-from Custum_func   import cFr, cLbl, cBtn, cSrb
+from Custum_func   import cFr, cLbl, cBtn, cSrb, cTxt
 from player_picker import open_player_picker
 from Screens       import RaceSelectScreen
 from Screens       import DBOpsScreen, DBSchemScreen, DBQueryScreen
@@ -88,35 +88,6 @@ def wid_txt(s:str) -> str:
     hair = "\u200A" 
     return hair.join(list(s))
 
-# ========================= 進行ダイアログ ===========================
-class ProgressDialog(tk.Toplevel):
-
-    def __init__(self, parent, title="処理中", message="しばらくお待ちください..."):
-        super().__init__(parent)
-
-        self.title(title)
-        self.resizable(False, False)
-        self.grab_set()
-        self.transient(parent)
-        self.protocol("WM_DELETE_WINDOW", self._disable_close)
-
-        frm = ttk.Frame(self, padding=16)
-        frm.pack(fill="both", expand=True)
-        ttk.Label(frm, text=message, font=(GUI,11)).pack(pady=(2,8))
-        self.pb = ttk.Progressbar(frm, mode="indeterminate", length=280)
-        self.pb.pack(pady=6)
-        self.pb.start(50)
-        self.update_idletasks()
-        self.update()
-
-        x = parent.winfo_rootx() + (parent.winfo_width()  - self.winfo_width())  // 2
-        y = parent.winfo_rooty() + (parent.winfo_height() - self.winfo_height()) // 2
-
-        self.geometry(f"+{max(x, 0)}+{max(y, 0)}")
-
-    # ----------------------------------
-    def _disable_close(self): pass
-
 # ==========================  App ルータ =============================
 # --------------------------------------------------------------------
 class App(tk.Tk):
@@ -164,7 +135,7 @@ class App(tk.Tk):
             poll()
         else: start_summarizer()
 
-    # =========== Race_programs 確認 =============
+    # ------------ Race_programs 確認 ------------
     def _ensure_programs(self):
 
         row = dal.fetch_one("""
@@ -174,9 +145,9 @@ class App(tk.Tk):
                   """,
                   (today_iso(),) )
 
-        return True if row and row[0] > 0 else False
+        return (row and row[0] > 0)
 
-    # ============== 日時更新 実行 ===============
+    # -------------- 日時更新 実行 ---------------
     def _start_daily_update(self):
 
         cmd = [(sys.executable or "python"), DAILY_INSERT, "--background"]
@@ -188,7 +159,8 @@ class App(tk.Tk):
                                         text=    True,
                                         check=   True,
                                         cwd=     str(Path(DAILY_INSERT).parent), )
-            if proc.returncode == 0: self.result["ok"]  = True
+            if proc.returncode == 0:
+                self.result["ok"]  = True
             else: self.result["err"] = ("日時更新 実行エラー", f"rc =[{proc.returncode}]")
 
         except proc.CalledProcessError as e:
@@ -357,11 +329,11 @@ class MainScreen(tk.Frame):
         cLbl( fr_panl, text="ー Realtime summarizer ー", font=(GUI,10,BD), Anc="n"
              )._grid(R=0, C=1, Cspan=2, Stk="n")
 
-        self.bt_boot = cBtn(fr_panl, text=" 停  止 ",  **BTN_OPT, Com=self._toggle_boot, Csr="hand2")
-        self.bt_mute = cBtn(fr_panl, text="ﾓﾆﾀ-出力",  **BTN_OPT, Com=self._toggle_mute, Csr="hand2")
+        self.bt_boot = cBtn(fr_panl, text="ｻﾏﾗｲｻﾞ 停止",    **BTN_OPT, Com=self._toggle_boot)
+        self.bt_mute = cBtn(fr_panl, text="ﾓﾆﾀ- 出力",      **BTN_OPT, Com=self._toggle_mute)
         self.bt_extn = cBtn(fr_panl, text="拡張ﾓﾆﾀ  表示 ", **BTN_OPT, Com=self._toggle_ext_monitor, Csr="hand2")
-        lb_stat1     = cLbl(fr_panl, text="--",        **STAT_OPT, py=3)
-        lb_stat2     = cLbl(fr_panl, text="--",        **STAT_OPT, py=3)
+        lb_stat1     = cLbl(fr_panl, text="--",             **STAT_OPT, py=3)
+        lb_stat2     = cLbl(fr_panl, text="--",             **STAT_OPT, py=3)
 
         self.bt_boot._grid(R=1, C=0, px=10, py=5)
         self.bt_mute._grid(R=2, C=0, px=10, py=5)
@@ -371,17 +343,17 @@ class MainScreen(tk.Frame):
 
         btn_dbo = cBtn(fr_body, text="Ｄ Ｂ  参 照", Com=lambda:app.show_screen("DBO"))
         btn_dbs = cBtn(fr_body, text="SCHEMA 編 集", Com=lambda:app.show_screen("DBS"))
-        btn_dbq = cBtn(fr_body, text="対 戦  履 歴", Com=lambda:app.show_screen("AOS"))
+        btn_dbq = cBtn(fr_body, text="対 戦  履 歴", Com=lambda:app.show_screen("DBQ"))
         btn_rac = cBtn(fr_body, text="レース 選 択", Com=lambda:app.show_screen("RSS"))
         btn_plr = cBtn(fr_body, text="選 手  詳 細", Com=lambda a=self.app:open_player_picker(a))
         btn_fav = cBtn(fr_body, text="注 目  選 手", Com=lambda:app.show_screen("PFS"))
 
-        btn_dbo._grid(R=0, C=0, Stk="N", ipy=15) ;btn_dbo._config(W=20, **BTN_OFF, Csr="hand2")
-        btn_dbs._grid(R=1, C=0, Stk="N", ipy=15) ;btn_dbs._config(W=20, **BTN_OFF, Csr="hand2")
-        btn_dbq._grid(R=2, C=0, Stk="N", ipy=15) ;btn_dbq._config(W=20, **BTN_OFF, Csr="hand2")
-        btn_rac._grid(R=0, C=1, Stk="N", ipy=15) ;btn_rac._config(W=20, **BTN_OFF, Csr="hand2")
-        btn_plr._grid(R=1, C=1, Stk="N", ipy=15) ;btn_plr._config(W=20, **BTN_OFF, Csr="hand2")
-        btn_fav._grid(R=2, C=1, Stk="N", ipy=15) ;btn_fav._config(W=20, **BTN_OFF, Csr="hand2")
+        btn_dbo._grid(R=0, C=0, Stk="N", ipy=15) ;btn_dbo._config(W=20, **BTN_OFF)
+        btn_dbs._grid(R=1, C=0, Stk="N", ipy=15) ;btn_dbs._config(W=20, **BTN_OFF)
+        btn_dbq._grid(R=2, C=0, Stk="N", ipy=15) ;btn_dbq._config(W=20, **BTN_OFF)
+        btn_rac._grid(R=0, C=1, Stk="N", ipy=15) ;btn_rac._config(W=20, **BTN_OFF)
+        btn_plr._grid(R=1, C=1, Stk="N", ipy=15) ;btn_plr._config(W=20, **BTN_OFF)
+        btn_fav._grid(R=2, C=1, Stk="N", ipy=15) ;btn_fav._config(W=20, **BTN_OFF)
 
         self.lbl_monitor = [lb_stat1, lb_stat2]
         self.after(1200, self._update_state_monitor)
@@ -391,7 +363,7 @@ class MainScreen(tk.Frame):
 
         if self.ext_container and self.app.ext_visible:
             self._hide_ext_monitor()
-            self.bt_extn.config(text="拡張ﾓﾆﾀ   表示 ") 
+            self.bt_extn.config(text="拡張ﾓﾆﾀ  表示 ") 
         else:
             self._show_ext_monitor()
             self.bt_extn.config(text="拡張ﾓﾆﾀ 非表示") 
@@ -431,15 +403,15 @@ class MainScreen(tk.Frame):
     def _update_state_monitor(self):
 
         if self.app.summ_proc:
-            txt1 = "停止要求中"      if self.app.summ_stop else "稼働中"
+            txt1 = "停止 要求中"      if self.app.summ_stop else "稼 働 中"
             opt1 = dict(bg="yellow") if self.app.summ_stop else dict(bg="#ceffd3")
-            self.bt_boot.config(text="停 止")
+            self.bt_boot.config(text="ｻﾏﾗｲｻﾞ 停 止")
         else:
-            txt1 = "停止中"
+            txt1 = "停 止 中"
             opt1 = dict(bg="#dedede", fg="black")
-            self.bt_boot.config(text="起 動")
+            self.bt_boot.config(text="ｻﾏﾗｲｻﾞ 起 動")
 
-        txt2 = "ON" if not self.app.summ_mute else "OFF"
+        txt2 = "O N" if not self.app.summ_mute else "OFF"
         opt2 = dict(bg="yellow") if txt2 == "OFF" else dict(bg="#ceffd3")
 
         self.lbl_monitor[0].config(text=f"{txt1}", **opt1, font=(MUI,9))
@@ -451,30 +423,26 @@ class MainScreen(tk.Frame):
         if not self.ext_container:
             self.ext_container = cFr(self, W=550, H=500)
             self.ext_container._grid(R=0, C=1)
-            self.ext_container.Pgate()
 
             frm = cFr(self.ext_container, W=530, H=480)
-            sb  = cSrb(frm, orient="vertical")
-            tx  = tk.Text(frm, wrap="none", font=(MUI,11), fg="white", bg="black")
+            tx  = cTxt(frm, wrap="none", font=(MUI,11), fg="white", bg="black", state="normal")
+            sb  = cSrb(frm, orient="vertical", Cmd=tx.yview)
 
-            frm._grid(R=0, C=0, px=(0,10), py=(0,5)) ;frm.Pgate()
-            tx.grid(row=0, column=0, sticky=ALL)
-            sb.grid(row=0, column=1, sticky="ns")
-            frm.Rconf(0, W=1) ;frm.Cconf(0, W=1)
-            tx.configure(state="normal")
-            tx.config(yscrollcommand=sb.set)
-            sb.config(command=tx.yview)
+            frm._grid(R=0, C=0, px=(0,10), py=(0,5))
+            tx._grid( R=0, C=0)
+            sb._grid( R=0, C=1, Stk="ns")
+            frm.Rconf(0, Wgt=1) ;frm.Cconf(0, Wgt=1)
+            tx._config(YsrCmd=sb.set)
             self.app.ext_text = tx
 
             try:
                 if self.app.log_buf:
-                    tx.insert("end", "\n".join(self.app.log_buf) + "\n")
+                    tx.insert("end", "\n".join(self.app.log_buf) +"\n")
                     tx.see("end")
             except Exception: pass
 
         else:
             self.ext_container._grid(R=0, C=1)
-            self.ext_container.Pgate()
 
         self.app.ext_visible = True
 
@@ -491,6 +459,35 @@ class MainScreen(tk.Frame):
 
         h = max(self.app.winfo_height(), 500)
         self.app.geometry(f"600x{h}")
+
+# ========================= 進行ダイアログ ===========================
+class ProgressDialog(tk.Toplevel):
+
+    def __init__(self, parent, title="処理中", message="しばらくお待ちください..."):
+        super().__init__(parent)
+
+        self.title(title)
+        self.resizable(False, False)
+        self.grab_set()
+        self.transient(parent)
+        self.protocol("WM_DELETE_WINDOW", self._disable_close)
+
+        frm = ttk.Frame(self, padding=16)
+        frm.pack(fill="both", expand=True)
+        ttk.Label(frm, text=message, font=(GUI,11)).pack(pady=(2,8))
+        self.pb = ttk.Progressbar(frm, mode="indeterminate", length=280)
+        self.pb.pack(pady=6)
+        self.pb.start(50)
+        self.update_idletasks()
+        self.update()
+
+        x = parent.winfo_rootx() + (parent.winfo_width()  - self.winfo_width())  // 2
+        y = parent.winfo_rooty() + (parent.winfo_height() - self.winfo_height()) // 2
+
+        self.geometry(f"+{max(x, 0)}+{max(y, 0)}")
+
+    # ----------------------------------
+    def _disable_close(self): pass
 
 # --------------------------------------------------------------------
 if __name__ == "__main__":

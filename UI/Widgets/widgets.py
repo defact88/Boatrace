@@ -7,6 +7,7 @@ import tkinter as tk
 from pathlib import Path
 from PIL     import Image, ImageTk
 
+from Custum_func import cFr, cLbl, cBtn, cCvs
 # ==============================================================================
 GUI, MUI, HNH      = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy"
 GR, SD, RD, RA, BD = "groove", "solid", "ridge", "raised", "bold"
@@ -28,15 +29,21 @@ def _wid(s:str):
 
 #  ============================== グラフ表示 ===================================
 
-def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=248, H=266):
+def framing_graph( self, frame, order, rows1, rows2=None, s_lane=0, W=259, H=266):
     #---------------
     def nz(v):
         try:    return float(v)
         except: return 0.0
     #---------------
+    def create_bar(ys, ye, x1, x2, x3, col1, col2, col3, edge, ol=None):
+        cv._crRct(              0, ys, x1, ye, fill=col3, outL=edge,  W=1)
+        if x2 != x1: cv._crRct(x1, ys, x2, ye, fill=col2, outL=edge,  W=1)
+        if x3 != x2: cv._crRct(x2, ys, x3, ye, fill=col1, outL=edge,  W=1)
+        if ol:       cv._crRct( 0, ys, x3, ye,            outL=ol[0], W=ol[1])
+    #---------------
     for w in frame.winfo_children(): w.destroy()
 
-    color1   = "#f5eaa5" ;colorA   = "#e4e7db"   #FFF4AA #E5EAD5
+    color1   = "#f5eaa5" ;colorA   = "#e4e7db"
     color2   = "#33EE33" ;colorB   = "#CCF8CC"
     color3   = "#2A62FF" ;colorC   = "#92ADFF"
     EDGE1    = "#000010" ;EDGE2    = "#689d9b"
@@ -45,7 +52,7 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
     on_mark   = getattr(self, "on_mark",   None)
     rows2     = getattr(self, "overall",   None) if not rows2 else rows2
     is_absent = getattr(self, "is_absent", [])
-    cv        = tk.Canvas(frame, width=W, height=H) ;cv.place(x=-2, y=-2)
+    cv        = cCvs(frame, W=W, H=H) ;cv.place(x=-2, y=-2)
     lane_H    = H // 6
     s_frno    = order[s_lane -1] if s_lane else None
 
@@ -56,107 +63,78 @@ def framing_graph( self, frame:tk.Frame, order, rows1, rows2=None, s_lane=0, W=2
 
         cv.create_rectangle(0, sL, W, eL, fill=(subj_col if lane == s_lane else lane_col))
 
-        cv.create_line(   1, sL,  W+1, sL, fill="#8e9cab", width=1) # lane区切り 
+        cv.create_line(   1, sL,  W+1, sL, fill="#8e9cab", width=1) # lane区切り線
         cv.create_line(   1, sL,    1, eL, fill="#a8a8a8", width=1) # 始端線
         cv.create_line(W//2, sL, W//2, eL, fill="#03b5e2", width=1) # 中央線
 
         frno     = order[lane -1]
+        own_rows = rows1[frno  ]
         own_rows = rows1[frno  ]["own"] if rows1[frno].get("own", None) else rows1
         oth_rows = rows1[s_frno]["oth"] if s_lane else None
+        o_a_rows = rows2[lane]["rate"]  if rows2 else None
 
         if frno in is_absent: continue
 
         if on_mark:
-            cy  = sL +3
-            gap = 2
+            ys = sL +3
+            for m_lane in range(1,7):
+                m_frno = order[m_lane -1]
 
-            for oth_lane in range(1,7):
-                oth_frno = order[oth_lane -1]
-                oth_rows = rows1[oth_frno]["oth"]
+                if m_frno == frno:
+                    data  = rows2 if lane == s_lane or on_mark == 2 else own_rows
+                    rate1 = nz(data[lane]["rate"][1]) *W
+                    rate2 = nz(data[lane]["rate"][2]) *W +rate1
+                    rate3 = nz(data[lane]["rate"][3]) *W +rate2
 
-                if oth_frno == frno:
-                    if  frno == order[s_lane-1] if s_lane else 0:
-                        rate1 = nz(rows2[lane]["rate"][1])
-                        rate2 = nz(rows2[lane]["rate"][2])
-                        rate3 = nz(rows2[lane]["rate"][3])
-                    else:
-                        rate1 = nz(own_rows[lane]["rate"][1])
-                        rate2 = nz(own_rows[lane]["rate"][2])
-                        rate3 = nz(own_rows[lane]["rate"][3])
-
-                    c1, c2, c3 = color1, color2, color3
-                    edge = EDGE1
-                    s_y  = cy
-                    e_y  = s_y +8
-                    cy  += 8 +gap
+                    c1,c2,c3 = color1, color2, color3
+                    edge, ol = EDGE1, None
                 else:
-                    rate1 = nz(oth_rows[oth_lane][lane][1])
-                    rate2 = nz(oth_rows[oth_lane][lane][2])
-                    rate3 = nz(oth_rows[oth_lane][lane][3])
+                    rate1 = nz(rows1[m_frno]["oth"][m_lane][lane][1]) *W
+                    rate2 = nz(rows1[m_frno]["oth"][m_lane][lane][2]) *W +rate1
+                    rate3 = nz(rows1[m_frno]["oth"][m_lane][lane][3]) *W +rate2
 
-                    c1, c2, c3 = colorA, colorB, colorC
-                    total      = rate1 +rate2 +rate3
-                    oa_total   = rows2[lane]["rate"][1] +rows2[lane]["rate"][2] +rows2[lane]["rate"][3]
-                    edge       = ( "red"  if total < oa_total *0.65 else
-                                   "blue" if total > oa_total *1.25 else EDGE2 )
+                    c1,c2,c3 = colorA, colorB, colorC
+                    oa_total = o_a_rows[1] +o_a_rows[2] +o_a_rows[3]
+                    if not ( (lane == 6 and m_lane in (1,2,3)) or
+                             (lane in (1,2,3) and m_lane == 6)        ):
+                        edge, ol = EDGE2, [( "red"  if rate3 < oa_total *0.65*W else
+                                             "blue" if rate3 > oa_total *1.25*W else EDGE2 ), 1]
 
-                    s_y  = cy
-                    e_y  = s_y +4
-                    cy  += 4 +gap
-
-                seg1 =       int(W * rate1)
-                seg2 = seg1 +int(W * rate2)
-                seg3 = seg2 +int(W * rate3)
-
-                if seg1 > 0:
-                    cv.create_rectangle(   0, s_y, seg1, e_y, fill=c3, outline=edge, width=1)
-                if seg2 > seg1:
-                    cv.create_rectangle(seg1, s_y, seg2, e_y, fill=c2, outline=edge, width=1)
-                if seg3 > seg2:
-                    cv.create_rectangle(seg2, s_y, seg3, e_y, fill=c1, outline=edge, width=1)
+                ye  = ys +( 8 if m_frno == frno else 4 )
+                create_bar(ys, ye, rate1, rate2, rate3, c1, c2, c3, edge, ol)
+                ys +=      10 if m_frno == frno else 6
 
         else:
-            s1 = sL +15 ;e1 = s1 +11   # ｸﾞﾗﾌ1 始端/終端(Y)
-            s2 = e1 +1  ;e2 = s2 +6    # ｸﾞﾗﾌ2 始端/終端(Y)
-            edge = EDGE1
-            wid  = 1
-
+            edge, ol = EDGE1, None
             if s_lane in [0, lane]:
-                rate1  = nz(own_rows[lane]["rate"][1])
-                rate2  = nz(own_rows[lane]["rate"][2])
-                rate3  = nz(own_rows[lane]["rate"][3])
+                rate1 = nz(own_rows[lane]["rate"][1]) *W
+                rate2 = nz(own_rows[lane]["rate"][2]) *W +rate1
+                rate3 = nz(own_rows[lane]["rate"][3]) *W +rate2
             else:
-                rate1 = nz(oth_rows[s_lane][lane][1])
-                rate2 = nz(oth_rows[s_lane][lane][2])
-                rate3 = nz(oth_rows[s_lane][lane][3])
+                rate1 = nz(oth_rows[s_lane][lane][1]) *W
+                rate2 = nz(oth_rows[s_lane][lane][2]) *W +rate1
+                rate3 = nz(oth_rows[s_lane][lane][3]) *W +rate2
 
                 if s_lane != 0:
-                    total    = rate1 +rate2 +rate3
-                    oa_total = rows2[lane]["rate"][1] +rows2[lane]["rate"][2] +rows2[lane]["rate"][3]
-                    edge     = ( "red"  if total < oa_total *0.65 else
-                                 "blue" if total > oa_total *1.25 else EDGE1 )
-                    wid      = 2 if edge == "blue" else 1
+                    oa_total = o_a_rows[1] +o_a_rows[2] +o_a_rows[3]
+                    if not ( (lane == 6 and s_lane in (1,2,3)) or
+                             (lane in (1,2,3) and s_lane == 6)        ):
+                        edge, ol = EDGE1, ( ["red", 1] if rate3 < oa_total *0.65*W else
+                                            ["blue",2] if rate3 > oa_total *1.25*W else None )
 
-            seg1 =       int(W *rate1)
-            seg2 = seg1 +int(W *rate2)
-            seg3 = seg2 +int(W *rate3)
+            ys   = sL +15
+            ye   = ys +11
 
-            cv.create_rectangle(       0, s1, seg1, e1, fill=color3, outline=edge, width=wid)
-            if seg2 != seg1:
-                cv.create_rectangle(seg1, s1, seg2, e1, fill=color2, outline=edge, width=wid)
-            if seg3 != seg2:
-                cv.create_rectangle(seg2, s1, seg3, e1, fill=color1, outline=edge, width=wid)
+            create_bar(ys, ye, rate1, rate2, rate3, color1, color2, color3, edge, ol)
 
             if rows2:
-                rateA = nz(rows2[lane]["rate"][1]) ;segA =       int(W *rateA)
-                rateB = nz(rows2[lane]["rate"][2]) ;segB = segA +int(W *rateB)
-                rateC = nz(rows2[lane]["rate"][3]) ;segC = segB +int(W *rateC)
+                rateA = nz(rows2[lane]["rate"][1]) *W
+                rateB = nz(rows2[lane]["rate"][2]) *W +rateA
+                rateC = nz(rows2[lane]["rate"][3]) *W +rateB
+                ys2 = ye  +1
+                ye2 = ys2 +6
 
-                cv.create_rectangle(       0, s2, segA, e2, fill=colorC, outline=EDGE2, width=1)
-                if segB != segA:
-                    cv.create_rectangle(segA, s2, segB, e2, fill=colorB, outline=EDGE2, width=1)
-                if segC != segB:
-                    cv.create_rectangle(segB, s2, segC, e2, fill=colorA, outline=EDGE2, width=1)
+            create_bar(ys2, ye2, rateA, rateB, rateC, colorA, colorB, colorC, EDGE2, None)
 
 # =========================== スリット図表示 ===================================
 def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, rowB:dict=None):
@@ -230,17 +208,16 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
         if item:
             dx   = event.x -cv._drag_data["x"]
             lane = cv._drag_data["lane"]
-            
+
             cv.move(item, dx, 0)
             cv._drag_data["x"] = event.x
-            
-            coords  = cv.coords(item)
-            right_x = coords[0]
+
+            right_x = cv.coords(item)[0]
             new_st  = (zero_x +5 -right_x) / px_per_sec
             item_1  = cv.find_withtag(f"text1_{lane}")
             item_2  = cv.find_withtag(f"text2_{lane}")
 
-            if item_1:                          # --- ST値(text1)の更新表示
+            if item_1:                           # --- ST値(text1)の更新表示
                 txt  = f"{new_st:.2f}"[1:] if new_st >= 0 else f"{new_st:.2f}"[2:]
                 fill = "red" if new_st < 0 else "black"
                 cv.itemconfig(item_1[0], text=_wid(list(txt)), fill=fill)
@@ -250,17 +227,16 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
                 init_st = float(init_v) if init_v != "" else 0.47
                 st      = new_st -init_st
                 val     = int(round(st *100))
-                opt     = ( dict(txt="",                    fill="black") if val == 0 else
-                            dict(txt=_wid(list(f"+{val}")), fill="red")   if val  > 0 else
-                            dict(txt=_wid(list(f"{val}")),  fill="blue")                   )
-                cv.itemconfig(txt2_item[0], **opt)
+                opt     = ( dict(text="",                    fill="black") if val == 0 else
+                            dict(text=_wid(list(f"+{val}")), fill="red")   if val  > 0 else
+                            dict(text=_wid(list(f"{val}")),  fill="blue")                   )
+                cv.itemconfig(item_2[0], **opt)
     #---------------
     def on_release(event):
         item = cv._drag_data.get("item")
         if item:
             lane    = cv._drag_data["lane"]
-            coords  = cv.coords(item)
-            right_x = coords[0]
+            right_x = cv.coords(item)[0]
             new_st  = (zero_x +5 -right_x) / px_per_sec
             frno    = frame_order[lane-1]
 
@@ -323,7 +299,7 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
                                           font=(GUI,10,BD), tags=(f"text1_{lane}",) )
         cv.create_text( 215+adW, (lane-1)*44+23, text="",              fill=fill,
                                           font=(GUI, 9,BD), tags=(f"text2_{lane}",) )
-        cv._init_data[lane] = { "st":v, "right_x":right_x, "txt":txt, "fill":fill }
+        cv._init_data[lane] = {"st":v, "right_x":right_x, "txt":txt, "fill":fill}
 
         if rowB and rowB[frno]["opt"]:
             opt = rowB[frno]["opt"]
@@ -333,7 +309,7 @@ def framing_figure(self, fig_frame:tk.Frame, frame_order:list, rowA:dict=None, r
 def framing_weather(self, fr_wthr:tk.Frame, fr_wdir:tk.Frame, rows:dict):
 
     # --------------
-    def _center_fit_rgba(pil_img: Image.Image, size=(43, 43)):
+    def _center_fit_rgba(pil_img: Image.Image, size=(42, 42)):
 
         w0, h0 = pil_img.size
         W, H   = size
@@ -345,7 +321,7 @@ def framing_weather(self, fr_wthr:tk.Frame, fr_wdir:tk.Frame, rows:dict):
 
         return canvas
     # --------------
-    def _photo_cached(path:str, angle:float|None, size=(45, 45)):
+    def _photo_cached(path:str, angle:float|None, size=(42, 42)):
 
         key = (path, round(angle or 0.0, 2), size[0], size[1])
         if key in ICON_CACHE: return ICON_CACHE[key]
@@ -394,11 +370,11 @@ def framing_weather(self, fr_wthr:tk.Frame, fr_wdir:tk.Frame, rows:dict):
     icon_path = os.path.join(WEATHER_DIR, wmap[wthr]) if wthr in wmap else None
 
     if icon_path:
-        tkimg = _photo_cached(icon_path, angle=None, size=(43, 43))
+        tkimg = _photo_cached(icon_path, angle=None, size=(42, 42))
         fr_wthr._img_refs.append(tkimg)
-        tk.Label(fr_wthr, image=tkimg, bg=HDR_COLOR).grid(sticky="nsew")
+        tk.Label(fr_wthr, image=tkimg, bg=HDR_COLOR).place(x=7, y=-2)
     else:
-        tk.Label(fr_wthr, text="", bg=HDR_COLOR).grid(sticky="nsew")
+        tk.Label(fr_wthr, text="", bg=HDR_COLOR).place(x=7, y=-2)
 
     # -------------- 風向 --------------
     arrow_path = os.path.join(WEATHER_DIR, "extracted_arrow_45.png")
@@ -413,15 +389,15 @@ def framing_weather(self, fr_wthr:tk.Frame, fr_wdir:tk.Frame, rows:dict):
         tk.Label(fr_wdir, text="", bg=HDR_COLOR).grid(sticky="nsew")
 
 # ============================= 選手画像更新 ===================================
-def set_player_image(label:tk.Label, player_id:int, size:tuple[int, int]):
+def set_player_image(label:tk.Label, player_id:int, size:tuple):
 
-    w, h = int(size[0]), int(size[1])
-    key  = (int(player_id), w, h)
+    w, h = size[0], size[1]
+    key  = (player_id, w, h)
 
     if not key in PLAYER_IMG_CACHE:
         p = PLAYER_IMG_DIR / f"{int(player_id)}.jpg"
-
         if not p.exists(): return
+
         try:
             im     = Image.open(p).convert("RGB")
             iw, ih = im.size
@@ -435,7 +411,8 @@ def set_player_image(label:tk.Label, player_id:int, size:tuple[int, int]):
             PLAYER_IMG_CACHE[key] = img
 
         except Exception: return
-    else: img = PLAYER_IMG_CACHE[key]
+    else:
+        img = PLAYER_IMG_CACHE[key]
 
     label.configure(image=img, text="")
     label._player_photo_ref = img
@@ -471,7 +448,6 @@ def reset_absent_bg(self):
                 w.configure(background="white")
                 w.configure(fill="white")
             except Exception: pass
-
 
 # ============================ 開催種アイコン表示 ==============================
 def framing_held_type_icon(self, lbl:tk.Label, h_type:int):

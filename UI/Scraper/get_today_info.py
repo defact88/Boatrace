@@ -220,14 +220,69 @@ def parse_deadline_grid(html_text:str):
     return out
 
 # ------------------------------------------------
-def parse_absent_frames(html_text:str) -> set[int]:
+def parse_weights(html:str):
 
-    soup   = BeautifulSoup(html_text, "lxml")
+    soup = BeautifulSoup(html, "lxml")
+    weights: dict[int, float] = {}
+
+    for tb in soup.select("table tbody"):
+        fcell = tb.find("td", class_=re.compile(r"is-boatColor(\d)"))
+        if not fcell:
+            continue
+
+        m_frame = re.search(r"is-boatColor(\d)", " ".join(fcell.get("class") or []))
+        if not m_frame:
+            continue
+
+        frame_no = int(m_frame.group(1))
+        if not (1 <= frame_no <= 6):
+            continue
+
+        m_kg = re.search(r"(\d+(?:\.\d+)?)\s*kg", tb.get_text(" ", strip=True))
+        if m_kg:
+            weights[frame_no] = float(m_kg.group(1))
+
+    return weights
+
+# ------------------------------------------------
+def update_weight_tdy(d_iso:str, jcd:int, rno:int, frame_no:int, weight:float):
+
+    row = dal.fetch_one("""
+              SELECT weight_tdy
+                FROM Race_programs
+               WHERE date     = ?
+                 AND venue_id = ?
+                 AND race_no  = ?
+                 AND frame_no = ?
+              """,
+              (d_iso, jcd, rno, frame_no), )
+
+    if not row or row[0] is None:
+        return 0
+
+    if abs(float(row[0]) -weight) <= 1e-6:
+        return 0
+
+    return dal.execute("""
+               UPDATE Race_programs
+                  SET weight_tdy = ?
+                WHERE date       = ?
+                  AND venue_id   = ?
+                  AND race_no    = ?
+                  AND frame_no   = ?
+               """,
+               (weight, d_iso, jcd, rno, frame_no), )
+
+# ------------------------------------------------
+def parse_absent_frames(html:str) -> set[int]:
+
+    soup   = BeautifulSoup(html, "lxml")
     absent = set()
 
     for tb in soup.select("table tbody.is-miss"):
         fcell = tb.find("td", class_=re.compile(r"is-boatColor(\d)"))
-        if not fcell: continue
+        if not fcell:
+            continue
         m = re.search(r"is-boatColor(\d)", " ".join(fcell.get("class") or []))
         if m:
             frame_no = int(m.group(1))
@@ -262,42 +317,61 @@ def get_change_info():
     if not deadlines: print("[WARN] racelist grid: no deadline row")
     else:             print(f"[INFO] deadlines: {len(deadlines)} items")
 
-    now                                = dt.now()
-    force_all                          = bool(args.first) 
-    absents_by_rno:dict[int, set[int]] = {}
-    
+    now            = dt.now()
+    force_all      = bool(args.first) 
+    absents_by_rno = {}
+    weights_by_rno = {}
+
     for rno in range(1, 13):
         hhmm = deadlines.get(rno)
         if hhmm and (not force_all):
             try:
                 dd = dt.strptime(f"{d_iso} {hhmm}", "%Y-%m-%d %H:%M")
-                if now >= dd: continue
-            except Exception: pass
+                if now >= dd:
+                    continue
+            except Exception:
+                pass
         try:
-            time.sleep(random.uniform(1.6,3.2))
+            time.sleep(random.uniform(1.6, 3.2))
             r = sess.get(URL_RNO.format(rno=rno, jcd=jcd, hd=hd), timeout=15)
             r.raise_for_status()
-        except Exception: continue
+        except Exception:
+            continue
 
         frames = parse_absent_frames(r.text)
-        if frames: absents_by_rno[rno] = frames
+        if frames:
+            absents_by_rno[rno] = frames
 
-        upd_d = []
-        upd_a = []
+        w_map = parse_weights(r.text)
+        if w_map:
+            weights_by_rno[rno] = w_map
+
+    # ループ外で初期化（元コードではループ内で毎回 [] に初期化されていたため修正）
+    upd_d:list[int] = []
+    upd_a:list[int] = []
+    upd_w:list[int] = []
 
     for rno, hhmm in deadlines.items():
-         upd = update_deadline(d_iso, jcd, rno, hhmm)
-         if upd: upd_d.append(rno)
+        upd = update_deadline(d_iso, jcd, rno, hhmm)
+        if upd:
+            upd_d.append(rno)
 
     for rno, frames in absents_by_rno.items():
         for fr in sorted(frames):
             set_absent(d_iso, jcd, rno, fr)
-            upd_a.append(rno) 
+            upd_a.append(rno)
+
+    for rno, w_map in weights_by_rno.items():
+        for fr, w in sorted(w_map.items()):
+            if update_weight_tdy(d_iso, jcd, rno, fr, w):
+                upd_w.append(rno)
 
     if upd_d:
         print(f"[OK] deadlines_updated: {','.join(str(n) for n in sorted(set(upd_d)))}")
     if upd_a:
         print(f"[OK] absents_updated: {','.join(str(n) for n in sorted(set(upd_a)))}")
+    if upd_w:
+        print(f"[OK] weights_updated: {','.join(str(n) for n in sorted(set(upd_w)))}")
 
     return 0
 

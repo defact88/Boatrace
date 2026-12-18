@@ -28,17 +28,19 @@ class cFr(tk.Frame):
         super().__init__(master, **kwargs)
 
     # ------------------------
-    def Cconf(self, col, W=None, Min=None, **kwargs):
+    def Cconf(self, col, W=None, Wgt=None, Min=None, **kwargs):
 
         if W   is not None: kwargs['weight']  = W
+        if Wgt is not None: kwargs['weight']  = Wgt
         if Min is not None: kwargs['minsize'] = Min
 
         self.grid_columnconfigure(col, **kwargs)
 
     # ------------------------
-    def Rconf(self, row, W=None, Min=None, **kwargs):
+    def Rconf(self, row, W=None, Wgt=None, Min=None, **kwargs):
 
         if W   is not None: kwargs['weight']  = W
+        if Wgt is not None: kwargs['weight']  = Wgt
         if Min is not None: kwargs['minsize'] = Min
 
         self.grid_rowconfigure(row, **kwargs)
@@ -51,11 +53,10 @@ class cFr(tk.Frame):
         if C     is not None: kwargs['column']     = C
         if Cspan is not None: kwargs['columnspan'] = Cspan
         if Rspan is not None: kwargs['rowspan']    = Rspan
-        if Stk   is not None: kwargs['sticky']     = Stk
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
 
-        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
+        kwargs['sticky'] = ALL if Stk is None else None if Stk == "N" else Stk
 
         self.grid(**kwargs)
         self.grid_propagate(False)
@@ -74,7 +75,6 @@ class cFr(tk.Frame):
         if py  is not None: kwargs['pady']   = py
 
         self.pack(**kwargs)
-        #self.pack_propagate(False)
 
     # ------------------------
     def _config( self, Anc=None, W=None, H=None, Bd=None, Rel=None,
@@ -95,17 +95,18 @@ class cFr(tk.Frame):
 class cTxt(tk.Text):
     def __init__( self, master=None, *, W=None, H=None, Txt=None, Jst=None, Bd=None, Rel=None,
                   Wrap=None, Img=None, Csr=None, HLbg=None, HLth=None, px=None, py=None,
-                  bg=None, Sp1=2, Sp2=6, **kwargs ):
+                  bg=None, YsrCmd=None, Sp1=2, Sp2=6, **kwargs ):
 
-        if W    is not None: kwargs['width']               = W
-        if H    is not None: kwargs['height']              = H
-        if Bd   is not None: kwargs['bd']                  = Bd[0] ;kwargs['relief'] = Bd[1]
-        if Rel  is not None: kwargs['relief']              = Rel
-        if Csr  is not None: kwargs['cursor']              = Csr
-        if HLbg is not None: kwargs['highlightbackground'] = HLbg
-        if HLth is not None: kwargs['highlightthickness']  = HLth
-        if px   is not None: kwargs['padx']                = px
-        if py   is not None: kwargs['pady']                = py
+        if W      is not None: kwargs['width']               = W
+        if H      is not None: kwargs['height']              = H
+        if Bd     is not None: kwargs['bd']                  = Bd[0] ;kwargs['relief'] = Bd[1]
+        if Rel    is not None: kwargs['relief']              = Rel
+        if Csr    is not None: kwargs['cursor']              = Csr
+        if HLbg   is not None: kwargs['highlightbackground'] = HLbg
+        if HLth   is not None: kwargs['highlightthickness']  = HLth
+        if px     is not None: kwargs['padx']                = px
+        if py     is not None: kwargs['pady']                = py
+        if YsrCmd is not None: kwargs['yscrollcommand']      = YsrCmd
 
         kwargs['spacing1']   = Sp1
         kwargs['spacing2']   = Sp2
@@ -123,17 +124,19 @@ class cTxt(tk.Text):
             self.insert(tk.END, Txt, tag)
 
     # ------------------------
-    def Cconf(self, col, W=None, Min=None, **kwargs):
+    def Cconf(self, col, W=None, Wgt=None, Min=None, **kwargs):
 
         if W   is not None: kwargs['weight']  = W
+        if Wgt is not None: kwargs['weight']  = Wgt
         if min is not None: kwargs['minsize'] = Min
 
         self.grid_columnconfigure(col, **kwargs)
 
     # ------------------------
-    def Rconf(self, row, W=None, Min=None, **kwargs):
+    def Rconf(self, row, W=None, Wgt=None, Min=None, **kwargs):
 
         if W   is not None: kwargs['weight']  = W
+        if Wgt is not None: kwargs['weight']  = Wgt
         if min is not None: kwargs['minsize'] = Min
 
         self.grid_rowconfigure(row, **kwargs)
@@ -145,13 +148,13 @@ class cTxt(tk.Text):
         if C     is not None: kwargs['column']     = C
         if Cspan is not None: kwargs['columnspan'] = Cspan
         if Rspan is not None: kwargs['rowspan']    = Rspan
-        if Stk   is not None: kwargs['sticky']     = Stk
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
 
-        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
+        kwargs['sticky'] = ALL if Stk is None else None if Stk == "N" else Stk
 
         self.grid(**kwargs)
+        self.grid_propagate(False)
 
     # ------------------------
     def Pgate(self):
@@ -169,19 +172,20 @@ class cTxt(tk.Text):
         self.pack(**kwargs)
 
     # ------------------------
-    def _config( self, W=None, H=None, Bd=None, Rel=None, Jst=None, Wrap=tk.WORD,
-                 Txt=None, Img=None, Csr=None, HLbg=None, HLth=None, px=None, py=None, **kwargs ):
+    def _config( self, W=None, H=None, Bd=None, Rel=None, Jst=None, Wrap=tk.WORD, Txt=None,
+                 Img=None, Csr=None, HLbg=None, HLth=None, px=None, py=None, YsrCmd=None, **kwargs ):
 
-        if W    is not None: kwargs['width']               = W
-        if H    is not None: kwargs['height']              = H
-        if Bd   is not None: kwargs['bd']                  = Bd
-        if Rel  is not None: kwargs['relief']              = Rel
-        if Csr  is not None: kwargs['cursor']              = Csr
-        if HLbg is not None: kwargs['highlightbackground'] = HLbg
-        if HLth is not None: kwargs['highlightthickness']  = HLth
-        if px   is not None: kwargs['padx']                = px
-        if py   is not None: kwargs['pady']                = py
-        if Wrap is not None: kwargs['wrap']                = Wrap 
+        if W      is not None: kwargs['width']               = W
+        if H      is not None: kwargs['height']              = H
+        if Bd     is not None: kwargs['bd']                  = Bd
+        if Rel    is not None: kwargs['relief']              = Rel
+        if Csr    is not None: kwargs['cursor']              = Csr
+        if HLbg   is not None: kwargs['highlightbackground'] = HLbg
+        if HLth   is not None: kwargs['highlightthickness']  = HLth
+        if px     is not None: kwargs['padx']                = px
+        if py     is not None: kwargs['pady']                = py
+        if Wrap   is not None: kwargs['wrap']                = Wrap 
+        if YsrCmd is not None: kwargs['yscrollcommand']      = YsrCmd
 
         if (Txt is not None) or (Img is not None) or (Jst is not None):
             self.configure(state=tk.NORMAL)
@@ -290,8 +294,8 @@ class cLbl(tk.Label):
 
 # カスタム短縮表記 Button ----------------------------------
 class cBtn(tk.Button):
-    def __init__(self, master=None, *, W=None, H=None, Anc=None, Jst=None, Bd=None, Rel=None,
-                                   Img=None, Com=None, Csr=None,  px=None, py=None, **kwargs ):
+    def __init__( self, master=None, *, W=None, H=None, Anc=None, Jst=None, Bd=None, Rel=None,
+                 font=None, Img=None, Com=None, Cmd=None, Csr=None,  px=None, py=None, **kwargs ):
 
         if W   is not None: kwargs['width']      = W
         if H   is not None: kwargs['height']     = H
@@ -301,9 +305,12 @@ class cBtn(tk.Button):
         if Rel is not None: kwargs['relief']     = Rel
         if Img is not None: kwargs['image']      = Img
         if Com is not None: kwargs['command']    = Com
-        if Csr is not None: kwargs['cursor']     = Csr
+        if Cmd is not None: kwargs['command']    = Cmd
         if px  is not None: kwargs['padx']       = px
         if py  is not None: kwargs['pady']       = py
+
+        kwargs['cursor'] = "hand2" if Csr  is None else Csr
+        kwargs['font']   = (MUI,8) if font is None else font
 
         super().__init__(master, **kwargs)
 
@@ -315,13 +322,12 @@ class cBtn(tk.Button):
         if C     is not None: kwargs['column']     = C
         if Cspan is not None: kwargs['columnspan'] = Cspan
         if Rspan is not None: kwargs['rowspan']    = Rspan
-        if Stk   is not None: kwargs['sticky']     = Stk
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
         if ipx   is not None: kwargs['ipadx']      = ipx
         if ipy   is not None: kwargs['ipady']      = ipy
 
-        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
+        kwargs['sticky'] = ALL if Stk is None else None if Stk == "N" else Stk
 
         self.grid(**kwargs)
 
@@ -337,7 +343,8 @@ class cBtn(tk.Button):
 
     # ------------------------
     def _config(self, Anc=None, W=None, H=None, Bd=None, Rel=None, Jst=None, Wrap=None,
-                Img=None, Com=None, Csr=None, HLbg=None, HLth=None, px=None, py=None, **kwargs ):
+                      Img=None, Com=None, Cmd=None, Csr=None, HLbg=None, HLth=None,
+                      px=None, py=None, **kwargs ):
 
         if W    is not None: kwargs['width']               = W
         if H    is not None: kwargs['height']              = H
@@ -348,9 +355,10 @@ class cBtn(tk.Button):
         if Wrap is not None: kwargs['wraplength']          = Wrap
         if Img  is not None: kwargs['image']               = Img
         if Com  is not None: kwargs['command']             = Com
+        if Cmd  is not None: kwargs['command']             = Cmd
         if Csr  is not None: kwargs['cursor']              = Csr
-        if HLbg is not None: kwargs['highlightbackground'] = hlbg
-        if HLth is not None: kwargs['highlightthickness']  = hlth
+        if HLbg is not None: kwargs['highlightbackground'] = HLbg
+        if HLth is not None: kwargs['highlightthickness']  = HLth
         if px   is not None: kwargs['padx']                = px
         if py   is not None: kwargs['pady']                = py
 
@@ -358,20 +366,22 @@ class cBtn(tk.Button):
 
 # カスタム短縮表記 キャンバス ------------------------------
 class cCvs(tk.Canvas):
-    def __init__( self, master=None, *, W=None, H=None, Rel=None, Bd=None, bg=None, HLth=None,
-                                        Scrgn=None, YscrCom=None, **kwargs ):
+    def __init__( self, master=None, *, W=None, H=None, Rel=None, Bd=None, bg=None,
+                            HLth=None, HLbg=None, Scrgn=None, YsrCmd=None, **kwargs ):
 
-        if W       is not None: kwargs['width']              = W
-        if H       is not None: kwargs['height']             = H
-        if Rel     is not None: kwargs['relief']             = Rel
-        if Bd      is not None: kwargs['borderwidth']        = Bd[0] ;kwargs['relief'] = Bd[1]
-        if bg      is not None: kwargs['background']         = bg
-        if HLth    is not None: kwargs['highlightthickness'] = HLth
-        if Scrgn   is not None: kwargs['scrollregion']       = Scrgn
-        if YscrCom is not None: kwargs['yscrollcommand']     = YscrCom
+        if W       is not None: kwargs['width']               = W
+        if H       is not None: kwargs['height']              = H
+        if Rel     is not None: kwargs['relief']              = Rel
+        if Bd      is not None: kwargs['borderwidth']         = Bd[0] ;kwargs['relief'] = Bd[1]
+        if bg      is not None: kwargs['background']          = bg
+        if HLth    is not None: kwargs['highlightthickness']  = HLth
+        if HLbg    is not None: kwargs['highlightbackground'] = hlbg
+        if Scrgn   is not None: kwargs['scrollregion']        = Scrgn
+        if YsrCmd  is not None: kwargs['yscrollcommand']      = YsrCmd
 
         super().__init__(master, **kwargs)
 
+    # ------------------------
     def _crtxt(self, x, y, *, W=None, Anc=None, Jst=None, **kwargs):
 
         if W   is not None: kwargs['width']   = W
@@ -379,6 +389,14 @@ class cCvs(tk.Canvas):
         if Jst is not None: kwargs['justify'] = Jst
 
         self.create_text(x, y, **kwargs)
+
+    # ------------------------
+    def _crRct(self, x1, y1, x2, y2, *, W=None, outL=None, **kwargs):
+
+        if W    is not None: kwargs['width']    = W
+        if outL is not None: kwargs['outline']  = outL
+
+        self.create_rectangle(x1, y1, x2, y2, **kwargs)
 
     # ------------------------
     def _itmconf( self, master=None, *, W=None, H=None, Rel=None, Bd=None, bg=None, HLth=None,
@@ -418,7 +436,7 @@ class cCvs(tk.Canvas):
 
     # ------------------------
     def _config(self, W=None, H=None, Bd=None, Rel=None, Csr=None, HLbg=None, HLth=None,
-                      Scrgn=None, YscrCom=None, **kwargs ):
+                      SrRgn=None, YsrCmd=None, **kwargs ):
 
         if W       is not None: kwargs['width']               = W
         if H       is not None: kwargs['height']              = H
@@ -426,8 +444,8 @@ class cCvs(tk.Canvas):
         if Rel     is not None: kwargs['relief']              = Rel
         if Csr     is not None: kwargs['cursor']              = Csr
         if HLth    is not None: kwargs['highlightthickness']  = hlth
-        if Scrgn   is not None: kwargs['scrollregion']        = Scrgn
-        if YscrCom is not None: kwargs['yscrollcommand']      = YscrCom
+        if SrRgn   is not None: kwargs['scrollregion']        = SrRgn
+        if YsrCmd  is not None: kwargs['yscrollcommand']      = YsrCmd
 
         self.configure(**kwargs)
 
@@ -453,11 +471,10 @@ class cEnt(tk.Entry):
         if C     is not None: kwargs['column']     = C
         if Cspan is not None: kwargs['columnspan'] = Cspan
         if Rspan is not None: kwargs['rowspan']    = Rspan
-        if Stk   is not None: kwargs['sticky']     = Stk
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
 
-        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
+        kwargs['sticky'] = ALL if Stk is None else None if Stk == "N" else Stk
 
         self.grid(**kwargs)
 
@@ -473,9 +490,10 @@ class cEnt(tk.Entry):
 
 # カスタム短縮表記 スクロールバー --------------------------
 class cSrb(tk.Scrollbar):
-    def __init__(self, master=None, *, Com=None, **kwargs):
+    def __init__(self, master=None, *, Com=None, Cmd=None, **kwargs):
 
         if Com is not None: kwargs['command'] = Com
+        if Cmd is not None: kwargs['command'] = Cmd
 
         super().__init__(master, **kwargs)
 
@@ -501,6 +519,12 @@ class cSrb(tk.Scrollbar):
         if py  is not None: kwargs['pady']   = py
 
         self.pack(**kwargs)
+
+    def _config(self, Com=None, Cmd=None, **kwargs):
+
+        if Cmd is not None: kwargs['command'] = Cmd
+
+        self.configure(**kwargs)
 
 # カスタム短縮表記 SpinBox ---------------------------------
 class cSpbx(tk.Spinbox):
@@ -533,11 +557,10 @@ class cSpbx(tk.Spinbox):
         if C     is not None: kwargs['column']     = C
         if Cspan is not None: kwargs['columnspan'] = Cspan
         if Rspan is not None: kwargs['rowspan']    = Rspan
-        if Stk   is not None: kwargs['sticky']     = Stk
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
 
-        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
+        kwargs['sticky'] = ALL if Stk is None else None if Stk == "N" else Stk
 
         self.grid(**kwargs)
 
@@ -583,11 +606,10 @@ class cCkbt(tk.Checkbutton):
         if C     is not None: kwargs['column']     = C
         if Cspan is not None: kwargs['columnspan'] = Cspan
         if Rspan is not None: kwargs['rowspan']    = Rspan
-        if Stk   is not None: kwargs['sticky']     = Stk
         if px    is not None: kwargs['padx']       = px
         if py    is not None: kwargs['pady']       = py
 
-        kwargs['sticky'] = ALL if Stk is None else Stk if Stk != "N" else None
+        kwargs['sticky'] = ALL if Stk is None else None if Stk == "N" else Stk
 
         self.grid(**kwargs)
 

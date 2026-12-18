@@ -90,11 +90,11 @@ def to_upsert(r:Dict):
               INSERT INTO races( race_id,  date,       venue_id,    race_no,
                                  day_no,   race_title, grade,       series_title,
                                  weather,  wind_dir,   wind_spd,    wave_hgt,
-                                 distance, is_final,   is_prefinal, status        )
+                                 distance, is_final,   is_prefinal, status, series_id )
               VALUES( :race_id,  :date,       :venue_id,    :race_no,
                       :day_no,   :race_title, :grade,       :series_title,
                       :weather,  :wind_dir,   :wind_spd,    :wave_hgt,
-                      :distance, :is_final,   :is_prefinal, :status        )
+                      :distance, :is_final,   :is_prefinal, :status,   :series_id )
       
                      ON CONFLICT(race_id) 
                      DO UPDATE SET day_no       = excluded.day_no,
@@ -108,7 +108,8 @@ def to_upsert(r:Dict):
                                    distance     = excluded.distance,
                                    is_final     = excluded.is_final,
                                    is_prefinal  = excluded.is_prefinal,
-                                   status       = excluded.status  
+                                   status       = excluded.status,
+                                   series_id    = COALESCE(excluded.series_id, Races.series_id)
                       """,r)
 
     return cur
@@ -121,12 +122,12 @@ def to_insert(r:Dict):
             race_id,  date,       venue_id,    race_no,
             day_no,   race_title, grade,       series_title,
             weather,  wind_dir,   wind_spd,    wave_hgt,
-            distance, is_final,   is_prefinal, status       )
+            distance, is_final,   is_prefinal, status, series_id )
         VALUES(
             :race_id,  :date,       :venue_id,    :race_no,
             :day_no,   :race_title, :grade,       :series_title,
             :weather,  :wind_dir,   :wind_spd,    :wave_hgt,
-            :distance, :is_final,   :is_prefinal, :status       ) """,r)
+            :distance, :is_final,   :is_prefinal, :status, :series_id ) """,r)
 
     return cur
 
@@ -153,7 +154,20 @@ def _is_final(title:str):
     return 1 if RE_FINAL.search(title) else 0
 
 #=================== Entry =======================
-def upsert_Races(venue_id:int, body:str, filename:str, overwrite:bool=False):
+def upsert_Races(date_iso:str, venue_id:int, body:str, filename:str, overwrite:bool=False):
+
+    sid_row = dal.fetch_one(
+        """
+        SELECT series_id
+          FROM Race_programs
+         WHERE date     = ?
+           AND venue_id = ?
+           AND series_id IS NOT NULL
+         LIMIT 1
+        """,
+        (date_iso, venue_id),)
+
+    series_id = sid_row[0] if sid_row else None
 
     md = RE_DATE_LINE.search(body)
 
@@ -209,7 +223,8 @@ def upsert_Races(venue_id:int, body:str, filename:str, overwrite:bool=False):
                   distance     = distance,
                   is_final     = is_final,
                   is_prefinal  = is_prefinal, 
-                  status       = status,      )
+                  status       = status, 
+                  series_id    = series_id  )
 
         if overwrite: cnt_upd += to_upsert(d)
         else:         cnt_ins += to_insert(d)

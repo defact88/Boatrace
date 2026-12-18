@@ -139,7 +139,6 @@ def main(date_f:str, date_t:str, venue:int=None, race:int=None, overwrite:bool=F
                         if cd == 0:
                             continue
                     get_data(curr_date, v, r)
-                    time.sleep(2)
         else:
             if not race:
                 for r in range(1,13):
@@ -148,27 +147,26 @@ def main(date_f:str, date_t:str, venue:int=None, race:int=None, overwrite:bool=F
                         if cd == 0: 
                             continue
                     get_data(curr_date, venue, r)
-                    time.sleep(2)
             else:
                 get_data(curr_date, venue, race)
 
         if curr_date < date_t:
-            print(f"\n wait {INTERVAL_SEC} sec...")
             time.sleep(INTERVAL_SEC)
+
         curr_date = days_pass(curr_date, 1)
 
 #---------------------------------------
 def parse_args(argv=None):
 
-    p = argparse.ArgumentParser()
-    p.add_argument("--date",         help="対象日(YYYY-MM-DD)")
-    p.add_argument("--date_from",    help="期間開始(YYYY-MM-DD)")
-    p.add_argument("--date_to",      help="期間終了(YYYY-MM-DD)")
-    p.add_argument("--venue",       type=int)
-    p.add_argument("--race",        type=int)
-    p.add_argument("--overwrite", action="store_true")
-    p.add_argument("--check",     action="store_true")
-    args = p.parse_args(argv)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--date",         help="対象日(YYYY-MM-DD)")
+    ap.add_argument("--date_from",    help="期間開始(YYYY-MM-DD)")
+    ap.add_argument("--date_to",      help="期間終了(YYYY-MM-DD)")
+    ap.add_argument("--venue",       type=int)
+    ap.add_argument("--race",        type=int)
+    ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--check",     action="store_true")
+    args = ap.parse_args(argv)
 
     if args.date and (args.date_from or args.date_to):
         print("select [date] or [date_from, date_to]")

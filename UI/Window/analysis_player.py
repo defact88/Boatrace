@@ -125,7 +125,7 @@ CLS_COLOR = { "A1": dict(fg="blue",    bg="white", font=(GUI,10,BD)),
               "B2": dict(fg="red",     bg="white", font=(GUI,10,BD))  }
 
 CEL_W  = 66
-CEL_H  = 27
+CEL_H  = 26
 TBL_W  = CEL_W  *6 -1
 TBL_H  = CEL_H *15 -1
 
@@ -139,6 +139,24 @@ def wid_txt(s:str) -> str:
     hair = "\u200A" 
 
     return hair.join(list(s))
+#-----------------------------
+def to_date(x) -> date:
+
+    if isinstance(x, date): return x
+    if isinstance(x,  str): return date.fromisoformat(x)
+
+    raise ValueError("date conv error")
+
+#-----------------------------
+def to_range(df:date, dt:date, n:int) -> str:
+
+    year_f = wid_txt(f"{to_date(df).year}年")
+    year_t = wid_txt(f"{to_date(dt).year}年")
+    date_f = f"{to_date(df).month:2}月 {to_date(df).day:2}日"
+    date_t = f"{to_date(dt).month:2}月 {to_date(dt).day:2}日"
+
+    if n == 1: return f"{year_f}      {date_f}  ～  {date_t}"
+    if n == 2: return f"{year_f}  {wid_txt(date_f)}  ～  {year_f}  { wid_txt(date_t)}"
 
 # ----------------------------
 def convert_rank(rank:int|str, final:int, prefinal:int):
@@ -186,9 +204,8 @@ class PlayerAnalysisWindow(tk.Toplevel):
         self.player_id   = p_id
         self.venue_id    = v_id
         self.period      = 12
-        self.grade_key   = [0, 1, 2, 3, 4, 5]
-
-        self.grade_state  = { (0, 1):True, (2,):True, (3, 4):True, (5,):True }
+        self.grade_state = {(0,1):not parent.exclude_gen, (2,):True, (3,4):True, (5,):True}
+        self.grade_key   = [x for k, v in self.grade_state.items() if v for x in k]
 
         self.trend_state  = {  "sr_single":True,   "sr_cumltv":True,
                                "st_single":False,  "st_cumltv":False }
@@ -233,13 +250,14 @@ class PlayerAnalysisWindow(tk.Toplevel):
         fr_root  = cFr(   self, W=1181, H=960)
         fr_main  = cFr(fr_root, W= 800, H=720)
         fr_side  = cFr(fr_root, W= 381, H=702, Bd=(1,SD))
-        fr_botm  = cFr(fr_root, W=1181, H=240)
+        fr_botm  = cFr(fr_root, W=1181, H=230)
 
         fr_body  = cFr(fr_main, W= 800, H=420)
-        fr_grph  = cFr(fr_main, W= 800, H=310)
+        fr_grph  = cFr(fr_main, W= 800, H=300)
 
         fr_left  = cFr(fr_body, W= 390, H=420)
-        fr_right = cFr(fr_body, W= 390, H=420)
+        fr_right = cFr(fr_body, W= 390, H=389)
+        fr_term  = cFr(fr_body, W= 350, H= 28)
 
         fr_plyr  = cFr(fr_left, W= 390, H=210)
         fr_clss  = cFr(fr_left, W= CLW, H= 66)
@@ -253,11 +271,14 @@ class PlayerAnalysisWindow(tk.Toplevel):
 
         fr_Gbtn  = cFr(fr_grph, W= 320, H= 32)
         fr_Tbtn  = cFr(fr_grph, W= 480, H= 32)
-        fr_bar   = cFr(fr_grph, W= 320, H=265)
-        fr_trnd  = cFr(fr_grph, W= 480, H=265)
+        fr_bar   = cFr(fr_grph, W= 320, H=268)
+        fr_trnd  = cFr(fr_grph, W= 480, H=268)
 
-        self.win = cFr(fr_botm, W= 780, H=230)
-        self.achiev = cFr(fr_botm, W=401, H=230, Bd=(1,SD))
+        self.fr_b_graph =  cFr(fr_bar,  W=320, H=268)
+        self.cv_t_graph = cCvs(fr_trnd, W=480, H=268)
+
+        self.distr = cFr(fr_botm, W=780, H=230)
+        self.achiv = cFr(fr_botm, W=401, H=230, Bd=(1,SD))
 
         fr_root._grid( R=0, C=0, px=10,     py=( 0,10))
         fr_main._grid( R=0, C=0                       )
@@ -265,8 +286,9 @@ class PlayerAnalysisWindow(tk.Toplevel):
         fr_botm._grid( R=1, C=0, Cspan=2              )
         fr_body._grid( R=0, C=0                       )
         fr_grph._grid( R=1, C=0                       )
-        fr_left._grid( R=0, C=0                       )
+        fr_left._grid( R=0, C=0, Rspan=2              )
         fr_right._grid(R=0, C=1                       )
+        fr_term._grid( R=1, C=1, px=( 0,40),py=( 3, 0))
         fr_plyr._grid( R=0, C=0                       )
         fr_imag._grid( R=0, C=0                       )
         fr_prof._grid( R=0, C=1, px=(15,10),py=( 3, 0))
@@ -279,14 +301,12 @@ class PlayerAnalysisWindow(tk.Toplevel):
         fr_Tbtn._grid( R=0, C=1, py=(8,0))
         fr_trnd._grid( R=1, C=1)
         fr_bar._grid(  R=1, C=0)
-        self.win._grid(R=0, C=0)
-        self.achiev._grid(R=0, C=1)
 
-        # グラフ -------------
-        self.fr_bar_graph    =  cFr(fr_bar,  W=320, H=265)
-        self.cv_trend_graph  = cCvs(fr_trnd, W=480, H=265)
-        self.fr_bar_graph.place(   x=0, y=0)
-        self.cv_trend_graph.place( x=0, y=0)
+        self.fr_b_graph.place(x=0, y=0)
+        self.cv_t_graph.place(x=0, y=0)
+
+        self.distr._grid(R=0, C=0)
+        self.achiv._grid(R=0, C=1)
 
         # 選手ﾌﾟﾛﾌｨｰﾙ --------
         lb_img = cLbl(fr_imag)
@@ -339,7 +359,6 @@ class PlayerAnalysisWindow(tk.Toplevel):
             l_c = cLbl(frC, font=(MUI,8),  Bd=(1,GR)) ;l_c._grid(R=0, C=0)
 
             key = y_s[4-c]
-            l_a.config(cursor= "hand2")
             l_a.bind("<Button-1>",lambda e, k=key: self._on_switch(k, 0))
 
             self.season[key] = l_a ;self._class[key] = l_b ;self.sc_ave[key] = l_c
@@ -350,8 +369,8 @@ class PlayerAnalysisWindow(tk.Toplevel):
 
         self.fr_tbl.Cconf(0, minsize=CEL_W -8) ;self.fr_tbl.Rconf(0, minsize=CEL_H -3)
 
-        for c in range(1, len(COL_KEYS) +1): self.fr_tbl.Cconf(c, minsize=CEL_W)
-        for r in range(1, len(ROW_KEYS) +1): self.fr_tbl.Rconf(r, minsize=CEL_H)
+        for c in range(1, len(COL_KEYS)+1): self.fr_tbl.Cconf(c, Min=CEL_W)
+        for r in range(1, len(ROW_KEYS)+1): self.fr_tbl.Rconf(r, Min=CEL_H)
 
         self.cells = {}
         # ----------
@@ -370,6 +389,9 @@ class PlayerAnalysisWindow(tk.Toplevel):
             for c in range(1, len(COL_KEYS) +1):
                 make_cell(r, c, text="-", f=(MUI,9))
 
+        fr_term.Rconf(0, Min=31) ;fr_term.Cconf(0, Min=350)
+        self.term = cLbl(fr_term, font=(MUI,9)) ;self.term._grid(R=0, C=0)
+
         # ボタン -------------
         self.btns   = [{}, {}, {}, {}, {}]
         self.length = {}
@@ -378,8 +400,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
             if not fr in self.length.keys():
                 self.length[fr] = 0
             self.length[fr] += px[0]
-            b = cBtn( fr, text=txt, font=(MUI,8), **BTN2_OFF, Csr="hand2", Anc="s",
-                         Com=lambda k=key:self._on_switch(k,idx) )
+            b = cBtn(fr, text=txt, **BTN2_OFF, Cmd=lambda k=key:self._on_switch(k,idx))
             b.place(x=self.length[fr], y=2, height=21, width=w*9)
             self.length[fr] += w *9 +px[1]
             self.btns[idx][key] = b
@@ -388,7 +409,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
         mk_btn(fr_btnA, "全期間",     "ALL",         0,  7,  (2,2))
         mk_btn(fr_btnA, "今期",       "THIS",        0,  7, (0,12))
         for m in [3,6,9]:
-            mk_btn(fr_btnA, f"{m}ヶ月", f"{m}M",     0,  6,  (2,2))
+            mk_btn(fr_btnA, f"{m} ヶ月", f"{m}M",    0,  6,  (2,2))
         mk_btn(fr_btnA, "1 年",       "1Y",          0,  6,  (2,2))
         mk_btn(fr_btnB, "<<",         "pre_y",       4,  4, (30,2))
         mk_btn(fr_btnB, "<",          "pre_m",       4,  4,  (2,5))
@@ -443,7 +464,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
         self.scrbar = cSrb(bdy, orient="vertical", Com=self.canvas.yview)
         self.body   = cFr(self.canvas, bg="#1F1F1F")
 
-        self.canvas._config(YscrCom=self.scrbar.set)
+        self.canvas._config(YsrCmd=self.scrbar.set)
 
         self.canvas._grid(R=0, C=0)  ;self.canvas.grid_propagate(False)
         self.scrbar._grid(R=0, C=1, Stk="ns") ;self.scrbar.grid_propagate(False)
@@ -470,7 +491,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
         self.canvas.bind("<Configure>", _on_conf)
         self.protocol("WM_DELETE_WINDOW", _on_close)
 
-        fr_ach_hdr = cFr(self.achiev, **HDR_B, W=399, H=28) ;fr_ach_hdr._grid(R=0, C=0)
+        fr_ach_hdr = cFr(self.achiv, **HDR_B, W=399, H=28) ;fr_ach_hdr._grid(R=0, C=0)
 
         self.bt_ach_mode = cBtn( fr_ach_hdr, text="切 替", font=(MUI,8), **BTN2_OFF,
                                  Com=self._toggle_ach_mode )
@@ -490,14 +511,14 @@ class PlayerAnalysisWindow(tk.Toplevel):
         self.bt_cmt_edit.place_forget()
         self.bt_cmt_save.place_forget()
 
-        fr_ach_body = cFr(self.achiev, W=399, H=198)
+        fr_ach_body = cFr(self.achiv, W=399, H=198)
         fr_ach_body._grid(R=1, C=0)
 
         self.ach_canvas = cCvs(fr_ach_body, W=376, H=198, HLth=0)
         self.ach_scrbar = cSrb(fr_ach_body, orient="vertical", Com=self.ach_canvas.yview)
         self.ach_list   = cFr(self.ach_canvas)
 
-        self.ach_canvas._config(YscrCom=self.ach_scrbar.set)
+        self.ach_canvas._config(YsrCmd=self.ach_scrbar.set)
 
         self.ach_canvas._grid(R=0, C=0)  ;self.ach_canvas.grid_propagate(False)
         self.ach_scrbar._grid(R=0, C=1, Stk="ns") ;self.ach_scrbar.grid_propagate(False)
@@ -558,8 +579,9 @@ class PlayerAnalysisWindow(tk.Toplevel):
         if idx == 4:   
             self.period += ADJUST[key]
             if self.period < 0: self.period = 0
+            self.adjustment = True
+            self._update_radio_btn_state(0,"adjust")
             self._apply_period("adjust")
-            if  not self.adjustment: return
 
         self._update_rows()
         self._refresh_bar_graph()
@@ -613,7 +635,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
                 (self.player_id,)            )
 
             dmin           = row[0] if row and row[0] else today
-            self.date_from = self._to_date(dmin)
+            self.date_from = to_date(dmin)
 
         elif key == "THIS":
             self.date_from = self._this_term_start(today)
@@ -621,11 +643,11 @@ class PlayerAnalysisWindow(tk.Toplevel):
         elif key == "adjust":
             m = f"{(self.period %12):2}"
             self.lb_period.config(text=f" {self.period // 12} 年 {m} ヶ月 ")
-            if self.adjustment:
-                self.date_from = today -relativedelta(months=self.period)
-            else: return
+            self.date_from = today -relativedelta(months=self.period)
 
         else: self.date_from = today -relativedelta(months=MONTH[key])
+
+        self.term._config(text=to_range(self.date_from, self.date_to, 2))
 
     #---------------------- 選手ﾌﾟﾛﾌｨｰﾙ 取得・更新 -------------------
     def _load_player_basic(self, player_id:int):
@@ -713,9 +735,9 @@ class PlayerAnalysisWindow(tk.Toplevel):
     def _refresh_bar_graph(self):
 
         row = self.query._pack(by_course=True)
-        lb1 = cFr(self.fr_bar_graph, W= 38, H=252) ;lb1._grid(R=0, C=0)
-        fr  = cFr(self.fr_bar_graph, W=250, H=252) ;fr._grid( R=0, C=1)
-        lb2 = cFr(self.fr_bar_graph, W= 32, H=252) ;lb2._grid(R=0, C=2)
+        lb1 = cFr(self.fr_b_graph, W= 38, H=252) ;lb1._grid(R=0, C=0)
+        fr  = cFr(self.fr_b_graph, W=250, H=252) ;fr._grid( R=0, C=1)
+        lb2 = cFr(self.fr_b_graph, W= 32, H=252) ;lb2._grid(R=0, C=2)
 
         framing_graph(self, fr, [1,2,3,4,5,6], rows1=row, rows2=self.overall, W=250, H=246)
 
@@ -738,7 +760,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
             vv = 0.0 if v is None else max(0.0, min(0.4, float(v)))
             return T + YH -int((vv / 0.4) *YH)
         # ----------
-        cv = self.cv_trend_graph ;cv.delete("all")
+        cv = self.cv_t_graph ;cv.delete("all")
 
         W, H       = 465, 260
         L, R, T, B = 25, 20, 5, 24
@@ -851,9 +873,9 @@ class PlayerAnalysisWindow(tk.Toplevel):
             fr_term.Cconf(1, Min= 45)
             fr_titl.Cconf(0, Min=300) ;fr_titl.Rconf(0, Min=20)
 
-            term = self._to_range(d_min, d_max)
+            term = to_range(d_min, d_max, 1)
 
-            cLbl(fr_term, text=term, **TITLE_BF, font=(MUI,8))._grid(R=0, C=0, px=(0,10))
+            cLbl(fr_term, text=term, **TITLE_BF, font=(MUI,8), Anc="w")._grid(R=0, C=0, px=2)
             cLbl( fr_term, text=wid_txt(VENUES[vid]), font=(MUI,8), **HDR_BF, Bd=(1,RD), px=3
                  )._grid(R=0, C=1)
             cLbl(fr_grde, **GOPT[grade], Bd=(2,RA))._grid(R=0, C=0)
@@ -883,8 +905,12 @@ class PlayerAnalysisWindow(tk.Toplevel):
                             3:dict(**rnk,             bg=bg,                     Bd=(1,GR)), }
 
                     lbl = cLbl(fr_cell, **opt[r]) ;lbl._grid(R=r, C=col, py=py)
-                    if r == 3 and item["finish"]:
+                    if r == 0 and item["finish"]:
                         lbl.bind("<Button-1>", lambda e, d=d, v=vid, r=item['r_no']:brouse_replay(d,v,r))
+                        lbl._config(Csr="hand2")
+                    if r == 3 and item["finish"]:
+                        lbl.bind("<Button-1>", lambda e, d=d, v=vid, r=item['r_no']:
+                                               self.parent.parent.open_race_window(d,v,90,False,race_no=r) )
                         lbl._config(Csr="hand2")
 
         self.canvas.configure(scrollregion= self.canvas.bbox("all"))
@@ -1017,7 +1043,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
         grade_color  = ["black", "black", "black", "blue", "blue", "red"]
 
         for r, row in enumerate(rows):
-            d_disp = self._to_date(row["date"]).strftime("%y/%m/%d")
+            d_disp = to_date(row["date"]).strftime("%y/%m/%d")
             v_name = VENUES[int(row["venue_id"])]
             grade  = GRADE[int(row["grade"])]
             title  = row["series_title"]
@@ -1042,10 +1068,10 @@ class PlayerAnalysisWindow(tk.Toplevel):
     #------------------------- 分布図 描画 ---------------------------
     def _build_distribute_ui(self):
 
-        for w in self.win.winfo_children(): w.destroy()
+        for w in self.distr.winfo_children(): w.destroy()
 
-        fr_left  = cFr(self.win, W=430, H=205)
-        fr_right = cFr(self.win, W=330, H=205)
+        fr_left  = cFr(self.distr, W=430, H=205)
+        fr_right = cFr(self.distr, W=330, H=205)
 
         fr_left._grid( R=0, C=0, py=(15,0))
         fr_right._grid(R=0, C=1, py=(15,0))
@@ -1100,6 +1126,7 @@ class PlayerAnalysisWindow(tk.Toplevel):
                 cell._grid(R=r, C=c)
                 self.dist_refs["move_cells"][(r,label)] = cell
 
+        self._refresh_course_btn()
         self._render_distribute_table()
 
     #-----------------------------------------------------------------
@@ -1182,7 +1209,6 @@ class PlayerAnalysisWindow(tk.Toplevel):
             self.lb_totl._config(Bd=(1,RA))
 
         self._render_distribute_table()
-
     #-----------------------------------
     def _toggle_subject_course(self, c:int):
 
@@ -1192,13 +1218,15 @@ class PlayerAnalysisWindow(tk.Toplevel):
             else: return
         else:
             self.course = c
+        self._refresh_course_btn()
+        self._render_distribute_table()
+        self._refresh_series_panel()
+    #-----------------------------------
+    def _refresh_course_btn(self):
 
         for c, b in self.dist_refs["course_btn"].items():
             if self.course == c: b._config(**HL_GREEN)
             else:                b._config(**HDR_OPT)
-
-        self._render_distribute_table()
-        self._refresh_series_panel()
     #-----------------------------------
     def _toggle_subject_rank(self, rk:int):
 
@@ -1214,7 +1242,6 @@ class PlayerAnalysisWindow(tk.Toplevel):
             else:               b._config(**HDR_OPT)
 
         self._render_distribute_table()
-
     #-----------------------------------
     @staticmethod
     def _this_term_start(today:date) -> date:
@@ -1232,23 +1259,6 @@ class PlayerAnalysisWindow(tk.Toplevel):
         last = (date(y + (m==12), (m%12) +1, 1) - timedelta(days=1)).day
 
         return date(y, m, min(d.day, last))
-    #-----------------------------------
-    @staticmethod
-    def _to_date(x) -> date:
-
-        if isinstance(x, date): return x
-        if isinstance(x,  str): return date.fromisoformat(x)
-
-        raise ValueError("date conv error")
-    #-----------------------------------
-    def _to_range(self, fr:date, to:date) -> str:
-
-        df = self._to_date(fr)
-        dt = self._to_date(to)
-        date_f = wid_txt(f"{df.year}年   {df.month:2}月 {df.day:2}日")
-        date_t = wid_txt(f"{dt.month:2}月 {dt.day:2}日")
-
-        return f"{date_f}  ～  {date_t}"
     #-----------------------------------
     @staticmethod
     def _period_for_calc(year:str, season:int):

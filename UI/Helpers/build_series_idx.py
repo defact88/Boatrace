@@ -333,7 +333,7 @@ def _paint(self, cells:list, r_no:int, c:int, st:str, rnk:str, frn:int, rep:int,
                 fg="red"        if any(p in rep for p in IMPACT) else "black",
                 font=(MUI,8,BD) if any(p in rep for p in IMPACT) else (MUI,8) )
     txt = w_txt(f"{r_no}R")
-    st  = ((f"{st:.2f}").strip('-'))[1:] if st else ""
+    st  = ((f"{st:.2f}").strip('-'))[1:] if st is not None else ""
 
     cells[0]._config(text=txt, font=(GUI,8,BD), **RN_OPT[pf], Csr="hand2")
     cells[1]._config(text=c,   font=(MUI,8,BD), **col, Bd=(2,GR))

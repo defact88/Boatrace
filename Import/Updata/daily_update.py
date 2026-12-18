@@ -7,7 +7,9 @@ from datetime   import datetime as dt, date, timedelta, timezone
 import argparse, subprocess, sys, json
 
 from update_FLstate import update_FLstate
-import ETL_odds_data, ETL_Before_info, ETL_K_results, ETL_payouts_data, import_B_txt, get_player_schedule
+import ETL_odds_data, ETL_Before_info, ETL_K_results, ETL_payouts_data, import_B_txt
+import get_player_schedule, update_overall
+
 from queries import Query
 import Dal as dal
 
@@ -144,37 +146,6 @@ def run_background(date_f:str, date_t:str):
             except Exception as e:
                 print(str(e))
 
-#-----------------------------------------------------------
-def update_overall(date_iso:str, overwrite:bool=False):
-
-    date_f = days_ago(date_iso, 270)
-    date_t = date_iso
-    data1  = Query( date_f, date_t, q_results=True, exclude_rookie=[True,False]
-                   )._pack(by_course=True)
-    data2  = Query( date_f, date_t, q_results=True, exclude_rookie=[True,False], exclude_venue=3
-                   )._pack(by_course=True)
-    data3  = Query( date_f, date_t, q_results=True, exclude_rookie=[True,False],
-                    exclude_venue=3, grade=(2,3,4,5)
-                   )._pack(by_course=True)
-    json1  = json.dumps(data1, ensure_ascii=False)
-    json2  = json.dumps(data2, ensure_ascii=False)
-    json3  = json.dumps(data3, ensure_ascii=False)
-
-    sql = "REPLACE" if overwrite else "IGNORE"
-
-    try:
-        dal.execute(f"""
-                INSERT OR {sql}
-                          INTO Daily_Overall(date, all_venue, excld_edo, excld_gen)
-                        VALUES (?, ?, ?, ?)
-                    """,
-                    (date_iso, json1, json2, json3) )
-
-        print(f" [Daily_Overall] {date_iso} created.")
-
-    except Exception as e:
-        print(str(e))
-
 #===============================================================================
 def main():
 
@@ -216,17 +187,16 @@ def main():
             call_B(d, args.overwrite, args.background)
         call_K(yesterday(d), args.background)
 
-        update_overall(d, args.overwrite)
         d = days_pass(d, 1)
 
     if args.background:
         run_background(yesterday(date_f), yesterday(date_t))
     else:
-        date_f, date_t = yesterday(date_f), yesterday(date_t)
-        ETL_Before_info.main(date_f, date_t)
-        ETL_odds_data.main(date_f, date_t, quiet_mode=args.background)
+        ETL_Before_info.main(yesterday(date_f), yesterday(date_t))
+        ETL_odds_data.main(yesterday(date_f), yesterday(date_t), quiet_mode=args.background)
         #ETL_payouts_data.main(date_f, date_t, quiet_mode=True)
 
+    update_overall.main(date_f, date_t, args.overwrite)
     update_FLstate()
     get_player_schedule.get_schedule(registed_players=True)
 

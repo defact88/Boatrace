@@ -1,10 +1,18 @@
-﻿# ------------------------------------------------------------------------------
-# ============================  DBクエリ画面 ===================================
+﻿# -*- coding: utf-8 -*-
+# C:\boatrace\UI\Screens\DB_query.py
 
 from __future__ import annotations
 from tkinter    import ttk, messagebox
+from datetime   import datetime as dt, date, time, timedelta
 import tkinter as tk
 import sqlite3
+
+import Dal as dal
+from Custum_func import cFr, cLbl, cBtn, cCvs, cSrb, cTxt, cEnt, cCkbt
+
+GUI, MUI, HNH, CBR = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambria"
+GR, SD, RD, RA, SK, BD = "groove", "solid", "ridge", "raised", "sunken", "bold"
+ALL, CT            = "nsew", "center"
 
 VENUES   = ["桐生", "戸田", "江戸川", "平和島", "多摩川", "浜名湖", "蒲郡", "常滑",
             "津",   "三国", "びわこ", "住之江", "尼崎",   "鳴門",   "丸亀", "児島",
@@ -20,6 +28,40 @@ WINMOVE  = ["", "逃げ", "差し", "まくり", "まくり差し", "抜き", "�
 TABLES   = ["Players", "Season_result", "Races", "Race_entries", "Venues"]
 FINAL    = ["", "0", "1"]
 
+HDR_COL = "#E0E1F4"
+HDR_BG  = "#2B4A7A"
+BTN_BG  = "#385f9b"
+WHITE   = "#FFFFFF"
+PURPLE  = "#b050d0"
+YELL1   = "#FFF6B0"
+YELL2   = "#FFD700"
+YELL3   = "#F1EE62"
+GRAY1   = "#EBEBEB"
+GRAY2   = "#B9B9B9"
+GRAY3   = "#E3E3E3"
+BLACK1  = "#000000"
+BLACK2  = "#222222"
+BLUE1   = "#002AFF"
+BLUE2   = "#003ED9"
+BLUE3   = "#def7ff"
+RED1    = "#FF0000"
+RED2    = "#D50202"
+GREEN1  = "#007F02"
+GREEN2  = "#00980A"
+GREEN3  = "#e3ffde"
+
+HDR_B    = dict(bg=HDR_BG)
+HDR_BF   = dict(bg=HDR_BG, fg=WHITE)
+BTN1_BF  = dict(bg=GRAY1,  fg=BLACK1)
+BTN2_BF  = dict(bg=BTN_BG, fg=WHITE)
+BTN1_OFF = dict(bg=GRAY1,  fg=BLACK1,    Bd=(1,RA))
+BTN2_OFF = dict(bg=BTN_BG, fg="#EDEDED", Bd=(2,RA))
+HDR_OPT  = dict(bg=HDR_BG, fg=WHITE,     Bd=(2,RA))
+
+HL_GREEN = dict(bg=GREEN3, fg=BLACK1, Bd=(1,SK))
+HL_BLUE  = dict(bg=BLUE3,  fg=BLACK1, Bd=(1,SK))
+HL_YELL  = dict(bg=YELL1,  fg=BLACK1, Bd=(1,SK), font=(MUI,8))
+
 # ==============================================================================
 class DBQueryScreen(tk.Frame):
 
@@ -29,32 +71,30 @@ class DBQueryScreen(tk.Frame):
         self.app     = app
         self.db_path = r"C:\boatrace\boatrace.db"
 
-        root  = ttk.Panedwindow(self, orient=tk.HORIZONTAL)
-        left  = ttk.Frame(root) ; root.add( left, weight= 1)
-        right = ttk.Frame(root) ; root.add(right, weight=20)
-
-        root.pack(fill=tk.BOTH, expand=True)
+        root  = cFr(self, W=1350, H=900) ;root._grid()
+        left  = cFr(root, W= 630, H=880) ;left._grid(px=10, py=10)
+        right = cFr(root, W= 700, H=900) ;right._grid()
 
         # =============== 条件パネル =============
-        cond = ttk.Frame(left) ; cond.pack(fill=tk.BOTH, expand=True, padx=8, pady=8)
+        cond = cFr(left) ; cond._grid()
 
         # ① 期間
-        sec1 = ttk.LabelFrame(cond, text="① 期間") ; sec1.pack(fill=tk.X, pady=(0,8))
+        sec1 = cFr(left, W=630, H=70, Bd=(1,SD)) ;sec1._grid(R=0, C=0, py=(0,8))
 
-        self.var_en_date = tk.BooleanVar(value=False)
-        ttk.Checkbutton(sec1, variable=self.var_en_date).grid(row=0, column=0, padx=8)
+        self.var_date = tk.BooleanVar(value=False)
+        ttk.Checkbutton(sec1, variable=self.var_date).grid(row=0, column=0, padx=8)
 
         years  = [""] + [str(y) for y in [2026 - i for i in range(20)]]
         months = [""] + [str(m) for m in range(1, 13)]
         days   = [""] + [str(d) for d in range(1, 32)]
 
-        ttk.Label(sec1, text="年").grid(row=0, column= 2, sticky="w")
-        ttk.Label(sec1, text="月").grid(row=0, column= 4, sticky="w")
-        ttk.Label(sec1, text="日").grid(row=0, column= 6, sticky="w")
-        ttk.Label(sec1, text="～").grid(row=0, column= 7, sticky="w", padx=5)
-        ttk.Label(sec1, text="年").grid(row=0, column= 9, sticky="w")
-        ttk.Label(sec1, text="月").grid(row=0, column=11, sticky="w")
-        ttk.Label(sec1, text="日").grid(row=0, column=13, sticky="w")
+        cLbl(sec1, text="年")._grid(R=0, C= 2, Stk="w")
+        cLbl(sec1, text="月")._grid(R=0, C= 4, Stk="w")
+        cLbl(sec1, text="日")._grid(R=0, C= 6, Stk="w")
+        cLbl(sec1, text="～")._grid(R=0, C= 7, Stk="w", px=5)
+        cLbl(sec1, text="年")._grid(R=0, C= 9, Stk="w")
+        cLbl(sec1, text="月")._grid(R=0, C=11, Stk="w")
+        cLbl(sec1, text="日")._grid(R=0, C=13, Stk="w")
 
         self.cbo_f_y = ttk.Combobox(sec1, values=years,  state="readonly", width=6)
         self.cbo_f_m = ttk.Combobox(sec1, values=months, state="readonly", width=3)
@@ -71,51 +111,47 @@ class DBQueryScreen(tk.Frame):
         self.cbo_t_d.grid(row=0, column=12, sticky="w", padx=(2,0))
 
         # ② レース条件（Races）
-        sec2 = ttk.LabelFrame(cond, text="② レース条件")
-        sec2.pack(fill=tk.X, pady=(0,8))
+        sec2 = cFr(left, W=630, H=150, Bd=(1,SD)) ;sec2._grid(R=1, C=0, py=(0,8))
 
-        r1 = ttk.Frame(sec2) ; r1.grid(row=0, column=1, sticky="w")
+        r1 = cFr(sec2, W=630, H=75) ;r1._grid(R=0, C=0)
 
-        self.var_en_race = tk.BooleanVar(value=False)
-        ttk.Checkbutton( sec2, variable=self.var_en_race).grid(row=0, column=0,
-                                                    sticky="w", padx=8, pady=5 )
+        self.var_race = tk.BooleanVar(value=False)
+        ttk.Checkbutton( r1, variable=self.var_race
+                        ).grid(row=0, column=0, sticky="w", padx=8, pady=5 )
 
-        ttk.Label(r1, text="開催場").grid(row=0, column=0, sticky="w", padx=5, pady=6)
-        ttk.Label(r1, text="ｸﾞﾚｰﾄﾞ").grid(row=0, column=2, sticky="w", padx=(10, 0))
-        ttk.Label(r1, text="優勝戦").grid(row=0, column=4, sticky="w", padx=(15, 5))
+        cLbl(r1, text="開催場")._grid(R=0, C=1, Stk="w", px=5, py=6)
+        cLbl(r1, text="ｸﾞﾚｰﾄﾞ")._grid(R=0, C=3, Stk="w", px=(10,0))
+        cLbl(r1, text="優勝戦")._grid(R=0, C=5, Stk="w", px=(15,5))
 
         self.cbo_venue = ttk.Combobox(r1, values=VENUES, state="readonly", width=8)
         self.cbo_grade = ttk.Combobox(r1, values=GRADE,  state="readonly", width=8)
         self.cbo_final = ttk.Combobox(r1, values=FINAL,  state="readonly", width=6)
 
-        self.cbo_venue.grid(row=0, column=1, sticky="w", padx=(0, 5))
-        self.cbo_grade.grid(row=0, column=3, sticky="w", padx=(0, 5))
-        self.cbo_final.grid(row=0, column=5, sticky="w")
+        self.cbo_venue.grid(row=0, column=2, sticky="w", padx=(0,5))
+        self.cbo_grade.grid(row=0, column=4, sticky="w", padx=(0,5))
+        self.cbo_final.grid(row=0, column=6, sticky="w")
         self.cbo_final.current(0)
 
-        r2 = ttk.Frame(sec2) ; r2.grid(row=1, column=1, sticky="w")
+        r2 = cFr(sec2, W=630, H=75) ; r2._grid(R=1, C=0)
 
-        ttk.Label(r2, text="風速"  ).grid(row=1, column=0, sticky="w",padx=5, pady=6)
-        ttk.Label(r2, text="m  ～ ").grid(row=1, column=2, sticky="w")
-        ttk.Label(r2, text="m"     ).grid(row=1, column=4, sticky="w")
+        cLbl(r2, text="風速"  )._grid(R=1, C=0, Stk="w", px=5, py=6)
+        cLbl(r2, text="m  ～ ")._grid(R=1, C=2, Stk="w")
+        cLbl(r2, text="m"     )._grid(R=1, C=4, Stk="w")
 
-        self.ent_wind_min = ttk.Entry(r2, width=6)
-        self.ent_wind_max = ttk.Entry(r2, width=6)
+        self.wind_min = cEnt(r2, W=6)
+        self.wind_max = cEnt(r2, W=6)
 
-        self.ent_wind_min.grid(row=1, column=1, sticky="w")
-        self.ent_wind_max.grid(row=1, column=3, sticky="w")
+        self.wind_min._grid(R=1, C=1, Stk="w")
+        self.wind_max._grid(R=1, C=3, Stk="w")
 
         # ③ 対象（Players）
         self._regions = REGIONS
         sel_types     = ["登録番号", "選手名", "所属支部", "登録期"]
 
-        sec3 = ttk.LabelFrame(cond) ; sec3.pack(fill=tk.X)
+        sec3 = cFr(left, W=630, H=350, Bd=(1,SD)) ; sec3._grid(R=2, C=0)
 
-        boxA = ttk.LabelFrame(sec3, text="③ 対象A")
-        boxB = ttk.LabelFrame(sec3, text="対象B")
-
-        boxA.grid(row=0, column=0, sticky="nsew", padx=6)
-        boxB.grid(row=0, column=1, sticky="nsew", padx=6)
+        boxA = cFr(sec3, W=305, H=200) ;boxA._grid(R=0, C=0, px=5)
+        boxB = cFr(sec3, W=305, H=200) ;boxB._grid(R=0, C=1, px=5)
 
         self.var_selA = tk.StringVar(value="登録番号")
         self.var_selB = tk.StringVar(value="登録番号")
@@ -127,27 +163,20 @@ class DBQueryScreen(tk.Frame):
 
         ttk.Checkbutton(boxB, variable=self.var_enableB).grid(row=0, column=0, padx=6)
 
-        sec3.grid_columnconfigure(0, weight=1) ; sec3.grid_columnconfigure(1, weight=1)
+        sec3.Cconf(0, weight=1) ; sec3.Rconf(1, weight=1)
 
         # ④ レース詳細（Race_entries）
-        detA = ttk.LabelFrame(sec3, text="④ 条件A")
-        detB = ttk.LabelFrame(sec3, text="条件B")
-        detA.grid(row=1, column=0, sticky="nsew", padx=6, pady=6)
-        detB.grid(row=1, column=1, sticky="nsew", padx=6, pady=6)
+        detA = cFr(sec3, W=305, H=100) ;detA._grid(R=1, C=0, px=5, py=5)
+        detB = cFr(sec3, W=305, H=100) ;detB._grid(R=1, C=1, px=5, py=5)
 
-        frA1 = ttk.Frame(detA) ; frA1.grid(row=0, column=0, sticky="nsew")
-        frA2 = ttk.Frame(detA) ; frA2.grid(row=1, column=0, sticky="nsew")
-        frB1 = ttk.Frame(detB) ; frB1.grid(row=0, column=0, sticky="nsew")
-        frB2 = ttk.Frame(detB) ; frB2.grid(row=1, column=0, sticky="nsew")
+        self.entA_course = self._labeled_entry(detA, "ｺｰｽ   ", 0, 0, NUM1TO6, px=0, w=4)
+        self.entA_frank  = self._labeled_entry(detA, "着",     0, 2, NUM1TO6, px=0, w=4)
+        self.entA_wmove  = self._labeled_entry(detA, "決り手", 1, 1, WINMOVE, x=-1, w=10)
+        self.entB_course = self._labeled_entry(detB, "ｺｰｽ   ", 0, 0, NUM1TO6, px=0, w=4)
+        self.entB_frank  = self._labeled_entry(detB, "着",     0, 2, NUM1TO6, px=0, w=4)
+        self.entB_wmove  = self._labeled_entry(detB, "決り手", 1, 1, WINMOVE, x=-1, w=10)
 
-        self.entA_course = self._labeled_entry(frA1, "ｺｰｽ   ", 0, 0, NUM1TO6, px=0, w=4)
-        self.entA_frank  = self._labeled_entry(frA1, "着",     0, 2, NUM1TO6, px=0, w=4)
-        self.entA_wmove  = self._labeled_entry(frA2, "決り手", 1, 1, WINMOVE, x=-1, w=10)
-        self.entB_course = self._labeled_entry(frB1, "ｺｰｽ   ", 0, 0, NUM1TO6, px=0, w=4)
-        self.entB_frank  = self._labeled_entry(frB1, "着",     0, 2, NUM1TO6, px=0, w=4)
-        self.entB_wmove  = self._labeled_entry(frB2, "決り手", 1, 1, WINMOVE, x=-1, w=10)
-
-        sec5 = ttk.LabelFrame(cond, text="⑤ 出力選択")
+        sec5 = ttk.LabelFrame(left, text="⑤ 出力選択")
         sec5.pack(fill=tk.X, padx=0, pady=(0,8))
 
         self._out_vars = {} ; self._chkB_widgets = []
@@ -186,7 +215,7 @@ class DBQueryScreen(tk.Frame):
         # --------------------
         self.var_enableB.trace_add("write", on_toggle_B); on_toggle_B()
 
-        bar = ttk.Frame(cond) ; bar.pack(fill=tk.X, padx=0, pady=(0,8))
+        bar = ttk.Frame(left) ; bar.pack(fill=tk.X, padx=0, pady=(0,8))
         self.var_output = tk.StringVar(value="list")
 
         ttk.Radiobutton( bar, text= "レコード一覧", value="list",
@@ -224,7 +253,7 @@ class DBQueryScreen(tk.Frame):
     # ----- 共通UIヘルパ -----
     def _labeled_entry(self, parent, text, r, c, val, x=1, px=5,  w:int=12):
 
-        ttk.Label(parent, text=text).grid(row=r, column=c+x, sticky="w", padx=px, pady=5)
+        cLbl(parent, text=text)._grid(R=r, C=c+x, Stk="w", px=px, py=5)
         comb = ttk.Combobox(parent, values=val, state="readonly", width=w)
         comb.grid(row=r, column=c, sticky="w", padx=5, pady=5)
 
@@ -514,16 +543,16 @@ class DBQueryScreen(tk.Frame):
                  "finish_rank":self.entB_frank.get().strip(),
                     "win_move":self.entB_wmove.get().strip()   }
 
-        use_date  = self.var_en_date.get()
+        use_date  = self.var_date.get()
         from_s    = self._ymd(self.cbo_f_y, self.cbo_f_m, self.cbo_f_d)
         to_s      = self._ymd(self.cbo_t_y, self.cbo_t_m, self.cbo_t_d)
 
-        use_races = self.var_en_race.get()
+        use_races = self.var_race.get()
         venue_txt = self.cbo_venue.get()
         grade_txt = self.cbo_grade.get()
         v_final   = self.cbo_final.get().strip()
-        v_wmin    = self.ent_wind_min.get().strip()
-        v_wmax    = self.ent_wind_max.get().strip()
+        v_wmin    = self.wind_min.get().strip()
+        v_wmax    = self.wind_max.get().strip()
         v_venue   = VENUES.index(venue_txt)+1 if venue_txt else None
         v_grade   = GRADE_N[grade_txt] if grade_txt else None
 
@@ -629,16 +658,16 @@ class DBQueryScreen(tk.Frame):
     # ------------------------- クリア -------------------------------
     def _clear_conditions(self):
 
-        self.var_en_date.set(False)
+        self.var_date.set(False)
         for cb in ( self.cbo_f_y, self.cbo_f_m, self.cbo_f_d,
                     self.cbo_t_y, self.cbo_t_m, self.cbo_t_d  ): cb.set("")
 
-        self.var_en_race.set(False        )
+        self.var_race.set(False        )
         self.cbo_venue.delete(   0, tk.END)
         self.cbo_grade.delete(   0, tk.END)
         self.cbo_final.current(  0        )
-        self.ent_wind_min.delete(0, tk.END)
-        self.ent_wind_max.delete(0, tk.END)
+        self.wind_min.delete(0, tk.END)
+        self.wind_max.delete(0, tk.END)
         self.var_selA.set("登録番号"      )
         self.entA_val.delete(    0, tk.END)
         self.cboA_regions.set(  ""        )

@@ -53,7 +53,7 @@ HIT_BOUGHT_BG = "#ffe5c3"
 HIT_BOUGHT_BD = "#FFD700"
 INCLUDE_BG    = "#CCE8FF"
 CUT_BG        = "#CCCCCC"
-CUT_FG        = "#AAAAAA"
+CUT_FG        = "#999999"
 NORM_BG       = "#FFFFFF"
 HDR_FG        = "#FFFFFF"
 PANEL_BG      = "#F0F4FA"
@@ -420,7 +420,7 @@ class OddsWindow(tk.Tk):
         cBtn( fr8, W=8, text="クリア", font=(MUI,9), bg="#666688", fg="white", Bd=(1,RA),
               Com=self._clear_alloc)._grid(         R=0, C=3, px=(110,0))
 
-        # 選択ベット一覧テーブル
+        # ベット一覧テーブル
         tbl_hdr = cFr(fr_table, W=545, H= 24, bg=HDR_BG)    ;tbl_hdr._grid(R=0, C=0)
         tbl_frm = cFr(fr_table, W=568, H=295, bg="#ECEEF5") ;tbl_frm._grid(R=1, C=0)
 
@@ -1076,18 +1076,18 @@ class OddsWindow(tk.Tk):
                 bgfg = dict(bg=CUT_BG, fg="black")
             elif is_hit and is_bought:
                 bgfg = dict(bg=HIT_BOUGHT_BG, fg="black")
-                hl   = dict(HLbg=HIT_BOUGHT_BD, HLth=2, Bd=(1,SK))
+                hl   = dict(HLbg=HIT_BOUGHT_BD, HLth=2, Bd=(1,RA))
             elif is_hit:
-                bgfg = dict(bg=HIT_BG, fg="black", Bd=(1,SK))
-                hl   = dict(HLbg=HIT_BD, HLth=1)
+                bgfg = dict(bg=HIT_BG, fg="black", Bd=(1,RA))
+                hl   = dict(HLbg=HIT_BD, HLth=2)
             elif cut:
                 bgfg = dict( bg=BOUGHT_CUT if is_bought else CUT_BG,
-                             fg="#222222"  if is_bought else CUT_FG )
+                             fg="#333333"  if is_bought else CUT_FG )
             else:
-                bgfg = dict( fg="red"     if parse_odds(odds) >= THRESH[bt] else "black",
+                bgfg = dict( fg="blue"     if parse_odds(odds) >= THRESH[bt] else "black",
                              bg=( HIL_BG     if is_selected                 else
                                   BOUGHT_BG  if is_bought                   else
-                                  INCLUDE_BG if self._is_linked_3T(bt, key) else "white" ),
+                                  INCLUDE_BG if self._is_linked_3T(bt, key) else "#FEFEFE" ),
                              Bd=(1,GR) )
 
             cell._config(**bgfg, **hl, text=odds, Csr=("hand2" if (odds and not cut) else ""))

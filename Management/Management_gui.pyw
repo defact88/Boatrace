@@ -264,7 +264,7 @@ class FileManagementGUI(tk.Tk):
         bt_tdy._grid(R=0, C=0)
 
         sb_args      = cSrb(fr_arglist, orient="vertical", bg="black", troughcolor="black")
-        self.cv_args = cCvs(fr_arglist, W=373, H=245, bg="#333333", HLth=0, YscrCom=sb_args.set)
+        self.cv_args = cCvs(fr_arglist, W=373, H=245, bg="#333333", HLth=0, YsrCmd=sb_args.set)
         sb_args.config(command=self.cv_args.yview)
 
         self.cv_args.pack(side="left", fill="both", expand=True)

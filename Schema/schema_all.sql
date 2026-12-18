@@ -76,6 +76,7 @@ CREATE TABLE Races(
   race_id      INTEGER PRIMARY KEY,
   date         DATE    NOT NULL,
   venue_id     INTEGER NOT NULL,
+  series_id    INTEGER,
   series_title TEXT    NOT NULL,
   grade        INTEGER,
   day_no       INTEGER NOT NULL,
@@ -156,6 +157,7 @@ CREATE TABLE Race_programs(
   entry_id      INTEGER  PRIMARY KEY,
   date          DATE     NOT NULL,
   venue_id      INTEGER  NOT NULL,
+  series_id     INTEGER,
   held_type     INTEGER,
   series_title  TEXT     NOT NULL,
   grade         INTEGER,
@@ -358,7 +360,7 @@ CREATE TABLE IF NOT EXISTS Motor_Achievements(
 /*-------------------------------------------------------------------------------------*/
 CREATE TABLE Series_index(
 
-  series_id    INTEGER PRYMARY KEY,
+  series_id    INTEGER PRIMARY KEY,
   venue_id     INTEGER NOT NULL,
   series_title TEXT    NOT NULL,
   due_date     DATE    NOT NULL,

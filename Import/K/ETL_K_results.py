@@ -263,7 +263,7 @@ def import_K_txt( paths:Iterable[Path], overwrite:bool, payouts_only:bool=False,
             vid   = int(m.group("vid"))
             body  =     m.group("body")
             if not payouts_only:
-                meta  = upsert_Races(vid, body, path.name, overwrite)
+                meta  = upsert_Races(_date, vid, body, path.name, overwrite)
                 cnt_r = meta[1]
                 for key in cnts: cnts[key] += cnt_r[key]
 

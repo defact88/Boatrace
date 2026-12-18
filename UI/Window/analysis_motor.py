@@ -339,6 +339,10 @@ class MotorAnalysisWindow(tk.Toplevel):
             for row in reversed(rows):
                 rep_parts = []
                 fr_data.Cconf(col, Min=26)
+                while col < row["day_no"]*2-2:
+                    cLbl(fr_data, text="")._grid(R=0, C=col, Rspan=4)
+                    col += 1
+                    fr_data.Cconf(col, Min=26)
                 opt  = FRM[row["fr_no"]]
                 fin  = row["rank"] if row["rank"] else row["fault"]
                 fg   = "red" if fin in ("F","L","S","K") else "black"
@@ -354,10 +358,6 @@ class MotorAnalysisWindow(tk.Toplevel):
                     set_parts += 1 if SET_PARTS.issubset(rep_parts) else 0
                     self.parts[r][col] = Counter(rep_parts)
 
-                while col < row["day_no"]*2-2:
-                    cLbl(fr_data, text="")._grid(R=0, C=col, Rspan=4)
-                    col += 1
-                    fr_data.Cconf(col, Min=26)
                 cLbl(fr_data, text=row["cour"], **opt               )._grid(R=0, C=col)
                 cLbl(fr_data, text=slit, **SLIT ,        Bd=(1,GR)  )._grid(R=1, C=col)
                 cLbl(fr_data, text=txt, **FIN[i], fg=fg, Bd=(1,GR)  )._grid(R=2, C=col)
@@ -396,7 +396,7 @@ class MotorAnalysisWindow(tk.Toplevel):
 
         self._all_parts()
     #-----------------------------------
-    def _show_parts(self, series, c,  d):
+    def _show_parts(self, series, c, d):
 
         self.parts_labels[0]._config(text=_date(d, md=True))
 

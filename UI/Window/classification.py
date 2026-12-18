@@ -100,7 +100,7 @@ class PlayerClassificationWindow(tk.Toplevel):
         scr_bar._grid(     R=2, C=1, Stk="ns")
 
         self.canvas.create_window((0, 0), window=self.fr_body, anchor="nw")
-        self.fr_body.bind("<Configure>",lambda e:self.canvas._config(Scrgn=self.canvas.bbox("all")))
+        self.fr_body.bind("<Configure>",lambda e:self.canvas._config(SrRgn=self.canvas.bbox("all")))
 
         for c in range(0, len(COLS)):
             fr_hdr.Cconf(c, Min=CELLS[c])

@@ -2,14 +2,54 @@
 # C:\boatrace\UI\Screens\DB_schem.py
 
 import tkinter as tk
-import sqlite3, os, shutil, re, datetime
+import sqlite3, os, shutil, re
+from datetime import datetime as dt, date, time, timedelta
+from tkinter  import ttk, messagebox
+
 import Dal as dal
-from tkinter             import ttk, messagebox
-from Helpers.Custum_func import cFr, cLbl, cBtn
+from Custum_func import cFr, cLbl, cBtn, cCvs, cSrb, cTxt, cEnt, cCkbt
 
 GUI, MUI, HNH, CBR = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambria"
-GR, SD, RD, RA, BD = "groove", "solid", "ridge", "raised", "bold"
+GR, SD, RD, RA, SK, BD = "groove", "solid", "ridge", "raised", "sunken", "bold"
 ALL, CT            = "nsew", "center"
+
+VENUES    = [ "", " 桐生 "," 戸田 ","江戸川","平和島","多摩川","浜名湖"," 蒲郡 "," 常滑 ",
+                  "　津　"," 三国 ","びわこ","住之江"," 尼崎 "," 鳴門 "," 丸亀 "," 児島 ",
+                  " 宮島 "," 徳山 "," 下関 "," 若松 "," 芦屋 "," 福岡 "," 唐津 "," 大村 ", ]
+
+HDR_COL = "#E0E1F4"
+HDR_BG  = "#2B4A7A"
+BTN_BG  = "#385f9b"
+WHITE   = "#FFFFFF"
+PURPLE  = "#b050d0"
+YELL1   = "#FFF6B0"
+YELL2   = "#FFD700"
+YELL3   = "#F1EE62"
+GRAY1   = "#EBEBEB"
+GRAY2   = "#B9B9B9"
+GRAY3   = "#E3E3E3"
+BLACK1  = "#000000"
+BLACK2  = "#222222"
+BLUE1   = "#002AFF"
+BLUE2   = "#003ED9"
+BLUE3   = "#def7ff"
+RED1    = "#FF0000"
+RED2    = "#D50202"
+GREEN1  = "#007F02"
+GREEN2  = "#00980A"
+GREEN3  = "#e3ffde"
+
+HDR_B    = dict(bg=HDR_BG)
+HDR_BF   = dict(bg=HDR_BG, fg=WHITE)
+BTN1_BF  = dict(bg=GRAY1,  fg=BLACK1)
+BTN2_BF  = dict(bg=BTN_BG, fg=WHITE)
+BTN1_OFF = dict(bg=GRAY1,  fg=BLACK1,    Bd=(1,RA))
+BTN2_OFF = dict(bg=BTN_BG, fg="#EDEDED", Bd=(2,RA))
+HDR_OPT  = dict(bg=HDR_BG, fg=WHITE,     Bd=(2,RA))
+
+HL_GREEN = dict(bg=GREEN3, fg=BLACK1, Bd=(1,SK))
+HL_BLUE  = dict(bg=BLUE3,  fg=BLACK1, Bd=(1,SK))
+HL_YELL  = dict(bg=YELL1,  fg=BLACK1, Bd=(1,SK), font=(MUI,8))
 
 #=====================================================================
 class DBSchemScreen(tk.Frame):
@@ -1089,7 +1129,7 @@ class DBSchemScreen(tk.Frame):
         base = r"C:\boatrace\BACKUP\DB"
         os.makedirs(base, exist_ok=True)
 
-        today = datetime.datetime.now().strftime("%Y%m%d")
+        today = dt.now().strftime("%Y%m%d")
         name  = f"{today}boatrace.db"
         dst   = os.path.join(base, name)
         cnt   = 1
