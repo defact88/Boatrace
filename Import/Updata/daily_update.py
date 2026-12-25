@@ -8,7 +8,7 @@ import argparse, subprocess, sys, json
 
 from update_FLstate import update_FLstate
 import ETL_odds_data, ETL_Before_info, ETL_K_results, ETL_payouts_data, import_B_txt
-import get_player_schedule, update_overall
+import get_player_schedule, update_overall, get_penalty_data
 
 from queries import Query
 import Dal as dal
@@ -150,7 +150,7 @@ def run_background(date_f:str, date_t:str):
 def main():
 
     p = argparse.ArgumentParser()
-    p.add_argument("--date",       type=str,            help="対象日(yyyy)")
+    p.add_argument("--date",       type=str,            help="対象日(YYYY-MM-DD)")
     p.add_argument("--date_from",  type=str,            help="開始日(YYYY-MM-DD)")
     p.add_argument("--date_to",    type=str,            help="終了日(YYYY-MM-DD)")
     p.add_argument("--days",       type=int,            help="直近n日間不足日補填")
@@ -159,10 +159,10 @@ def main():
     args  = p.parse_args()
 
     if args.date and (args.date_from or args.date_to):
-        print("date / (date_from , date_to) 両方の指定はできません")
+        print("date / (date_from ,date_to) 両方の指定はできません")
         raise SystemExit(2)
     if (args.date_from and not args.date_to) or (args.date_to and not args.date_from):
-        print("(date_from , date_to) を併せて指定してください")
+        print("date_from ,date_to を併せて指定してください")
         raise SystemExit(2)
 
     if args.days:
@@ -193,12 +193,13 @@ def main():
         run_background(yesterday(date_f), yesterday(date_t))
     else:
         ETL_Before_info.main(yesterday(date_f), yesterday(date_t))
-        ETL_odds_data.main(yesterday(date_f), yesterday(date_t), quiet_mode=args.background)
+        ETL_odds_data.main(yesterday(date_f), yesterday(date_t), quiet_mode=True)
         #ETL_payouts_data.main(date_f, date_t, quiet_mode=True)
 
     update_overall.main(date_f, date_t, args.overwrite)
     update_FLstate()
     get_player_schedule.get_schedule(registed_players=True)
+    get_penalty_data.main(most_recent=True)
 
     sys.exit(0)
 

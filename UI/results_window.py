@@ -70,9 +70,9 @@ RES_MOVE_W  = 60   # 結果一覧 決まり手  幅
 SUM_HDR_H   = 25   # 着位分布 ヘッダー   高さ
 SUM_LBL_W   = 55   # 着位分布 縦軸ラベル 幅
 SUM_COL_W   = 174  # 着位分布 セル       幅
-SUM_ROW_H   = 50   # 着位分布 セル       高さ
+SUM_ROW_H   = 40   # 着位分布 セル       高さ
 BAR_TRACK_W = 172  # 着位分布 棒グラフ   幅
-BAR_H       = 10   # 着位分布 棒グラフ   高さ
+BAR_H       = 11   # 着位分布 棒グラフ   高さ
 
 # ------------------
 def to_str(x:date) -> str:
@@ -413,7 +413,7 @@ class ResultsWindow(tk.Tk):
     def _render_race_row(self, tbl, row, r_no, data):
 
         cLbl( tbl, text=f"{r_no:2} R", font=(MUI,9,BD), bg=MAIN_BG, Anc="e"
-             )._grid(R=row, C=0, px=(0,20))
+             )._grid(R=row, C=0, px=(0,20), py=5)
 
         for i in range(6):
             entry = data[i] if i < len(data) else None
@@ -422,7 +422,7 @@ class ResultsWindow(tk.Tk):
         w_m = next((e["win_move"] for e in data if e.get("f_rank") == 1 and e.get("win_move")), "" )
 
         cLbl( tbl, text=wid_txt(w_m), font=(MUI,9,BD), bg=MAIN_BG, Anc=CT
-             )._grid(R=row, C=7, px=(10,0))
+             )._grid(R=row, C=7, px=(20,0))
 
     # ------------------------------------------------------
     def _render_boat_cell(self, tbl, row, col, entry):
@@ -441,10 +441,10 @@ class ResultsWindow(tk.Tk):
         is_fault = entry["fault_code"] != "N"
         name_bg  = ABSENT_BG if is_fault else "#ffe5f8" if entry["sex"] == "女" else MAIN_BG
 
-        fr = cFr(cell, bg=name_bg) ;fr._pack(side="left", fill="x", px=10, Exp=True)
+        fr = cFr(cell, bg=name_bg) ;fr._pack(side="left", fill="x", Exp=True)
 
         cLbl( fr, text=entry["player_name"], bg=name_bg, font=(MUI,8)
-             )._pack(side="left", Exp=True, fill="x", px=10)
+             )._pack(side="left", Exp=True, fill="x")
 
         if is_fault:
             cLbl( fr, text=entry["fault_code"], bg=name_bg, fg=FAULT_FG, font=(MUI,10,BD)
@@ -502,14 +502,14 @@ class ResultsWindow(tk.Tk):
         cell = cFr(parent, bg=WHITE, Bd=(1,GR)) ;cell._grid(R=row, C=col)
 
         bar_track = cFr(cell, bg=WHITE, W=BAR_TRACK_W, H=BAR_H)
-        bar_track._pack(py=(11,5)) ;bar_track.pack_propagate(False)
+        bar_track._pack(py=(13,3)) ;bar_track.pack_propagate(False)
 
         bar_w = int(BAR_TRACK_W * max(0.0, min(100.0, pct)) / 100.0)
         if bar_w > 0:
             cFr(bar_track, bg=BAR_COLOR, W=bar_w, H=BAR_H)._pack(side="left", fill="y")
 
             txt = f"{pct:.0f} %" if pct else "" 
-            cLbl(cell, text=txt , bg=WHITE, font=(MUI,8))._pack(py=(2,2))
+            cLbl(cell, text=txt , bg=WHITE, font=(MUI,9))._pack(py=(2,2))
 
     #------------------- 日程切替 ボタン -------------------
     def _mk_day_buttons(self, parent:tk.Frame):

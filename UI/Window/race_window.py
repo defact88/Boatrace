@@ -45,43 +45,6 @@ PARTS      = { "ピストン×１":"ピストン×１","ピストン×２":"ピ�
                "シリンダ":"シリンダ", "シャフト":"クランクシャフト", "ギヤ":"ギヤケース",
                "キャリボ":"キャリアボデー"                                                }
 
-FRM_COLOR = { 1: dict(bg="#FFFFFF", fg="#000000"),
-              2: dict(bg="#000000", fg="#FFFFFF"),
-              3: dict(bg="#D40000", fg="#FFFFFF"),
-              4: dict(bg="#0066CC", fg="#FFFFFF"),
-              5: dict(bg="#FFD400", fg="#000000"),
-              6: dict(bg="#008A2E", fg="#FFFFFF"), }
-
-CLS_COLOR = { "A1": dict(fill="#1378FF"),
-              "A2": dict(fill="#00A00D"),
-              "B1": dict(fill="#a7a7a7"),
-              "B2": dict(fill="#b20000"), }
-
-RATE_OPT  = { 0:{"font":(MUI,8,BD), "fg":"black"   },
-              1:{"font":(MUI,8,BD), "fg":"#0014ff" },
-              2:{"font":(MUI,8,BD), "fg":"#c60000" }  }
-
-ST_OPT    = { 0:{"font":(MUI,8,BD), "fg":"black"},
-              1:{"font":(MUI,8,BD), "fg":"blue" },
-              2:{"font":(MUI,8,BD), "fg":"#c60000" }  }
-
-FAULT_OPT = { 0:{"font":(MUI, 8   ),"fg":"black"},
-              1:{"font":(MUI, 9,BD),"fg":"red"  }, 
-              2:{"font":(MUI, 9,BD),"fg":"red"  }, 
-              3:{"font":(MUI, 9,BD),"fg":"red"  }, } 
-
-WKG_OPT  = [( lambda v: 51.5 <= v <= 52.5, dict(fill="blue",  font=(MUI,8))   ),
-            ( lambda v: 54.0 <= v <  56.0, dict(fill="red",   font=(MUI,8))   ),
-            ( lambda v: 56.0 <= v,         dict(fill="red",   font=(MUI,8,BD))),
-            ( lambda v: True,              dict(fill="black", font=(MUI,8))   ), ]
-
-VAVE_OPT = [( lambda v1, v2, v3: v1 >= 25 and v2 / v3 >= 1.10,
-               dict(fill="#8fe9ff", font=(MUI,8,BD))           ),
-            ( lambda v1, v2, v3: v1 >= 25 and v2 / v3 <= 0.90,
-               dict(fill ="yellow", font=(MUI,8,BD))           ),
-            ( lambda v1, v2, v3: True,
-               dict(fill="white",   font=(MUI,8,BD))           ), ]
-
 #"SystemButtonFace"
 
 MAIN_BG = "#F0F4FA"
@@ -98,6 +61,7 @@ BLACK2  = "#222222"
 BLUE    = "#0001da"
 LIT_RED = "#ff5b5b"
 PURPLE  = "#b050d0"
+RED     = "#ED0000"
 
 HDR_B   = dict(bg=HDR_BG)
 HDR_BF  = dict(bg=HDR_BG, fg=WHITE)
@@ -108,6 +72,57 @@ SUB_OFF = dict(bg=WHITE2, fg=BLACK1, Bd=(1,RA))
 YEL1_ON = dict(bg=YELL1,  fg=BLACK2, Bd=(1,GR))
 YEL2_ON = dict(bg=YELL2,  fg=BLACK2, Bd=(1,SK))
 BROUSE  = dict(bg=PURPLE, fg=WHITE,  Bd=(1,RA))
+
+FRM_COLOR = { 1: dict(bg="#FFFFFF", fg="#000000"),
+              2: dict(bg="#000000", fg="#FFFFFF"),
+              3: dict(bg="#D40000", fg="#FFFFFF"),
+              4: dict(bg="#0066CC", fg="#FFFFFF"),
+              5: dict(bg="#FFD400", fg="#000000"),
+              6: dict(bg="#008A2E", fg="#FFFFFF"), }
+
+CLS_COLOR = { "A1": dict(fill="#1378FF"),
+              "A2": dict(fill="#00A00D"),
+              "B1": dict(fill="#a7a7a7"),
+              "B2": dict(fill="#b20000"), }
+
+FAULT_OPT = { 0:{"font":(MUI, 8   ),"fg":"black"},
+              1:{"font":(MUI, 9,BD),"fg":"red"  }, 
+              2:{"font":(MUI, 9,BD),"fg":"red"  }, 
+              3:{"font":(MUI, 9,BD),"fg":"red"  }, } 
+
+MOTOR_OPT = [ ( lambda v1,v2: (v1 == 1 and v2 >= 20.0) or
+                              (v1 == 1 and v2 >= 60.0), dict(fg="blue")  ),
+              ( lambda v1,v2: (v1 == 3 and v2 <  10.0) or
+                              (v1 == 3 and v2 <  40.0), dict(fg="#DF0000")   ),
+              ( lambda v1,v2: True,                     dict(fg="black") )  ]
+
+ST_OPT    = [ (lambda v: v =="",    dict(font=(MUI,8,BD), fg="black")),
+              (lambda v: v >= 0.2,  dict(font=(MUI,8,BD), fg="blue")),
+              (lambda v: v <= 0.12, dict(font=(MUI,8,BD), fg=RED)),
+              (lambda v: True,      dict(font=(MUI,8,BD), fg="black"))    ]
+
+RATE_OPT  = [ ( lambda v1,v2,v3: (v1 == 1 and 33.0 +v3 <= v2) or
+                                 (v1 == 2 and 55.0 +v3 <= v2) or
+                                 (v1 == 3 and 70.0 +v3 <= v2),
+                                 dict(font=(MUI,8,BD), fg="#0014ff") ),
+              ( lambda v1,v2,v3: (v1 == 1 and  5.0 -v3 >= v2) or
+                                 (v1 == 2 and 15.0 -v3 >= v2) or
+                                 (v1 == 3 and 20.0 -v3 >= v2),
+                                 dict(font=(MUI,8,BD), fg=RED) ),
+              ( lambda v1,v2,v3: True,
+                                 dict(font=(MUI,8,BD), fg="black")   )  ]
+
+WKG_OPT  = [( lambda v: 51.5 <= v <= 52.5, dict(fill="blue",  font=(MUI,8))   ),
+            ( lambda v: 54.0 <= v <  56.0, dict(fill=RED,     font=(MUI,8))   ),
+            ( lambda v: 56.0 <= v,         dict(fill="red",   font=(MUI,8,BD))),
+            ( lambda v: True,              dict(fill="black", font=(MUI,8))   ), ]
+
+VAVE_OPT = [( lambda v1,v2,v3: v1 >= 25 and v2 / v3 >= 1.10,
+               dict(fill="#8fe9ff", font=(MUI,8,BD))           ),
+            ( lambda v1,v2,v3: v1 >= 25 and v2 / v3 <= 0.90,
+               dict(fill ="yellow", font=(MUI,8,BD))           ),
+            ( lambda v1,v2,v3: True,
+               dict(fill="white",   font=(MUI,8,BD))           ), ]
 
 # ===========  共通ヘルパー  ===========
 def get_opt(style:list, v:tuple):
@@ -474,7 +489,11 @@ class RaceWindow(tk.Toplevel):
 
     #-------------- widgets_Main 表示/更新 -----------------
     def _update_main_entries(self):
-
+        #-------
+        def open_p_analys(p_id, v, d, c):
+             win = PlayerAnalysisWindow(self, p_id, v_id=v, d_iso=d, cou=c)
+             win.grab_set()
+        #-------
         self.entry_rows, self.data_rows = make_rows(self)
         self.overall   = self._fetch_overall()
         self.is_absent = []
@@ -484,44 +503,34 @@ class RaceWindow(tk.Toplevel):
                  self.is_absent.append(frn)
 
         for lane in range(1, 7):
-            wdg_m = self.widgets_main[lane]
-            wdg_s = self.widgets_sub[lane]
-            frn   = self.frame_order[lane-1]
-            row   = self.entry_rows[frn]
-            d_row = self.data_rows[frn]
 
-            home     = bool(self.entry_prg['h_reg'] == row['rgns'])
-            regn_opt = dict(font=(MUI,9,BD), fill="blue") if home else dict(font=(MUI,9))
-            flyg_opt = FAULT_OPT[row['flyg']]
-            late_opt = FAULT_OPT[row['late']]
-            add      = -8.0 if self.exclude_gen else 0
+            wdg_m     = self.widgets_main[lane]
+            wdg_s     = self.widgets_sub[lane]
+            frn       = self.frame_order[lane-1]
+            row       = self.entry_rows[frn]
+            d_row     = self.data_rows[frn]
 
-            if         row["stav"]  == ""  : stav_opt = ST_OPT[0]
-            elif float(row["stav"]) >= 0.2 : stav_opt = ST_OPT[2]
-            elif float(row["stav"]) <= 0.12: stav_opt = ST_OPT[1]
-            else:                            stav_opt = ST_OPT[0]
+            home      = bool(self.entry_prg['h_reg'] == row['rgns'])
+            regn_opt  = dict(font=(MUI,9,BD), fill="blue") if home else dict(font=(MUI,9))
+            flyg_opt  = FAULT_OPT[row['flyg']]
+            late_opt  = FAULT_OPT[row['late']]
+            stav_opt  = get_opt(ST_OPT, (float(row["stav"]),))
+            add       = -8.0 if self.exclude_gen else 0
+            rate1_opt = get_opt(RATE_OPT,(1, row["rate1"], add))
+            rate2_opt = get_opt(RATE_OPT,(2, row["rate2"], add))
+            rate3_opt = get_opt(RATE_OPT,(3, row["rate3"], add))
+            m_r1_opt  = get_opt(MOTOR_OPT,(1, row['mo_av']['rate1']))
+            m_r3_opt  = get_opt(MOTOR_OPT,(3, row['mo_av']['rate3']))
+            pnlty_opt = dict(fg=RED) if row['p_rate'] >=0.50 else dict(fg="black")
+            wkg_opt   = get_opt(WKG_OPT,(row["wkg"],))
+            vave_opt  = get_opt(VAVE_OPT,(row["v_cnt"],float(row["v_ave"]),float(row["scav"])))
+            vcnt_opt  = dict(fill="yellow") if row['v_cnt'] < 10 else dict(fill="white")
+            fill      = "white" if float(row["scav"]) < 6.50 else "#8fe9ff"
+            f_l       = int(row["flyg"] or 0) +int(row["late"] or 0)
+            cnt       = f" / {row['cnt'][lane]:2}" if frn not in self.is_absent else ""
+            cnt_opt   = dict(fg="#FFFA00" if row["cnt"][lane] < 10 else "white")
+            bg        = GRAY2 if frn in self.is_absent else "white"
 
-            if   row["rate1"] >= 33.0 +add: rate1_opt = RATE_OPT[1]
-            elif row["rate1"] <=  5.0 -add: rate1_opt = RATE_OPT[2]
-            else:                           rate1_opt = RATE_OPT[0]
-            if   row["rate2"] >= 55.0 +add: rate2_opt = RATE_OPT[1]
-            elif row["rate2"] <= 15.0 -add: rate2_opt = RATE_OPT[2]
-            else:                           rate2_opt = RATE_OPT[0]
-            if   row["rate3"] >= 70.0 +add: rate3_opt = RATE_OPT[1]
-            elif row["rate3"] <= 20.0 -add: rate3_opt = RATE_OPT[2]
-            else:                           rate3_opt = RATE_OPT[0]
-
-            if   row['mo_av']['rate1'] >= 20.0: m_r1_opt = dict(fg="blue")
-            elif row['mo_av']['rate1'] <  10.0: m_r1_opt = dict(fg="red")
-            else:                               m_r1_opt = dict(fg="black")
-            if   row['mo_av']['rate3'] >= 60.0: m_r3_opt = dict(fg="blue")
-            elif row['mo_av']['rate3'] <  40.0: m_r3_opt = dict(fg="red")
-            else:                               m_r3_opt = dict(fg="black")
-            #-------
-            def open_p_analys(p_id, v, d, c):
-                 win = PlayerAnalysisWindow(self, p_id, v_id=v, d_iso=d, cou=c)
-                 win.grab_set()
-            #-------
             wdg_m["frno" ].config(text= str(frn),             **FRM_COLOR[frn])
             wdg_m["name" ].config(text= f"{row['name']}"                      )
             wdg_m["rate1"].config(text= w_txt(f"{row['rate1']:.1f}"),     **rate1_opt)
@@ -533,44 +542,36 @@ class RaceWindow(tk.Toplevel):
             wdg_m["mo_r1"].config(text= w_txt(row['mo_av']['rate1']),**m_r1_opt )
             wdg_m["mo_r2"].config(text= w_txt(row['mo_av']['rate2'])            )
             wdg_m["mo_r3"].config(text= w_txt(row['mo_av']['rate3']),**m_r3_opt )
-            wdg_m["mo_av"].config(cursor="hand2"                              )
-            wdg_m["bo_av"].config(text= f"{w_txt(row['bo_av'])}"              )
+            wdg_m["bo_av"].config(text= row['bo_av']                            )
+            wdg_m["pnlty"].config(text= w_txt(row['p_rate']),  **pnlty_opt      )
             set_player_image(wdg_m["photo"], row.get("pid"), (112, 160))
-            wdg_m["photo"].unbind("<Button-1>")
-            wdg_m["photo"].bind( "<Button-1>",lambda e, p=row["pid"], c=lane:
-                                 open_p_analys(p, self.venue_id, self.date, c) )
-            wdg_m["mo_av"].unbind("<Button-1>")
-            wdg_m["mo_av"].bind( "<Button-1>",lambda e, m=row["mo_no"], um=self.entry_prg["upd_m"]: 
-                                 self.app.open_m_analys(m, self.date, self.venue_id, um)   )
-
-            vcnt_opt = dict(fill="yellow") if row['v_cnt'] < 10 else dict(fill="white")
-            vave_opt = get_opt(VAVE_OPT, (row["v_cnt"],float(row["v_ave"]),float(row["scav"])))
-            wkg_opt  = get_opt(WKG_OPT, (row["wkg"],))
-            fill     = "white" if float(row["scav"]) < 6.50 else "#8fe9ff"
 
             wdg_m["cv1"].delete("all") ;wdg_m["cv2"].delete("all") ;wdg_m["cv3"].delete("all")
             wdg_m["cv1"].create_rectangle(3, 21, 33, 25, width=0, **CLS_COLOR[row["clss"]])
             wdg_m["cv1"]._crtxt( 18, 13, text=row["clss" ],       font=(CBR,12,BD), fill="white")
-            wdg_m["cv1"]._crtxt( 65, 15, text=w_txt(row["scav"]), font=(MUI, 9,BD), fill=fill)
+            wdg_m["cv1"]._crtxt( 65, 15, text=w_txt(row["scav"]), font=(MUI,9,BD), fill=fill)
             wdg_m["cv1"]._crtxt(132, 15, text=row["v_ave"],      **vave_opt)
             wdg_m["cv1"]._crtxt(163, 17, text=f"/ {row["v_cnt"]}",font=(GUI,9,BD), **vcnt_opt)
-            wdg_m["cv2"]._crtxt( 23, 17, text=row["regp" ],       font=(MUI,9), fill="black")
-            wdg_m["cv2"]._crtxt( 89, 17, text=w_txt(row["pid"]),  font=(MUI,9), fill="black")
-            wdg_m["cv2"]._crtxt(156, 16, text=row["rgns" ],      **regn_opt)
+            wdg_m["cv2"]._crtxt( 23, 16, text=row["regp" ],       font=(MUI,9), fill="black")
+            wdg_m["cv2"]._crtxt( 89, 16, text=w_txt(row["pid"]),  font=(MUI,9), fill="black")
+            wdg_m["cv2"]._crtxt(156, 15, text=row["rgns" ],      **regn_opt)
             wdg_m["cv3"]._crtxt( 23, 20, text=row["age"  ],       font=(MUI,9), fill="black")
             wdg_m["cv3"]._crtxt( 80, 20, text=w_txt(row["heig" ]),font=(MUI,8), fill="black")
             wdg_m["cv3"]._crtxt(102, 22, text="cm",               font=(MUI,7), fill="black")
             wdg_m["cv3"]._crtxt(151, 20, text=f"{row["wkg"]} kg", **wkg_opt)
 
-            f_l     = int(row["flyg"] or 0) +int(row["late"] or 0)
-            cnt_opt = dict(fg="#FFFA00" if row["cnt"][lane] < 10 else "white")
-            bg      = GRAY2 if frn in self.is_absent else "white"
-            cnt     = f" / {row['cnt'][lane]:2}" if frn not in self.is_absent else ""
-
             wdg_s["frno"].config(text=str(frn), **FRM_COLOR[frn] )
             wdg_s["name"].config(text=f"{row.get('name')}", bg=bg)
             wdg_s["flyg"].config(text=f"{f_l}" if f_l else ""    )
             wdg_s["cnt" ].config(text=cnt , **cnt_opt)
+
+            wdg_m["photo"].unbind("<Button-1>")
+            wdg_m["photo"]._cBind( "<Button-1>",lambda e, p=row["pid"], c=lane:
+                                   open_p_analys(p, self.venue_id, self.date, c) )
+            for wdg in (wdg_m["mo_r1"], wdg_m["mo_r2"], wdg_m["mo_r3"]):
+                wdg.unbind("<Button-1>")
+                wdg._cBind( "<Button-1>",lambda e, m=row["mo_no"], um=self.entry_prg["upd_m"]: 
+                                     self.app.open_m_analys(m, self.date, self.venue_id, um) )
 
             framing_center_widgets(self, self.wdgt_no, wdg_m["fr_Ctr"], lane, d_row, self.overall)
 

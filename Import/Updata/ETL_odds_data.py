@@ -124,7 +124,8 @@ def main( date_f:str, date_t:str, venue:int=None, race:int=None,
                 print(f"  -> 対象レースが見つかりません。")
             curr_date = days_pass(curr_date, 1)
             continue
-
+        if quiet_mode:
+            print(" 更新中...")
         for row in target_races:
             venue_id = row["venue_id"]
             race_no  = row["race_no"]

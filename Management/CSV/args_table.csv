@@ -42,6 +42,7 @@ update_is_prefinal.py,     --year,       required=True
 
 import_Fan.py,             tag,          required=True
 import_Fan.py,             --overwrite,  required=False
+import_Fan.py,             --not_image,  required=False
 
 DL_player_img.py,          --overwrite,  required=False
 DL_player_img.py,          --sleep,      required=False
@@ -86,6 +87,11 @@ update_overall.py,         --date,       required=False
 update_overall.py,         --date_from,  required=False
 update_overall.py,         --date_to,    required=False
 update_overall.py,         --overwrite,  required=False
+
+get_penalty_data.py,      --most_recent, required=False
+get_penalty_data.py,       --season,     required=False
+get_penalty_data.py,     --season_from,  required=False
+get_penalty_data.py,     --season_to,    required=False
 
 get_payouts.py,            --date,       required=True
 get_payouts.py,            --venue,      required=True

@@ -89,23 +89,23 @@ def framing_graph( self, frame, order, rows1, rows2=None, s_lane=0, W=259, H=266
                     c1,c2,c3 = color1, color2, color3
                     edge, ol = EDGE1, None
                 else:
+                    edge, ol = EDGE2, None
                     rate1 = nz(rows1[m_frno]["oth"][m_lane][lane][1]) *W
                     rate2 = nz(rows1[m_frno]["oth"][m_lane][lane][2]) *W +rate1
                     rate3 = nz(rows1[m_frno]["oth"][m_lane][lane][3]) *W +rate2
 
                     c1,c2,c3 = colorA, colorB, colorC
-                    oa_total = o_a_rows[1] +o_a_rows[2] +o_a_rows[3]
-                    if not ( (lane == 6 and m_lane in (1,2,3)) or
-                             (lane in (1,2,3) and m_lane == 6)        ):
-                        edge, ol = EDGE2, [( "red"  if rate3 < oa_total *0.65*W else
-                                             "blue" if rate3 > oa_total *1.25*W else EDGE2 ), 1]
+                    oa_total = (o_a_rows[1] +o_a_rows[2] +o_a_rows[3]) *W 
+                    if not (lane == 6 and m_lane in (1,2,3)):
+                        edge, ol = EDGE2, ( ["red" ,1] if rate3 < oa_total *0.65 else
+                                            ["blue",1] if rate3 > oa_total *1.25 else None )
 
                 ye  = ys +( 8 if m_frno == frno else 4 )
                 create_bar(ys, ye, rate1, rate2, rate3, c1, c2, c3, edge, ol)
                 ys +=      10 if m_frno == frno else 6
 
         else:
-            edge, ol = EDGE1, None
+            ol = None
             if s_lane in [0, lane]:
                 rate1 = nz(own_rows[lane]["rate"][1]) *W
                 rate2 = nz(own_rows[lane]["rate"][2]) *W +rate1
@@ -116,16 +116,15 @@ def framing_graph( self, frame, order, rows1, rows2=None, s_lane=0, W=259, H=266
                 rate3 = nz(oth_rows[s_lane][lane][3]) *W +rate2
 
                 if s_lane != 0:
-                    oa_total = o_a_rows[1] +o_a_rows[2] +o_a_rows[3]
-                    if not ( (lane == 6 and s_lane in (1,2,3)) or
-                             (lane in (1,2,3) and s_lane == 6)        ):
-                        edge, ol = EDGE1, ( ["red", 1] if rate3 < oa_total *0.65*W else
-                                            ["blue",2] if rate3 > oa_total *1.25*W else None )
+                    oa_total = (o_a_rows[1] +o_a_rows[2] +o_a_rows[3]) *W
+                    if not (lane == 6 and s_lane in (1,2,3)):
+                        ol = ( ["red", 1] if rate3 < oa_total *0.65 else
+                               ["blue",2] if rate3 > oa_total *1.25 else None )
 
-            ys   = sL +15
-            ye   = ys +11
+            ys = sL +15
+            ye = ys +11
 
-            create_bar(ys, ye, rate1, rate2, rate3, color1, color2, color3, edge, ol)
+            create_bar(ys, ye, rate1, rate2, rate3, color1, color2, color3, EDGE1, ol)
 
             if rows2:
                 rateA = nz(rows2[lane]["rate"][1]) *W

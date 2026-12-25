@@ -1204,7 +1204,7 @@ class OddsWindow(tk.Tk):
         for w in self.inner.winfo_children(): w.destroy()
         self.tbl_rows.clear()
 
-    #================= ベットテーブル更新 ==================
+    #================= BET一覧テーブル 更新 ================
     def _refresh_table(self):
 
         self._clear_table()
@@ -1228,7 +1228,7 @@ class OddsWindow(tk.Tk):
                 fr.Cconf(ci, Min=w)
 
             cLbl( fr, text="的" if is_hit else "済", font=(GUI,8,BD),
-                  fg="#B30000" if is_hit else "#1D6A3A", bg=bg )._grid(R=0, C=0)
+                  fg="#B30000"  if is_hit else "#1D6A3A", bg=bg )._grid(R=0, C=0)
             cLbl(fr, text=LABELS[bt], bg=bg, font=(MUI,9))._grid(R=0, C=1)
             cLbl(fr, text=label,      bg=bg, font=(MUI,9))._grid(R=0, C=2)
 
@@ -1271,7 +1271,7 @@ class OddsWindow(tk.Tk):
             cLbl( fr, text=f"{odds_str}      x", bg=bg, font=(MUI,10), px=4
                  )._grid(R=0, C=3, Stk="e")
 
-            cSpbx( fr, W=1, Txtv=var, font=(MUI,10), Bd=(1,GR),Frm=0, To=100, Inc=1
+            cSpbx( fr, W=1, Txtv=var, font=(MUI,10), Bd=(1,GR), Frm=0, To=100, Inc=1
                   )._grid(R=0, C=4, px=(3,0), py=2)
 
             cLbl(fr, text="00 円  =", bg=bg, font=(MUI,9), Anc="sw")._grid(R=0, C=5)

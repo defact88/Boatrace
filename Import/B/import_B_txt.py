@@ -296,7 +296,7 @@ def resolve_series_id(venue_id:int, date_iso:str, series_title:str):
 def insert_programs(rows, overwrite:bool=False):
 
     try:
-        verb = "INSERT OR REPLACE" if overwrite else "INSERT OR IGNORE"
+        verb = "INSERT OR REPLACE" if overwrite else "INSERT"
         sql  = f"""
                   {verb} INTO Race_programs(
                            entry_id, date,       venue_id, series_title, day_no,

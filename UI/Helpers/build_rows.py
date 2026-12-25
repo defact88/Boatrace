@@ -76,6 +76,8 @@ def make_rows(self):
                             "late":row['late_st'],
                             "heig":row['height'],
                              "wkg":row['weight'],
+                           "pnlty":row["pnlty"],
+                          "p_rate":row["p_rate"],
                            "mo_no":row['mo_no'],
                            "mo_av":mo_ave,
                            "bo_av":f"{row['b_ave']:.1f}",
@@ -194,6 +196,8 @@ def query_players(d_iso:str, venue_id:int, race_no:int):
                p.regist_period AS r_period,
                p.flying_st     AS flying,
                p.late_st       AS late_st,
+               p.penalty_point AS pnlty,
+               p.penalty_rate  AS p_rate,
    
                rp.weight_tdy   AS weight,
                rp.motor_no     AS mo_no,

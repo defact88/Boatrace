@@ -104,8 +104,8 @@ def build_main_placeholder(self, parent:tk.Frame):
         lb_mo_r1 = cLbl(fr_E1, font=(MUI, 8,BD))             ;lb_mo_r1._grid()
         lb_mo_r2 = cLbl(fr_E2, font=(MUI, 8,BD))             ;lb_mo_r2._grid()
         lb_mo_r3 = cLbl(fr_E3, font=(MUI, 8,BD))             ;lb_mo_r3._grid()
-        lb_mo_av = cLbl(fr_E4, font=(MUI, 8,BD), bg="white") ;lb_mo_av._grid()
-        lb_bo_av = cLbl(fr_E5, font=(MUI, 8),    bg="white") ;lb_bo_av._grid()
+        lb_bo_av = cLbl(fr_E4, font=(MUI, 8    ), bg="white") ;lb_bo_av._grid()
+        lb_pnlty = cLbl(fr_E5, font=(MUI, 8,BD), bg="white") ;lb_pnlty._grid()
 
         cv1 = cCvs(fr_C1, W=182, H=32, **HDR_B,    HLth=0) ;cv1.place(x=0, y= 0)
         cv2 = cCvs(fr_C2, W=182, H=30, bg="white", HLth=0) ;cv2.place(x=0, y= 0)
@@ -118,9 +118,9 @@ def build_main_placeholder(self, parent:tk.Frame):
 
         self.widgets_main[ln] = { "Lane":Lane, "absent_fr":fr_C2,
            "frno":lb_frno,    "name":lb_name,  "photo":lb_photo,  "stav":lb_stav,
-           "late":lb_late,    "flyg":lb_flyg,  "mo_av":lb_mo_av, "bo_av":lb_bo_av,
+           "late":lb_late,    "flyg":lb_flyg,  "bo_av":lb_bo_av,
           "rate1":lb_rate1,  "rate2":lb_rate2, "rate3":lb_rate3,     
-          "mo_r1":lb_mo_r1,  "mo_r2":lb_mo_r2, "mo_r3":lb_mo_r3,     
+          "mo_r1":lb_mo_r1,  "mo_r2":lb_mo_r2, "mo_r3":lb_mo_r3, "pnlty":lb_pnlty,
             "cv1":cv1,         "cv2":cv2,        "cv3":cv3,     "fr_Ctr":fr_center, }
 
         # right: 節間成績/2走ｲﾝﾃﾞｯｸｽ ===
@@ -156,7 +156,7 @@ def build_main_placeholder(self, parent:tk.Frame):
             R_bdy.append(cells)
 
         fr_idx = cFr(fr_right, W=25, H=93, Bd=(1,RD), **HDR_B, py=24)
-        fr_idx._grid(R=0, C=14, Rspan=6) ;fr_idx.Pgate()
+        fr_idx._grid(R=0, C=14, Rspan=6)
         fr_idx.Cconf(0, Min=27)
 
         for r in range(3):
@@ -231,8 +231,8 @@ def build_sub_placeholder(self, parent:tk.Frame): #  1188  318
     cLbl(fr_updt, text=" ボート 更新後", **HDR_7)._grid(R=1, C=0, px=(3,0), py=(0,3))
     lb_upd_m = cLbl(fr_updt, **HDR_8)   ;lb_upd_m._grid(R=0, C=1, px=(0,5), py=(2,0))
     lb_upd_b = cLbl(fr_updt, **HDR_8)   ;lb_upd_b._grid(R=1, C=1, px=(0,5), py=(0,2))
-    cLbl(fr_clok, text="締 切",          **HDR_7).place(x=4, y=2)
-    cLbl(fr_clok, text="現 在",          **HDR_7).place(x=4, y=24)
+    cLbl(fr_clok, text="締 切",          **HDR_7).place(x=8, y=4)
+    cLbl(fr_clok, text="現 在",          **HDR_7).place(x=8, y=25)
     lb_deadl = cLbl(fr_clok, **HDR_8)   ;lb_deadl._grid(R=0, C=1, px=(3,0), py=(2,0))
     lb_now   = cLbl(fr_clok, **HDR_8)   ;lb_now._grid(  R=1, C=1, px=(3,0), py=(0,2))
 

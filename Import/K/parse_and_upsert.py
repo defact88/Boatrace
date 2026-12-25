@@ -156,7 +156,7 @@ def _is_final(title:str):
 #=================== Entry =======================
 def upsert_Races(date_iso:str, venue_id:int, body:str, filename:str, overwrite:bool=False):
 
-    sid_row = dal.fetch_one(
+    row = dal.fetch_one(
         """
         SELECT series_id
           FROM Race_programs
@@ -167,7 +167,7 @@ def upsert_Races(date_iso:str, venue_id:int, body:str, filename:str, overwrite:b
         """,
         (date_iso, venue_id),)
 
-    series_id = sid_row[0] if sid_row else None
+    series_id = row[0] if row else None
 
     md = RE_DATE_LINE.search(body)
 

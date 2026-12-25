@@ -13,12 +13,12 @@ V_NAME  = [ "kiryu",       "toda",      "edogawa",  "heiwajima", "tamagawa", "ha
             "amagasaki",   "naruto",    "marugame", "kojima",    "miyajima", "tokuyama",
             "shimonoseki", "wakamatsu", "ashiya",   "fukuoka",   "karatsu",  "omura",    ]
 
-Y_SET   = [ -20, 20, -5,-50,-45, 60,
+X_SET   = [ -20, 20, -5,-50,-45, 60,
              76,-20, 10, 15,-25, 20, 
              20,  0, 20, 50, 20,-10,
             -20, 10,-35,-60, 20, 20, ]
 
-Y_SET2  = [   5, 20,-10,  0, 20, 28,
+X_SET2  = [   5, 20,-10,  0, 20, 28,
              38, 18,  0, 35, 15, 28, 
              28, 25,-15, 50, 20, 35,
              28, 25, 15, 15, 28, 25, ]
@@ -82,6 +82,7 @@ def get_window():
     user32.MoveWindow(hwnd, 1296, 0, 1271, 748, True)
     win.activate()
     set_window_topmost(hwnd, topmost=True)
+
     return win
 #=====================================================================
 def brouse_live(date_iso:str, v_id:int):
@@ -101,8 +102,8 @@ def brouse_live(date_iso:str, v_id:int):
 
     win   = get_window()
     x, y  = pyautogui.position()
-    bar_x = win.left +int(win.width *0.38) +Y_SET[v_id-1]
-    bar_y = win.bottom -53
+    bar_x = win.left +int(win.width *0.38) +X_SET[v_id-1]
+    bar_y = win.bottom -55
 
     time.sleep(0.4)
     pyautogui.click(win.left+112, win.bottom-100)
@@ -129,12 +130,13 @@ def brouse_replay(date_iso:str, v_id:int, race_no:int):
 
     win   = get_window()
     x, y  = pyautogui.position()
-    bar_x = win.left +int(win.width * 0.38) +Y_SET[v_id-1]
+    bar_x = win.left +int(win.width * 0.38) +X_SET[v_id-1]
     bar_y = win.bottom -55
 
     time.sleep(0.4)
     pyautogui.click(bar_x, bar_y-100)
     time.sleep(0.5)
+    pyautogui.click(bar_x, bar_y)
     pyautogui.click(bar_x, bar_y)
     time.sleep(0.2)
     pyautogui.click(win.left+112, win.bottom-35)
@@ -159,12 +161,13 @@ def brouse_tenji(date_iso:str, v_id:int, race_no:int):
 
     win   = get_window()
     x, y  = pyautogui.position()
-    bar_x = win.left +int(win.width *0.28) +Y_SET2[v_id-1]
+    bar_x = win.left +int(win.width *0.28) +X_SET2[v_id-1]
     bar_y = win.bottom -55
 
     time.sleep(0.4)
     pyautogui.click(bar_x, bar_y-100)
     time.sleep(0.5)
+    pyautogui.click(bar_x, bar_y)
     pyautogui.click(bar_x, bar_y)
     time.sleep(0.2)
     pyautogui.click(win.left+114, win.bottom-35)

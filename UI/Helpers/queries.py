@@ -15,7 +15,9 @@ P_G12_FIN  = [0, 12, 10, 8, 7, 5, 4]
 P_SG_PRE   = [0, 12, 10, 8, 6, 4, 3]
 P_SG_FIN   = [0, 13, 11, 9, 8, 6, 5]
 
-BT_KEY = "ファン感謝３Ｄａｙｓボートレースバトルトーナメント"
+BT_KEY  = "ファン感謝３Ｄａｙｓボートレースバトルトーナメント"
+WIN_MVS = { "逃げ":("逃げ",), "差し":("差し",), "まくり差し":("まくり差し","つけまい",),
+            "まくり":("まくり",), "抜き":("抜き",), "恵まれ":("恵まれ",)                 }
 
 # ===========  共通ヘルパー  ===========
 def today_iso() -> str:
@@ -29,6 +31,12 @@ def yesterday(x) -> str:
 
     if isinstance(x, date): return to_str(x -timedelta(days=1))
     if isinstance(x,  str): return to_str(to_date(x) -timedelta(days=1))
+
+#-------------------
+def tommorow(x) -> str:
+
+    if isinstance(x, date): return to_str(x +timedelta(days=1))
+    if isinstance(x,  str): return to_str(to_date(x) +timedelta(days=1))
 
 # ------------------
 def to_str(x) -> str:
@@ -82,6 +90,7 @@ class Query():
                         slit_ADJ:Optional[int]=None,
                       water_type:Optional[int]=None,
                         point_up:Optional[bool]=False,
+                      per_season:Optional[bool]=False,
 
                    exclude_venue:Optional[int]=None,
                           flying:Optional[bool]=False,
@@ -96,6 +105,7 @@ class Query():
         self.player_id      = player_id
         self.exclude_rookie = exclude_rookie
         self.point_up       = point_up
+        self.per_season     = per_season
 
         self.parts = {   "player_id":(" AND e.player_id   = ?", lambda s:[player_id]),
                              "grade":(" AND r.grade IN (%s)" % ",".join("?"*len(grade))
@@ -153,6 +163,8 @@ class Query():
             SELECT r.date,
                    r.venue_id,
                    r.series_title,
+                   r.day_no,
+                   s.final_date as fin_d,
                    r.grade,
                    r.race_no,
                    r.is_final,
@@ -165,10 +177,9 @@ class Query():
                    e.fault_level
 
               FROM Race_entries e
-              JOIN Races r
-                ON e.race_id  = r.race_id
-              JOIN Venues v
-                ON e.venue_id = v.venue_id
+              JOIN Races r  ON e.race_id  = r.race_id
+              JOIN Venues v ON e.venue_id = v.venue_id
+              JOIN Series_index s ON r.series_id = s.series_id
              WHERE e.date BETWEEN ? AND ?
                AND r.status  = 'held' 
               """
@@ -247,17 +258,17 @@ class Query():
     def _packing_by_grade(self, rows, point_up:bool=False):  # ｸﾞﾚｰﾄﾞ別選手成績一覧
 
         out = { g:{   "starts":0,  "series":0,
-                    "to_final":0, "to_pref":0, 
+                       "final":0,  "prefin":0, 
                      "victory":0,
                       "sc_ave":0,  "st_ave":0,
-                         "F_L":0,     "S_K":0,
+                         "F_L":0,  "S":0,  "K":0,
                           "r1":0, "r2":0, "r3":0,
                           "r4":0, "r5":0, "r6":0  } for g in ["ALL","SG","G1","G2","G0"] }
 
         cnts = { g:{ "sc_sum":0, "st_sum":0,
                      "sc_cnt":0, "st_cnt":0, "series":set() } for g in ["ALL","SG","G1","G2","G0"] }
 
-        for _, _, title, grade, _, is_final, is_pre, _, _, s_adj, rank, f_code, f_level in rows:
+        for _,_,title,_,_,grade,_,is_final, is_pre,_,_,s_adj, rank, f_code, f_level in rows:
 
             if   grade ==    5 : targets = ["ALL", "SG"]
             elif grade in (4,3): targets = ["ALL", "G1"]
@@ -269,7 +280,7 @@ class Query():
                 c = cnts[gr]
 
                 c["series"].add(title)
-                o["starts"] += 1
+                o["starts"] += 1     if not (f_code in ('S','K','L',) and f_level == 0) else 0
                 c["st_sum"] += s_adj if (f_code not in ('F','L')) and s_adj else 0
                 c["st_cnt"] += 1     if (f_code not in ('F','L')) and s_adj else 0
 
@@ -281,13 +292,14 @@ class Query():
                 c["sc_cnt"] += cnt
 
                 if f_code  in ('F','L')  : o["F_L"]      += 1
-                if f_code  in ('S','K')  : o["S_K"]      += 1
+                if f_code  in ('S')      : o["S"]        += 1
+                if f_code  in ('K')      : o["K"]        += 1
                 if rank  in (1,2,3,4,5,6): o[f"r{rank}"] += 1
                 if is_final:
-                    o["to_final"] += 1
+                    o["final"] += 1
                     if rank == 1: o["victory"] += 1
                 if is_pre:
-                    o["to_pref"] += 1
+                    o["prefin"] += 1
 
         for c, o in zip(cnts.values(), out.values()):
             o["series"] = len(c["series"]) if c["series"] else 0
@@ -307,7 +319,7 @@ class Query():
 
         sc_sum, sc_cnt = 0, 0
 
-        for _, _, title, grade, _, is_final, _, _, c, s_adj, rank, f_code, f_level in rows:
+        for _,_,title,_,_,grade,_,is_final,_,_,c, s_adj, rank, f_code, f_level in rows:
 
             pts, cnt = self._point_for(title, grade, is_final, rank, f_level)
             sc_cnt += cnt
@@ -325,10 +337,10 @@ class Query():
                 sum[c]["rk"][rank] += 1
                 sum[0]["rk"][rank] += 1
 
-        out[0]["sc_ave"] = f"{(sc_sum / sc_cnt):.2f}" if sc_cnt else ""
+        out[0]["sc_ave"] = f"{(sc_sum / sc_cnt):.2f}" if sc_cnt else 0.0
 
         for c in range(0,7):
-            out[c]["st_ave"] = f"{(sum[c]['st'] / out[c]['cnt']):.2f}" if out[c]['cnt'] else ""
+            out[c]["st_ave"] = f"{(sum[c]['st'] / out[c]['cnt']):.2f}" if out[c]['cnt'] else 0.0
             for r in range(1,7):
                 out[c]["rate"][r] = (sum[c]["rk"][r] / out[c]["cnt"]) if out[c]['cnt'] else 0.0
 
@@ -337,50 +349,66 @@ class Query():
     # ------------------------------------------------------
     def _packing_by_series(self, rows):
 
-        out       = [{},{}]
-        cnts, sum = 0, 0
-        seq_map   = defaultdict(int)
+        out         = [{},{},{}]
+        cnts, sum   = 0, 0
+        series      = {}
+        prev_series = None
+        for d, vid, title, day_no, fin_d, grade, r_no, final, prefnl, frn, cour, s_adj, rank, fcode, flevel in rows:
 
-        for d, vid, title, grade, r_no, final, prefnl, frn, cour, s_adj, rank, fcode, flevel in rows:
+            year = to_date(d).year
+            if year not in out[0]:
+                out[0][year] = []
+                if prev_series:
+                    series["intvl"] = (to_date(series["start"]) -to_date(prev_series["end"])).days
+                if series:
+                    if series["fin_d"] != series["end"]:
+                        series["d_pack"][tommorow(series["end"])] = [{ 
+                                               "date":tommorow(series["end"]),
+                                               "day_no":0, "r_no":None,
+                                               "final":0, "prefnl":0,
+                                               "frn":0, "cour":"", "s_adj":"", "finish":""  }]
+                    out[0][s_year].append(series)
+                prev_series = None
+                series = { "start":d, "end":d, "vid":vid, "title":title, "grade":grade,
+                           "fin_d":fin_d, "intvl":None, "results":[], "slots":[], "d_pack":{} }
+                s_year = year
 
-            year = dt.fromisoformat(d).year
+            if ( to_date(d) >= to_date(series["start"])+timedelta(days=9) or
+                (to_date(d) >= to_date(series["end"  ])+timedelta(days=2) and
+                                                     series["title"] != title) ):
+                if series["fin_d"] != series["end"]:
+                    series["d_pack"][tommorow(series["end"])] = [{ 
+                                               "date":tommorow(series["end"]),
+                                               "day_no":0, "r_no":None, "final":0, "prefnl":0,
+                                               "frn":0, "cour":"", "s_adj":"", "finish":""   }]
+                if prev_series:
+                    series["intvl"] = (to_date(series["start"]) -to_date(prev_series["end"])).days
+                out[0][s_year].append(series)
+                prev_series = series
+                series = { "start":d, "end":d, "vid":vid, "title":title, "grade":grade,
+                           "fin_d":fin_d, "intvl":None, "results":[], "slots":[], "d_pack":{} }
+                s_year = year
 
-            if year  not in out[0]:
-                out[0][year] = {}
+            series["end"] = d
+            if d not in series["d_pack"]:
+                series["d_pack"][d] = []
+            series["results"].append([grade, final, rank, fcode, flevel, s_adj])
+            series["d_pack"][d].append({ "date":d, "day_no":day_no, "r_no":r_no,
+                                         "final":final, "prefnl":prefnl, "frn":frn,
+                                         "cour":cour if cour  else "",
+                                         "s_adj":s_adj if s_adj else None,
+                                         "finish":( rank if rank  else 
+                                                    fcode if fcode != "S" else
+                                                    f"S{flevel}" if flevel !=2 else "妨" ) })
 
-            seq = seq_map[(year, title)]
-            key = (title, seq)
-
-            if key in out[0][year] and to_date(d) > to_date(out[0][year][key]["start"]) +timedelta(days=9):
-                seq += 1
-                seq_map[(year, title)] = seq
-                key = (title, seq)
-
-            if key not in out[0][year]:
-                out[0][year][key] = { "start":d, "end":d, "vid":vid, "title":title,
-                                      "grade":grade, "results":[], "slots":[], "d_pack":{}, }
-
-            else:
-                if d < out[0][year][key]["start"]:
-                     out[0][year][key]["start"] = d
-                elif d > out[0][year][key]["end"]:
-                     out[0][year][key]["end"] = d
-
-            out[0][year][key]["results"].append([grade, final, rank, fcode, flevel, s_adj])
             pts, cnt = self._point_for(title, grade, final, rank, flevel)
             sum += pts ;cnts += cnt
 
-            if d not in out[0][year][key]["d_pack"]:
-                out[0][year][key]["d_pack"][d] = []
+            season = self._to_season(d)
+            if season not in out[2]:
+                out[2][season] = [{"results":[], "title":title }]
+            out[2][season][0]["results"].append([grade, final, rank, fcode, flevel, s_adj])
 
-            out[0][year][key]["d_pack"][d].append({   "date":d,       "r_no":r_no,
-                                                     "final":final, "prefnl":prefnl,
-                                                       "frn":frn,
-                                                      "cour":cour  if cour  else "",
-                                                     "s_adj":s_adj if s_adj else None,
-                                                    "finish":rank  if rank  else(
-                                                             fcode if fcode != "S" else(
-                                                      f"S{flevel}" if flevel !=2 else "妨")) })
         out[1]["sc_total"] = (sum / cnts) *5 if cnts else 0
 
         return out
@@ -388,22 +416,21 @@ class Query():
     # ------------------------------------------------------
     def _repacking_index(self, rows):
 
-        for year in rows[0].values():
-            for seri in year.keys():
-                for day in year[seri]["d_pack"].keys(): 
-                    for items in year[seri]["d_pack"][day]:
-                        year[seri]['slots'].append(items)
-                        if len(year[seri]["d_pack"][day]) == 1:
-                            year[seri]["slots"].append( { "date":"", "r_no":"",
-                                                          "final":0, "prefnl":0, "frn":0,
-                                                          "cour":"", "s_adj":"", "finish":"" } )
+        for year, values in rows[0].items():
+            for seri in values:
+                for day, values in seri["d_pack"].items(): 
+                    seri["slots"].extend(values)
+                    if len(seri["d_pack"][day]) == 1:
+                        seri["slots"].append({ "date":None, "day_no":None, "r_no":None,
+                                               "final":0, "prefnl":0,
+                                               "frn":0, "cour":"", "s_adj":"", "finish":""  })
 
-                while len(year[seri]["slots"]) < 14:
-                    year[seri]["slots"].append( { "date":"", "r_no":"", 
-                                                  "final":0, "prefnl":0, "frn":0,
-                                                  "cour":"", "s_adj":"", "finish":"" } )
- 
-                year[seri].pop("d_pack", None)
+                while len(seri["slots"]) < 14:
+                    seri["slots"].append({ "date":None, "day_no":None, "r_no":None,
+                                           "final":0, "prefnl":0,
+                                           "frn":0, "cour":"", "s_adj":"", "finish":""  })
+
+                seri.pop("d_pack", None)
 
         return rows[0]
 
@@ -411,15 +438,16 @@ class Query():
     def _repacking_trend(self, rows):
 
         out    = []
-        cumltv = dict(sr_cnt=5, st_cnt=0, sr_sum=rows[1]["sc_total"], st_sum=0)
-
-        for idx, year in enumerate(rows[0].values()):
-            for series in year.values():
-                title  = series["title"]
+        cumltv = dict( sr_cnt=5, st_cnt=0,
+                       sr_sum=0 if self.per_season else rows[1]["sc_total"], st_sum=0 )
+        rows = rows[2] if self.per_season else rows[0]
+        for year, values in rows.items():
+            for idx, v in enumerate(values):
+                title  = v["title"]
                 single = dict(sr_cnt=0, st_cnt=0, sr_sum=0, st_sum=0)
                 has_F  = False
 
-                for grade, is_final, rank, f_code, f_level, s_adj in series["results"]:
+                for grade, is_final, rank, f_code, f_level, s_adj in v["results"]:
 
                     if (f_code == 'F') or (f_code == 'L' and f_level != 0): has_F = True
                     pts, cnt = self._point_for(title, grade, is_final, rank, f_level)
@@ -431,7 +459,7 @@ class Query():
 
                 cumltv["sr_cnt"] += single["sr_cnt"] ;cumltv["sr_sum"] += single["sr_sum"]
                 cumltv["st_cnt"] += single["st_cnt"] ;cumltv["st_sum"] += single["st_sum"]
-
+ 
                 sr_single = (single["sr_sum"] / single["sr_cnt"]) if single["sr_cnt"] else 0
                 sr_cumltv = (cumltv["sr_sum"] / cumltv["sr_cnt"]) if cumltv["sr_cnt"] else 0
                 st_single = (single["st_sum"] / single["st_cnt"]) if single["st_cnt"] else None
@@ -447,13 +475,14 @@ class Query():
     # ------------------------------------------------------
     def _packing_distribute(self, rows):
 
-        own_cnt  = {c:{rnk:0 for rnk in range(1,7)} for c in range(1,7)}
-        oth_cnt  = {mc:{oc:{rnk:0 for rnk in range(1,7)}
-                              for oc in range(1,7)} for mc in range(1,7)}
+        own_cnt  = {c:{rk:0 for rk in range(1,7)} for c in range(1,7)}
+        oth_cnt  = {mc:{oc:{rk:0 for rk in range(1,7)} for oc in range(1,7)} for mc in range(1,7)}
         oth_by_r = {mc:{mrk:{oc:{rnk:0 for rnk in range(1,7)} 
                               for oc in range(1,7)} for mrk in range(1,7)} for mc in range(1,7)}
-        win_move = defaultdict(lambda:{c:defaultdict(int) for c in range(1,7)})
-        subj_wm  = {sc:{sr:{c:{} for c in range(1,7)} for sr in range(1,7)} for sc in range(1,7)}
+        win_move = {mc:{oc:{wm:0 for wm in WIN_MVS.keys()}
+                              for oc in range(1,7)} for mc in range(1,7)}
+        subj_wm  = {sc:{sr:{c:{wm:0 for wm in WIN_MVS.keys()} for c in range(1,7)}
+                              for sr in range(1,7)} for sc in range(1,7)}
         starts   = {c:0 for c in range(0,7)} 
 
         by_race  = defaultdict(list)
@@ -484,9 +513,11 @@ class Query():
                 if ent["finish_rank"] == 1:
                     c  = ent["course"] or 0
                     wm = ent["win_move"]
+                    for key, values in WIN_MVS.items():
+                        if wm in values: wm = key 
                     if c in range(1, 7) and wm not in (None, ""):
                         win_move[subj_c][c][wm] += 1
-                        subj_wm[subj_c][subj_r][c][wm] = subj_wm[subj_c][subj_r][c].get(wm, 0) +1
+                        subj_wm[subj_c][subj_r][c][wm] += 1
                     break
 
             for ent in entries:
@@ -667,6 +698,13 @@ class Query():
         if      m >= 11: return (date(y,11, 1), date(y+1,4,30))
 
         return (date(y-1,11, 1), date(y, 4,30))
+    # --------------------------------------------
+    def _to_season(self, d:str):
+
+        if 5 <= to_date(d).month <= 10: return f"{to_date(d).year}_1"
+        if      to_date(d).month >= 11: return f"{to_date(d).year}_2"
+
+        return f"{to_date(d).year-1}_2"
 
     # --------------------------------------------
     def _point_for( self, title:str, grade:int, is_final:int, rank:int, f_level:int):

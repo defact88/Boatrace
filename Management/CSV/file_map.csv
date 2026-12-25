@@ -61,6 +61,7 @@ Import,4,Updata,3,ETL_Before_info.py,       C:\boatrace\Import\Updata\ETL_Before
 Import,4,Updata,4,ETL_odds_data.py,         C:\boatrace\Import\Updata\ETL_odds_data.py,0
 Import,4,Updata,5,ETL_payouts_data.py,      C:\boatrace\Import\Updata\ETL_payouts_data.py,0
 Import,4,Updata,6,update_overall.py,        C:\boatrace\Import\Updata\update_overall.py,0
+Import,4,Updata,6,get_penalty_data.py,     C:\boatrace\Import\Updata\get_penalty_data.py,0
 
 Checker,1,Player,2,check_score_ave.py,      C:\boatrace\Checker\Player\check_score_ave.py,0
 Checker,1,Player,1,check_score_ave_ALL.py,  C:\boatrace\Checker\Player\check_score_ave_ALL.py,0

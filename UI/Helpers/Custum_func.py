@@ -2,11 +2,54 @@
 # C:\boatrace\UI\Helpers\Custum_func.py
 
 import tkinter as tk
+import ctypes
+from ctypes import wintypes
+from tkinter import font as tkfont
 
 GUI, MUI, HNH, CBR     = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambria"
 GR, SD, RD, RA, SK, BD = "groove", "solid", "ridge", "raised", "sunken", "bold"
 ALL, CT                = "nsew", "center"
 MAIN_BG  = "#F0F4FA"
+
+FONT = ("Meiryo UI",11)
+#---------------------------------------
+def set_ime_font(widget, font_name="Meiryo UI", font_size=9):
+    hwnd  = widget.winfo_id()
+    imm32 = ctypes.windll.imm32
+    himc  = imm32.ImmGetContext(hwnd)
+    if not himc:
+        return
+
+    class LOGFONTW(ctypes.Structure):
+        _fields_ = [
+            ("lfHeight", wintypes.LONG),
+            ("lfWidth", wintypes.LONG),
+            ("lfEscapement", wintypes.LONG),
+            ("lfOrientation", wintypes.LONG),
+            ("lfWeight", wintypes.LONG),
+            ("lfItalic", wintypes.BYTE),
+            ("lfUnderline", wintypes.BYTE),
+            ("lfStrikeOut", wintypes.BYTE),
+            ("lfCharSet", wintypes.BYTE),
+            ("lfOutPrecision", wintypes.BYTE),
+            ("lfClipPrecision", wintypes.BYTE),
+            ("lfQuality", wintypes.BYTE),
+            ("lfPitchAndFamily", wintypes.BYTE),
+            ("lfFaceName", wintypes.WCHAR * 32),
+        ]
+
+    hdc = ctypes.windll.user32.GetDC(hwnd)
+    dpi_y = ctypes.windll.gdi32.GetDeviceCaps(hdc, 90)  # LOGPIXELSY = 90
+    ctypes.windll.user32.ReleaseDC(hwnd, hdc)
+
+    lf = LOGFONTW()
+    lf.lfHeight = -int(font_size * dpi_y / 72)
+    lf.lfWeight = 400  # FW_NORMAL
+    lf.lfCharSet = 128  # SHIFTJIS_CHARSET
+    lf.lfFaceName = font_name
+
+    imm32.ImmSetCompositionFontW(himc, ctypes.byref(lf))
+    imm32.ImmReleaseContext(hwnd, himc)
 
 # カスタム短縮表記 Frame -----------------------------------
 class cFr(tk.Frame):
@@ -19,7 +62,7 @@ class cFr(tk.Frame):
         if Bd   is not None: kwargs['bd']                  = Bd[0] ;kwargs['relief'] = Bd[1]
         if HLbg is not None: kwargs['highlightbackground'] = HLbg
         if HLth is not None: kwargs['highlightthickness']  = HLth
-        if Csr  is not None: kwargs['cursor']              = Cur
+        if Csr  is not None: kwargs['cursor']              = Csr
         if px   is not None: kwargs['padx']                = px
         if py   is not None: kwargs['pady']                = py
 
@@ -44,6 +87,16 @@ class cFr(tk.Frame):
         if Min is not None: kwargs['minsize'] = Min
 
         self.grid_rowconfigure(row, **kwargs)
+
+    # ------------------------
+    def _gConf(self, R=None, C=None):
+
+        if R:
+            for r, i in enumerate(R):
+                self.grid_rowconfigure(r, minsize=i)
+        if C:
+            for c, i in enumerate(C):
+                self.grid_columnconfigure(c, minsize=i)
 
     # ------------------------
     def _grid( self, R=None, C=None, Cspan=None, Rspan=None, Stk=None,
@@ -128,7 +181,7 @@ class cTxt(tk.Text):
 
         if W   is not None: kwargs['weight']  = W
         if Wgt is not None: kwargs['weight']  = Wgt
-        if min is not None: kwargs['minsize'] = Min
+        if Min is not None: kwargs['minsize'] = Min
 
         self.grid_columnconfigure(col, **kwargs)
 
@@ -137,7 +190,7 @@ class cTxt(tk.Text):
 
         if W   is not None: kwargs['weight']  = W
         if Wgt is not None: kwargs['weight']  = Wgt
-        if min is not None: kwargs['minsize'] = Min
+        if Min is not None: kwargs['minsize'] = Min
 
         self.grid_rowconfigure(row, **kwargs)
 
@@ -170,7 +223,13 @@ class cTxt(tk.Text):
         if py  is not None: kwargs['pady']   = py
 
         self.pack(**kwargs)
+    # ------------------------
+    def _focus_set(self, root):
 
+        self.bind("<FocusIn>", lambda e:set_ime_font(self, FONT[0], FONT[1]))
+        root.after(100, lambda: set_ime_font(self, FONT[0], FONT[1]))
+
+        self.focus_set()
     # ------------------------
     def _config( self, W=None, H=None, Bd=None, Rel=None, Jst=None, Wrap=tk.WORD, Txt=None,
                  Img=None, Csr=None, HLbg=None, HLth=None, px=None, py=None, YsrCmd=None, **kwargs ):
@@ -222,10 +281,12 @@ class cLbl(tk.Label):
         if Csr  is not None: kwargs['cursor']              = Csr
         if HLbg is not None: kwargs['highlightbackground'] = HLbg
         if HLth is not None: kwargs['highlightthickness']  = HLth
-        if px   is not None: kwargs['padx']                = px
-        if py   is not None: kwargs['pady']                = py
+        #if px   is not None: kwargs['padx']                = px
+        #if py   is not None: kwargs['pady']                = py
 
-        kwargs['bg'] = bg if bg else (master["bg"] if master else MAIN_BG)
+        kwargs['bg']   = bg if bg else (master["bg"] if master else MAIN_BG)
+        kwargs['padx'] = px or 0
+        kwargs['pady'] = py or 0
 
         super().__init__(master, **kwargs)
 
@@ -233,7 +294,7 @@ class cLbl(tk.Label):
     def Cconf(self, col, W=None, Min=None, **kwargs):
 
         if W   is not None: kwargs['weight']  = W
-        if min is not None: kwargs['minsize'] = Min
+        if Min is not None: kwargs['minsize'] = Min
 
         self.grid_columnconfigure(col, **kwargs)
 
@@ -241,7 +302,7 @@ class cLbl(tk.Label):
     def Rconf(self, row, W=None, Min=None, **kwargs):
 
         if W   is not None: kwargs['weight']  = W
-        if min is not None: kwargs['minsize'] = Min
+        if Min is not None: kwargs['minsize'] = Min
 
         self.grid_rowconfigure(row, **kwargs)
 
@@ -291,6 +352,12 @@ class cLbl(tk.Label):
         if Wrap is not None: kwargs['wraplength']          = Wrap
 
         self.configure(**kwargs)
+    # ------------------------
+    def _cBind(self, *pargs):
+
+        self.bind(*pargs)
+        if pargs[0] == "<Button-1>":
+            self.config(cursor="hand2")
 
 # カスタム短縮表記 Button ----------------------------------
 class cBtn(tk.Button):
@@ -367,7 +434,7 @@ class cBtn(tk.Button):
 # カスタム短縮表記 キャンバス ------------------------------
 class cCvs(tk.Canvas):
     def __init__( self, master=None, *, W=None, H=None, Rel=None, Bd=None, bg=None,
-                            HLth=None, HLbg=None, Scrgn=None, YsrCmd=None, **kwargs ):
+                    HLth=None, HLbg=None, Scrgn=None, XsrCmd=None, YsrCmd=None, **kwargs ):
 
         if W       is not None: kwargs['width']               = W
         if H       is not None: kwargs['height']              = H
@@ -375,8 +442,9 @@ class cCvs(tk.Canvas):
         if Bd      is not None: kwargs['borderwidth']         = Bd[0] ;kwargs['relief'] = Bd[1]
         if bg      is not None: kwargs['background']          = bg
         if HLth    is not None: kwargs['highlightthickness']  = HLth
-        if HLbg    is not None: kwargs['highlightbackground'] = hlbg
+        if HLbg    is not None: kwargs['highlightbackground'] = Hlbg
         if Scrgn   is not None: kwargs['scrollregion']        = Scrgn
+        if XsrCmd  is not None: kwargs['xscrollcommand']      = XsrCmd
         if YsrCmd  is not None: kwargs['yscrollcommand']      = YsrCmd
 
         super().__init__(master, **kwargs)
@@ -399,15 +467,16 @@ class cCvs(tk.Canvas):
         self.create_rectangle(x1, y1, x2, y2, **kwargs)
 
     # ------------------------
-    def _itmconf( self, master=None, *, W=None, H=None, Rel=None, Bd=None, bg=None, HLth=None,
-                   **kwargs):
+    def _itmconf( self, master=None, *, W=None, H=None, Rel=None, Bd=None, bg=None,
+                                         HLth=None, HLbg=None, **kwargs ):
 
-        if W    is not None: kwargs['width']              = W
-        if H    is not None: kwargs['height']             = H
-        if Rel  is not None: kwargs['relief']             = Rel
-        if Bd   is not None: kwargs['borderwidth']        = Bd[0] ;kwargs['relief'] = Bd[1]
-        if bg   is not None: kwargs['background']         = bg
-        if HLth is not None: kwargs['highlightthickness'] = HLth
+        if W    is not None: kwargs['width']               = W
+        if H    is not None: kwargs['height']              = H
+        if Rel  is not None: kwargs['relief']              = Rel
+        if Bd   is not None: kwargs['borderwidth']         = Bd[0] ;kwargs['relief'] = Bd[1]
+        if bg   is not None: kwargs['background']          = bg
+        if HLth is not None: kwargs['highlightthickness']  = HLth
+        if HLbg is not None: kwargs['highlightbackground'] = Hlbg
 
         self.itemconfigure(**kwargs)
 
@@ -435,16 +504,18 @@ class cCvs(tk.Canvas):
         self.pack(**kwargs)
 
     # ------------------------
-    def _config(self, W=None, H=None, Bd=None, Rel=None, Csr=None, HLbg=None, HLth=None,
-                      SrRgn=None, YsrCmd=None, **kwargs ):
+    def _config(self, W=None, H=None, Bd=None, Rel=None, Csr=None, HLth=None, HLbg=None,
+                      SrRgn=None, XsrCmd=None, YsrCmd=None, **kwargs ):
 
         if W       is not None: kwargs['width']               = W
         if H       is not None: kwargs['height']              = H
         if Bd      is not None: kwargs['bd']                  = Bd[0] ;kwargs['relief'] = Bd[1]
         if Rel     is not None: kwargs['relief']              = Rel
         if Csr     is not None: kwargs['cursor']              = Csr
-        if HLth    is not None: kwargs['highlightthickness']  = hlth
+        if HLth    is not None: kwargs['highlightthickness']  = Hlth
+        if HLbg    is not None: kwargs['highlightbackground'] = Hlbg
         if SrRgn   is not None: kwargs['scrollregion']        = SrRgn
+        if XsrCmd  is not None: kwargs['xscrollcommand']      = XsrCmd
         if YsrCmd  is not None: kwargs['yscrollcommand']      = YsrCmd
 
         self.configure(**kwargs)

@@ -110,15 +110,14 @@ YEL1_ON = dict(bg=YELL1,  fg=BLACK2, Bd=(1,GR))
 YEL2_ON = dict(bg=YELL2,  fg=BLACK2, Bd=(1,SK))
 
 BG          = dict(bg=MAIN_BG)
-FG          = dict(fg=WHITE)
 CELL_BF     = dict(bg=BLACK1,  fg=WHITE)
 SLCT_BF     = dict(bg=SLCT_BG, fg=WHITE)
 MAIN_OPT    = dict(bg=MAIN_BG, fg=BLACK1, font=(MUI,10))
-HDR_OPT     = dict(bg=HDR_BG,  fg=WHITE,  font=(MUI,10), Bd=(1,RD))
-BTN_OPT     = dict(bg=BTN_BG,  font=(MUI, 9), Bd=(2,RA))
-D_LABEL_OPT = dict(bg=HDR_BG,  fg=WHITE,  font=(MUI, 8), Bd=(1,RD))
-CELL_OPT    = dict(bg=BLACK1,  fg=WHITE,  font=(MUI,11), Bd=(1,GR))
-SLCT_OPT    = dict(bg=SLCT_BG, fg=WHITE,  font=(MUI,11), Bd=(1,GR))
+HDR_OPT     = dict(bg=HDR_BG,  fg=WHITE,  font=(MUI,10),   Bd=(1,RD))
+BTN_OPT     = dict(bg=BTN_BG,  fg=WHITE,  font=(MUI,8,BD), Bd=(2,RA))
+D_LABEL_OPT = dict(bg=HDR_BG,  fg=WHITE,  font=(MUI, 8),   Bd=(1,RD))
+CELL_OPT    = dict(bg=BLACK1,  fg=WHITE,  font=(MUI,11),   Bd=(1,GR))
+SLCT_OPT    = dict(bg=SLCT_BG, fg=WHITE,  font=(MUI,11),   Bd=(1,GR))
 
 # ===========  共通ヘルパー  ===========
 def _today() -> date:
@@ -172,13 +171,12 @@ class PlayerFavorScreen(tk.Frame):
         self.othr_c_var    = tk.IntVar(value=None)
         self.cls_vars      = {}
         self.bet_var       = tk.StringVar(value="3T")
-        self.payout_mode   = tk.BooleanVar(value=False)
+        self.payout_mode   = False
         self.num_var       = tk.IntVar(value=10)
         self.run_var       = tk.IntVar(value=25)
         self.best          = tk.BooleanVar(value=True)
         self.other         = False
         self.app.overall   = self._fetch_overall()
-
 
         self.current_rows      = []
         self.selected_row      = None
@@ -195,7 +193,7 @@ class PlayerFavorScreen(tk.Frame):
         style.configure("fpw.TRadiobutton", font=(MUI,10,BD), background=MAIN_BG)
 
         fr_main = cFr(self, W=1220, H=1400, **BG, px=10, py=15)
-        fr_main._grid(R=0, C=0, Stk=ALL)
+        fr_main._grid(R=0, C=0)
 
         fr_top = cFr(fr_main, W=1220, H=600, **BG) ;fr_top._grid(R=0, C=0, py=(0,20))
         fr_btm = cFr(fr_main, W=1220, H=750, **BG) ;fr_btm._grid(R=1, C=0, px=5)
@@ -203,27 +201,26 @@ class PlayerFavorScreen(tk.Frame):
         cntrl   = cFr(fr_top, W=490, H=600, **BG)  ;cntrl._grid(R=0, C=0, px=5)
         result  = cFr(fr_top, W=680, H=600, **BG) ;result._grid(R=0, C=1, px=5)
 
-        fr_date  = cFr(cntrl, W=490, H= 60, **BG, py= 5)  ;fr_date._grid(R=0, C=0)
-        fr_dbtn  = cFr(cntrl, W=490, H= 40, **BG, py= 5)  ;fr_dbtn._grid(R=1, C=0)
-        fr_venue = cFr(cntrl, W=490, H=165, **BG, py= 5) ;fr_venue._grid(R=2, C=0)
-        fr_grade = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_grade._grid(R=3, C=0)
-        fr_class = cFr(cntrl, W=490, H= 40, **BG, py=4)  ;fr_class._grid(R=4, C=0)
-        fr_self  = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_self._grid(R=5, C=0)
-        fr_othr  = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_othr._grid(R=6, C=0)
-        fr_rank  = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_rank._grid(R=7, C=0)
-        fr_wmvs  = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_wmvs._grid(R=8, C=0)
-        fr_bet   = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_bet._grid(R=8, C=0)
-        fr_param = cFr(cntrl, W=490, H= 45, **BG, py=6)  ;fr_param._grid(R=9, C=0)
-        fr_sbtn  = cFr(cntrl, W=490, H= 50, **BG, py=8)  ;fr_sbtn._grid(R=10, C=0)
+        fr_date  = cFr(cntrl, W=490, H= 54, **BG) ;fr_date._grid( R=0, C=0, py=(0,8))
+        fr_dbtn  = cFr(cntrl, W=490, H= 30, **BG) ;fr_dbtn._grid( R=1, C=0, py=(0,10))
+        fr_venue = cFr(cntrl, W=490, H=145, **BG,Bd=(1,GR)) ;fr_venue._grid(R=2, C=0, py=(0,5))
+        fr_grade = cFr(cntrl, W=490, H= 30, **BG) ;fr_grade._grid(R=3, C=0, py=(0,5))
+        fr_class = cFr(cntrl, W=490, H= 30, **BG) ;fr_class._grid(R=4, C=0, py=(0,15))
+        fr_self  = cFr(cntrl, W=490, H= 40, **BG) ;fr_self._grid( R=5, C=0, py=(0,0))
+        fr_othr  = cFr(cntrl, W=490, H= 40, **BG) ;fr_othr._grid( R=6, C=0, py=(0,5))
+        fr_rank  = cFr(cntrl, W=490, H= 40, **BG) ;fr_rank._grid( R=7, C=0, py=(0,0))
+        fr_wmvs  = cFr(cntrl, W=490, H= 40, **BG) ;fr_wmvs._grid( R=8, C=0, py=(0,5))
+        fr_bet   = cFr(cntrl, W=490, H= 40, **BG) ;fr_bet._grid(  R=8, C=0, py=(0,5))
+        fr_param = cFr(cntrl, W=490, H= 40, **BG) ;fr_param._grid(R=9, C=0, py=(0,20))
+        fr_sbtn  = cFr(cntrl, W=490, H= 50, **BG) ;fr_sbtn._grid(R=10, C=0, py=(0,0))
 
+        self.frame = {"wmvs":fr_wmvs, "bet":fr_bet}
 
-        self.fr_othr = fr_othr
-        self.fr_wmvs = fr_wmvs
-        self.fr_bet  = fr_bet
+        fr_date._gConf(R=(22,32))
 
-        cLbl(fr_date, text="DATE ( FROM )", **D_LABEL_OPT)._grid(R=0, C=0, Cspan=6, Stk=ALL)
-        cLbl(fr_date, text=" DATE ( TO ) ", **D_LABEL_OPT)._grid(R=0, C=8, Cspan=6, Stk=ALL)
-        cLbl(fr_date, text=" ～ ",             **MAIN_OPT)._grid(R=1, C=6,    px=3, Stk=ALL)
+        cLbl(fr_date, text="DATE ( FROM )", **D_LABEL_OPT, px=2)._grid(R=0, C=0, Cspan=6)
+        cLbl(fr_date, text=" DATE ( TO ) ", **D_LABEL_OPT, px=2)._grid(R=0, C=8, Cspan=6)
+        cLbl(fr_date, text=" ～ ",          **MAIN_OPT         )._grid(R=1, C=6,    px=3)
 
         opts1 = [dict(W=5, Frm=2000, To=2030), dict(W=3, Frm=1, To=12), dict(W=3, Frm=1, To=31)]
         opts2 = dict(Inc=1, font=(MUI,10), Jst="right")
@@ -235,10 +232,10 @@ class PlayerFavorScreen(tk.Frame):
             cLbl(fr_date, text=texts[n], **MAIN_OPT)._grid(R=1, C=col+1)
             self.date_vars[keys[0]] = var
 
-        cBtn( fr_dbtn, W=8, text="直近 1年",  **BTN_OPT, **FG, Com=lambda:self._past_days(365)
-             )._grid(R=0, C=0, Stk=ALL, px=5, py=(0,10))
-        cBtn( fr_dbtn, W=8, text="直近 半年", **BTN_OPT, **FG, Com=lambda:self._past_days(182)
-             )._grid(R=0, C=1, Stk=ALL, px=5, py=(0,10))
+        cBtn( fr_dbtn, text="直近 1年",  **BTN_OPT, px=4, Com=lambda:self._past_days(365)
+             )._grid(R=0, C=0, px=(0,5), py=(0,10))
+        cBtn( fr_dbtn, text="直近 半年", **BTN_OPT, px=4, Com=lambda:self._past_days(182)
+             )._grid(R=0, C=1, px=(5,5), py=(0,10))
 
         for r in range(4):
             for c in range(6):
@@ -246,53 +243,41 @@ class PlayerFavorScreen(tk.Frame):
                 txt = VENUES[key]
                 var = tk.BooleanVar(value=False if key == 3 else True)
                 ttk.Checkbutton( fr_venue, text=f"{txt:7}", variable=var, style="fpw.TCheckbutton"
-                                ).grid(row=r, column=c, sticky="w", padx=(4,0), pady=4)
+                                ).grid(row=r, column=c, sticky="w", padx=(4,0), pady=2)
                 self.ven_vars[key] = var
 
-        cBtn( fr_venue, W=7, text="全 選択", **BTN_OPT, **FG, Com=self._select_all, px=3
-             )._grid(R=4, C=0, py=(8,0))
-        cBtn( fr_venue, W=7, text="全 解除", **BTN_OPT, **FG, Com=self._reset_all,  px=10
-             )._grid(R=4, C=1, py=(8,0))
+        cBtn( fr_venue, text="全 選択", **BTN_OPT, Com=self._select_all
+             )._grid(R=4, C=0, py=(5,5), px=(0,10))
+        cBtn( fr_venue, text="全 解除", **BTN_OPT, Com=self._reset_all
+             )._grid(R=4, C=1, py=(5,5), px=(0,10))
 
         for c in range(4):
             var = tk.BooleanVar(value=True)
-            px  = (30,15) if c == 0 else 15
             ttk.Checkbutton( fr_grade, text=f"{G_LIST[c][0]}", variable=var, style="fpw.TRadiobutton"
-                            ).grid(row=0, column=c, sticky="w", padx=px, pady=2)
+                            ).grid(row=0, column=c, sticky="w", padx=15, pady=2)
             self.grd_vars[(G_LIST[c][1])] = var
 
-        cLbl(fr_class, text="級別", **HDR_OPT, px=4, py=2)._grid(R=0, C=0)
-        for idx, cls_code in enumerate(CLASSES, start=1):
+        for idx, cls in enumerate(CLASSES, start=1):
             var = tk.BooleanVar(value=True)
-            ttk.Checkbutton(
-                fr_class,
-                text=f"{cls_code}  ",
-                variable=var,
-                style="fpw.TCheckbutton",
-                command=lambda v=var: self._on_class_changed(v),
-            ).grid(row=0, column=idx, sticky="w", padx=(20 if idx == 1 else 10, 6), pady=2)
-            self.cls_vars[cls_code] = var
+            ttk.Checkbutton( fr_class, text=f"{cls}", variable=var, style="fpw.TCheckbutton",
+                             command=lambda v=var:self._on_class_changed(v),
+                            ).grid(row=0, column=idx, sticky="w", padx=15, pady=2)
+            self.cls_vars[cls] = var
 
-
-        cLbl(fr_self, text="自", **HDR_OPT, px=4, py=4)._grid(R=0, C=0)
-        self.bt_othr = cBtn(fr_othr, text="他", **BTN_OPT, **FG, Com=self._toggle_other)
+        cLbl(fr_self, text="自 艇", font=(MUI,8,BD), **HDR_BF, px=4, py=4)._grid(R=0, C=0)
+        self.bt_othr = cBtn(fr_othr, text="他 艇", **BTN_OPT, px=1, py=1, Com=self._toggle_other)
         self.bt_othr._grid(R=0, C=0)
 
         for c in range(1, 7):
             var = tk.BooleanVar(value=(c == 1))
-            ttk.Checkbutton(
-                fr_self,
-                text=f"{c} ｺｰｽ  ",
-                variable=var,
-                style="fpw.TCheckbutton",
-                command=lambda v=var: self._on_course_changed(v),
-            ).grid(row=0, column=c, sticky="w", padx=6, pady=2)
+            ttk.Checkbutton( fr_self, text=f"{c} ｺｰｽ ", variable=var, style="fpw.TCheckbutton",
+                             command=lambda v=var: self._on_course_changed(v),
+                            ).grid(row=0, column=c, sticky="w", padx=6, pady=2)
             self.course_vars[c] = var
 
-
         for c in range(1,7):
-            cb = ttk.Radiobutton( fr_othr, text=f"{c} ｺｰｽ  ", variable=self.othr_c_var, value=c,
-                              state=tk.DISABLED, style="fpw.TRadiobutton")
+            cb = ttk.Radiobutton( fr_othr, text=f"{c} ｺｰｽ ", variable=self.othr_c_var, value=c,
+                                  state=tk.DISABLED, style="fpw.TRadiobutton" )
             cb.grid(row=0, column=c, sticky="w", padx=6, pady=2)
             self.othr_c_cbs.append(cb)
 
@@ -307,16 +292,15 @@ class PlayerFavorScreen(tk.Frame):
             txt = W_MOVES[c]
             var = tk.BooleanVar(value=False)
             cb  = ttk.Checkbutton( fr_wmvs, text=f"{txt:6}", variable=var, style="fpw.TCheckbutton",
-                                    command=self._update_wm_state,
-                                  ) ;cb.grid(row=0, column=c, sticky="w", padx=6, pady=2)
+                                    command=self._update_wm_state )
+            cb.grid(row=0, column=c, sticky="w", padx=6, pady=2)
             self.wm_vars[W_MOVES[c]] = var
             self.wm_cbs.append(cb)
 
-        cLbl(fr_bet, text="賭式", **HDR_OPT, px=4, py=4)._grid(R=0, C=0)
         for idx, (label_txt, code) in enumerate(BET_TYPES, start=1):
             ttk.Radiobutton( fr_bet, text=label_txt, variable=self.bet_var, value=code,
                              style="fpw.TRadiobutton"
-                            ).grid(row=0, column=idx, sticky="w", padx=(24 if idx == 1 else 14, 6), pady=2)
+                            ).grid(row=0, column=idx, sticky="w", padx=6, pady=2)
 
         ttk.Radiobutton( fr_param, text="Best", variable=self.best, value=True,
                                   style="fpw.TRadiobutton"
@@ -326,19 +310,19 @@ class PlayerFavorScreen(tk.Frame):
                         ).grid(row=0, column=1, sticky="w", padx=6, pady=2)
 
         cLbl(fr_param, text="上位 ",  **MAIN_OPT, px=2)._grid(R=0, C=2, px=(20,0))
-        cSpbx(fr_param, W=4, Frm=1, To=50, Inc=10, font=(MUI,11), Txtv=self.num_var)._grid(R=0, C=3)
+        cSpbx(fr_param, W=4, Frm=1, To=50, Inc=10, font=(MUI,10), Txtv=self.num_var)._grid(R=0, C=3)
         cLbl(fr_param, text="出走数", **MAIN_OPT, px=5)._grid(R=0, C=4, px=(20,0))
-        cSpbx(fr_param, W=4, Frm=1, To=50, Inc=10, font=(MUI,11), Txtv=self.run_var)._grid(R=0, C=5)
+        cSpbx(fr_param, W=4, Frm=1, To=50, Inc=10, font=(MUI,10), Txtv=self.run_var)._grid(R=0, C=5)
         cLbl(fr_param, text="以上", **MAIN_OPT        )._grid(R=0, C=6)
 
-        cBtn( fr_sbtn, W=11, text="メイン", **BTN_OPT, **FG, Com=lambda:app.show_screen("Main")
+        cBtn( fr_sbtn, W=11, text="メイン", **BTN_OPT, Com=lambda:app.show_screen("Main")
              )._grid(R=0, C=0, px=(0,0))
-        self.bt_mode = cBtn( fr_sbtn, W=11, text="払戻切替", **BTN_OPT, **FG, Com=self._toggle_payout_mode
+        self.bt_mode = cBtn( fr_sbtn, W=10, text="払 戻", **BTN_OPT, Com=self._toggle_mode
                             )
         self.bt_mode._grid(R=0, C=1, px=(15,0))
-        cBtn( fr_sbtn, W=10, text="検 索", **BTN_OPT, **FG, Com=self._reload_table1
+        cBtn( fr_sbtn, W=10, text="検 索", **BTN_OPT, Com=self._reload_table1
              )._grid(R=0, C=2, px=(110,0))
-        cBtn( fr_sbtn, W=10, text="登 録", **BTN_OPT, fg="#5fda74", Com=self._register_player
+        cBtn( fr_sbtn, W=10, text="登 録",bg=BTN_BG, fg="#5fda74", Bd=(1,RA), Com=self._register_player
              )._grid(R=0, C=3, px=(15,0))
 
         self._init_result_table(result)
@@ -349,27 +333,25 @@ class PlayerFavorScreen(tk.Frame):
     # --------------------------------------------
     def _apply_mode_ui(self):
 
-        is_payout = bool(self.payout_mode.get())
-        if is_payout:
+        if self.payout_mode:
             self.other = False
-            self.bt_othr._config(**BTN_OPT, **FG)
+            self.bt_othr._config(**BTN_OPT, state=tk.DISABLED)
             for cb in self.othr_c_cbs:
                 cb.config(state=tk.DISABLED)
-            self.fr_othr.grid_remove()
-            self.fr_wmvs.grid_remove()
-            self.fr_bet.grid()
-            self.bt_mode._config(**YEL2_ON, text="着率切替")
+            self.frame["wmvs"].grid_remove()
+            self.frame["bet"].grid()
+            self.bt_mode._config(**YEL2_ON, text="着 率")
         else:
-            self.fr_bet.grid_remove()
-            self.fr_othr.grid()
-            self.fr_wmvs.grid()
-            self.bt_mode._config(**BTN_OPT, **FG, text="払戻切替")
+            self.bt_othr.config(state=tk.NORMAL)
+            self.frame["bet"].grid_remove()
+            self.frame["wmvs"].grid()
+            self.bt_mode._config(**BTN_OPT, text="払 戻")
             self._update_wm_state()
 
     # --------------------------------------------
-    def _toggle_payout_mode(self):
+    def _toggle_mode(self):
 
-        self.payout_mode.set(not self.payout_mode.get())
+        self.payout_mode = not self.payout_mode
         self.selected_row = None
         self.selected_pid = None
         self._apply_mode_ui()
@@ -387,7 +369,7 @@ class PlayerFavorScreen(tk.Frame):
         self.canvas.config(yscrollcommand=scr_bar.set)
 
         self.fr_hdr._grid( R=0, C=0)
-        self.canvas._grid( R=1, C=0, Stk=ALL)
+        self.canvas._grid( R=1, C=0)
         scr_bar._grid(     R=1, C=1, Stk="ns")
 
         self.window = self.canvas.create_window((0,0), window=self.inner, anchor="nw")
@@ -444,7 +426,7 @@ class PlayerFavorScreen(tk.Frame):
 
         cLbl( cntrl, text="【 登録・条件管理 】", **HDR_OPT, px=4, py=4
              )._grid(R=0, C=0, Cspan=3, Stk=ALL, py=(5,10))
-        cBtn( cntrl, W=12, text="登録 解除", **BTN_OPT, fg="yellow", Com=self._unregister_player
+        cBtn( cntrl, W=12, text="登録 解除",bg=BTN_BG, fg="yellow", Bd=(1,RA), Com=self._unregister_player
              )._grid(R=1, C=0, px=5, py=5, Stk="w")
 
         fr_cond_add = cFr(cntrl, W=480, H=60, **BG)
@@ -452,8 +434,8 @@ class PlayerFavorScreen(tk.Frame):
 
         cLbl(fr_cond_add, text="条件追加(コース):", **MAIN_OPT)._grid(R=0, C=0, px=2)
         cSpbx(fr_cond_add, W=4, Frm=1, To=6, Inc=1, font=(MUI,10), Txtv=self.cond_course_var)._grid(R=0, C=1, px=2)
-        cBtn(fr_cond_add, W=10, text="条件追加", **BTN_OPT, **FG, Com=self._add_condition)._grid(R=0, C=2, px=10)
-        cBtn(fr_cond_add, W=10, text="条件削除", **BTN_OPT, **FG, Com=self._remove_condition)._grid(R=0, C=3, px=5)
+        cBtn(fr_cond_add, W=10, text="条件追加", **BTN_OPT, Com=self._add_condition)._grid(R=0, C=2, px=10)
+        cBtn(fr_cond_add, W=10, text="条件削除", **BTN_OPT, Com=self._remove_condition)._grid(R=0, C=3, px=5)
 
         table3.Rconf(0, Min=28)  ;table3.Cconf(0, Min=658)
         table3.Rconf(1, Min=312)
@@ -507,7 +489,7 @@ class PlayerFavorScreen(tk.Frame):
             var.set(True)
 
     # --------------------------------------------
-    def _get_selected_courses(self) -> list[int]:
+    def _get_selected_courses(self):
 
         selected = [c for c, v in self.course_vars.items() if v.get()]
         return selected if selected else [1]
@@ -520,7 +502,7 @@ class PlayerFavorScreen(tk.Frame):
             var.set(True)
 
     # --------------------------------------------
-    def _get_selected_classes(self) -> list[str]:
+    def _get_selected_classes(self):
 
         selected = [c for c, v in self.cls_vars.items() if v.get()]
         return selected if selected else list(CLASSES)
@@ -538,7 +520,7 @@ class PlayerFavorScreen(tk.Frame):
 
         selected_r = [k for k, v in self.rnk_vars.items() if v.get()]
         is_only_r1 = (selected_r == [1])
-        state      = tk.NORMAL if (not self.other and not self.payout_mode.get() and is_only_r1) else tk.DISABLED
+        state      = tk.NORMAL if (not self.other and self.payout_mode==False and is_only_r1) else tk.DISABLED
 
         for cb in self.wm_cbs:
             cb.configure(state=state)
@@ -552,7 +534,7 @@ class PlayerFavorScreen(tk.Frame):
             for cb in self.othr_c_cbs:
                 cb.config(state=tk.NORMAL)
         else:
-            self.bt_othr._config(**BTN_OPT, **FG)
+            self.bt_othr._config(**BTN_OPT)
             for cb in self.othr_c_cbs:
                 cb.config(state=tk.DISABLED)
 
@@ -561,7 +543,7 @@ class PlayerFavorScreen(tk.Frame):
     # --------------------------------------------
     def _get_result_cells(self):
 
-        if self.payout_mode.get():
+        if self.payout_mode:
             return CELLS_PAYOUT
         return CELLS2 if self.other else CELLS1
 
@@ -651,7 +633,7 @@ class PlayerFavorScreen(tk.Frame):
     # --------------------------------------------
     def _reload_table1(self):
 
-        rows = self._search_payout_players() if self.payout_mode.get() else self._search_players()
+        rows = self._search_payout_players() if self.payout_mode else self._search_players()
         if not rows: return
 
         for widget in self.cells.values():

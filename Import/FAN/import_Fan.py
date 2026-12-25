@@ -69,12 +69,13 @@ PLAYER_INSERT_SQL = """
 
 # Season_result UPSERTモード
 SEASON_UPSERT_SQL = """
-    INSERT INTO Season_result( player_id, year,   season, class_in, score_ave,
-                               top2_ave,  ST_ave, overall_rating               )
-         VALUES( :player_id, :year,   :season, :class_in, :score_ave,
-                 :top2_ave,  :ST_ave, :overall_rating                 )
+    INSERT INTO Season_result( player_id, year,     season, class_in, starts,
+                               score_ave, top2_ave, ST_ave, overall_rating    )
+         VALUES( :player_id, :year,     :season, :class_in, :starts,
+                 :score_ave, :top2_ave, :ST_ave, :overall_rating     )
     ON CONFLICT(player_id, year, season)
   DO UPDATE SET class_in       = excluded.class_in,
+                starts         = excluded.starts,
                 score_ave      = excluded.score_ave,
                 top2_ave       = excluded.top2_ave,
                 ST_ave         = excluded.ST_ave,
@@ -134,7 +135,7 @@ def mark_retirement(ids:set[int]) -> int:
     for i in range(0, len(targets), size):
         chunk = targets[i:i +size]
         ph    = ",".join("?" for _ in chunk)
-        dal.execute(RETIRE_PLAYERS_SQL.format(placeholders=ph), chunk,)
+        cur = dal.execute(RETIRE_PLAYERS_SQL.format(placeholders=ph), chunk,)
 
         cnt += cur
 
@@ -279,9 +280,10 @@ def parse_player_row(obj:Dict[str,str], is_old:bool, applicable):
 def parse_season_row(obj:Dict[str,str]):
 
     player_id = int(obj.get("登番").strip())
-    class_in  = (obj.get("級") or "").strip() or None
     year      = int(obj.get("年").strip())
     season    = int(obj.get("期").strip())
+    class_in  = (obj.get("級") or "").strip() or None
+    starts    = int(obj.get("出走回数").strip())
     score     = int(obj.get("勝率").strip())
     top2      = int(obj.get("複勝率").strip())
     st        = (obj.get("平均ST") or "").strip() or None
@@ -291,6 +293,7 @@ def parse_season_row(obj:Dict[str,str]):
                        "year":year,
                      "season":season,
                    "class_in":class_in,
+                     "starts":starts,
                   "score_ave":score,
                    "top2_ave":top2,
                      "ST_ave":st,
@@ -407,6 +410,7 @@ def main():
     ap = argparse.ArgumentParser(description="FAN(選手/期別ﾃﾞｰﾀ)取込")
     ap.add_argument("tag",          nargs="?",          help="対象ﾌｧｲﾙ(yy04 or yy10)")
     ap.add_argument("--overwrite", action="store_true", help="上書きﾓｰﾄﾞ")
+    ap.add_argument("--not_image", action="store_true", help="画像DL無し")
     args = ap.parse_args()
 
     paths = resolve_targets_by_tag(args.tag)
@@ -432,10 +436,11 @@ def main():
 
     if not summ.warnings: archive_files(paths)
 
-    try:
-        subprocess.run( ["python", DL_IMG_PATH, "--overwrite"], check=True )
-    except Exception as e:
-        print(f"[WARN] download_player_images.py 呼び出し失敗: {e}")
+    if not args.not_image:
+        try:
+            subprocess.run( ["python", DL_IMG_PATH, "--overwrite"], check=True )
+        except Exception as e:
+            print(f"[WARN] download_player_images.py 呼び出し失敗: {e}")
 
 #-----------------------------------------------------------
 if __name__ == "__main__":

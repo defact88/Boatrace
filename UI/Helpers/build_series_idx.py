@@ -38,9 +38,13 @@ FRAME_COLORS   = { 0: dict(bg="white",   fg="#000000"),
                    5: dict(bg="#FFD400", fg="#000000"),
                    6: dict(bg="#008A2E", fg="#FFFFFF"), }
 
-SLIT_OPT       = { 0:dict(fg="red",   font=(MUI,8)),
+SLIT_OPT       = { 0:dict(fg="red",      font=(MUI,8)),
                    1:dict(fg="#0033FF",  font=(MUI,8,BD)),
-                   2:dict(fg="black", font=(MUI,8)),    }
+                   2:dict(fg="black",    font=(MUI,8)),    }
+
+
+PREFINAL_RNK = { 1:"[１]", 2:"[２]", 3:"[３]", 4:"[４]", 5:"[５]", 6:"[６]",
+                 "F":"[Ｆ]", "L":"[Ｌ]", "S0":"[Ｓ]", "S1":"[Ｓ]", "K":"[Ｋ]", "妨":"[妨]" }
 
 RNK_BY_C_POINT = { 1:{1:0, 2:-1, 3:-2, 4:-3, 5:-3, 6:-4},
                    2:{1:2, 2: 0, 3: 0, 4:-1, 5:-2, 6:-3},
@@ -103,6 +107,15 @@ def w_txt(s:str) -> str:
 
     return hair.join(list(s))
 
+# ----------------------------
+def convert_rank(rank:int|str, prefinal:int):
+
+    if prefinal:
+        fg = "blue" if rank in (1,2) else "red" if rank in ("F","L","S1","K","妨") else "black"
+        return dict(text=PREFINAL_RNK[rank], font=(GUI,9,BD), fg=fg) 
+    else:
+        fg = "red" if rank in ("F","L","S1","K","妨") else "black"
+        return dict(text=rank, font=(GUI,9,BD), fg=fg) 
 # ----------------------------------------------------------
 def build_day_lbl(d_iso:str, venue_id:int):
 
@@ -260,9 +273,10 @@ def _assign_series_idx(self, slots, lineup):
                e.frame_no,
                e.course,
                e.slit_ADJ,
-               e.finish_rank,
-               e.fault_code,
-               b.rep_parts as repr
+               e.finish_rank as rank,
+               e.fault_code  as fcode,
+               e.fault_level as flevel,
+               b.rep_parts   as repr
           FROM        Races r
           JOIN Race_entries e ON e.race_id = r.race_id
      LEFT JOIN  Before_info b ON b.entry_id = e.entry_id
@@ -289,13 +303,15 @@ def _assign_series_idx(self, slots, lineup):
     # --------------
     def _conv_one(row):
 
-        A    = row["race_no"]
-        B    = row["course"]
-        C    = row["slit_ADJ"]
-        D    = row["finish_rank"] or row["fault_code"]
-        E    = row["frame_no"]
-        F    = [s.strip("×１２３４") for s in (row["repr"] or "").split(",") if s]
-        G    = row["is_prefinal"]
+        A = row["race_no"]
+        B = row["course"]
+        C = row["slit_ADJ"]
+        D = ( row["rank"] if row["rank"] else
+              "妨"        if row["fcode"] =="s" and row["flevel"] == 2 else
+              row["fcode"] )
+        E = row["frame_no"]
+        F = [s.strip("×１２３４") for s in (row["repr"] or "").split(",") if s]
+        G = row["is_prefinal"]
 
         return (A, B, C, D, E, F, G)
     # --------------
@@ -327,11 +343,11 @@ def _assign_series_idx(self, slots, lineup):
 def _paint(self, cells:list, r_no:int, c:int, st:str, rnk:str, frn:int, rep:int, pf:int, d:str):
 
     col   = FRAME_COLORS[frn]
-    fg    = "red" if rnk in ("F","L","S","K") else "black"
-    s_opt = SLIT_OPT[0 if rnk in ("F","L","S","K") or st >= 0.20 else 1 if st < 0.10 else 2]
+    fg    = "red" if rnk in ("F","L","S","K","妨") else "black"
+    s_opt = SLIT_OPT[0 if rnk in ("F","L","S","K","妨") or st >= 0.20 else 1 if st < 0.10 else 2]
     opt   = dict( bg="#fffdbb"    if len(rep)                      else "white",
-                fg="red"        if any(p in rep for p in IMPACT) else "black",
-                font=(MUI,8,BD) if any(p in rep for p in IMPACT) else (MUI,8) )
+                  fg="red"        if any(p in rep for p in IMPACT) else "black",
+                  font=(MUI,8,BD) if any(p in rep for p in IMPACT) else (MUI,8) )
     txt = w_txt(f"{r_no}R")
     st  = ((f"{st:.2f}").strip('-'))[1:] if st is not None else ""
 

@@ -24,9 +24,8 @@ CREATE TABLE Players(
   schedule_4     TEXT,
   comment        TEXT,
   retirement     INTEGER,
-
-  //penalty_now   TEXT,
-  //penalty_hist  TEXT,
+  penalty_point  INTEGER,
+  penalty_rate   REAL
 
   CHECK(sex IN ('男','女'))
 
@@ -42,7 +41,10 @@ CREATE TABLE Season_result(
   year           INTEGER NOT NULL,
   season         INTEGER NOT NULL,
   class_in       TEXT    NOT NULL,
+  starts         INTEGER,
   score_ave      INTEGER,
+  penalty_point  INTEGER,
+  penalty_rate   REAL,
   top2_ave       INTEGER,
   ST_ave         INTEGER,
   overall_rating INTEGER,
@@ -190,6 +192,9 @@ CREATE INDEX IF NOT EXISTS idx_programs_player_id
 
 CREATE INDEX IF NOT EXISTS idx_programs_venue_series_date
                         ON Race_programs (venue_id, series_title, date);
+
+CREATE INDEX IF NOT EXISTS idx_programs_series_id
+                        ON Race_programs(series_id);
 
 CREATE INDEX IF NOT EXISTS idx_programs_date_venue_pid
                         ON Race_programs (date, venue_id, player_id, race_no);

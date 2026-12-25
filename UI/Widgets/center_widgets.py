@@ -6,17 +6,18 @@ from Helpers.Custum_func import cFr, cLbl, cBtn, cCvs
 from tkinter             import ttk
 import tkinter as tk
 
-GUI, MUI, HNH, CBR     = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambria"
-GR, SD, RD, RA, SK, BD = "groove", "solid", "ridge", "raised", "sunken", "bold"
-ALL, CT                = "nsew", "center"
+GUI, MUI, HNH, CBR = "Yu Gothic UI", "Meiryo UI", "Helvetica Neue Heavy", "Cambria"
+GR, SD, RD, RA, SK = "groove", "solid", "ridge", "raised", "sunken"
+ALL, CT, BD        = "nsew", "center", "bold"
+HS                 = "\u200A"
 
-MOVE_COLS = [ ("", ""),        (" 差 し ","差し"), 
-              ("捲り差し","まくり差し"), ("まくり","まくり"), ("抜き","抜き") ]
+MOVE_COLS = [ ("",""), ("差し"," 差 し "),  ("まくり差し","まくり差し"),
+                       ("まくり","まくり"), ("抜き","抜 き") ]
 
-BLANK_C  = "#E9E6E6"
+BLANK_C  = "#E7E5E5"
 CNT_CEL  = "#E0E1F4"
 YEL2     = "#b3e5a0"
-HL_YEL   = "#fff7ca" #"#CCE8FF"
+HL_YEL   = "#fff7ca"
 BLUE2    = "#0D7DDA"
 WHITE    = "#FFFFFF"
 BLACK    = "#000000"
@@ -30,7 +31,16 @@ HDR_OFF  = dict(bg=HDR_BG, fg=WHITE, Bd=(1,RA))
 BTN_OFF  = dict(bg=BTN_BG, fg=WHITE, Bd=(1,RA))
 BLUE1_ON = dict(bg=HL_YEL, fg=BLACK, Bd=(1,SK))
 BLUE2_ON = dict(bg=BLUE2,  fg=WHITE, Bd=(1,SK))
-YEL_ON   = dict(bg=YEL2,   fg="black", Bd=(1,SK))
+YEL_ON   = dict(bg=YEL2,   fg=BLACK, Bd=(1,SK))
+
+
+# ----------------------------
+def w_txt(s:str) -> str:
+
+    s = str(s)
+
+    return HS.join(list(s))
+
 #===============================================================================
 class WidgetDistribute:
     def __init__(self, lane:int, overall:dict):
@@ -40,7 +50,7 @@ class WidgetDistribute:
         self.subj_c    = lane
         self.overall   = overall
         self.disp      = 0
-        self.dist_refs = {"rank_btn":{}, "course_btn":{}, "cells":{}, "labels":{}, "move_cells":{}}
+        self.dist_refs = {"rank_btn":{}, "course_btn":{}, "cells":{}, "wm_cells":{}, "labels":{}}
 
     #-------------------------------------------------------
     def _build_ui(self, fr:tk.Frame):
@@ -50,20 +60,16 @@ class WidgetDistribute:
         for r in range(8):
             if r == 0: fr.Rconf(r, W=1, minsize=23)
             else:      fr.Rconf(r, W=1, minsize=24)
-        for c in range(9):
-            if   c == 0:      fr.Cconf(c, W=1, minsize=40)
-            if   1 <= c <= 3: fr.Cconf(c, W=1, minsize=57)
-            elif c == 4:      fr.Cconf(c, W=1, minsize=2)
-            elif c == 8:      fr.Cconf(c, W=1, minsize=40)
-            else:             fr.Cconf(c, W=1, minsize=43)
+        for c, n in zip(range(9), [40,58,58,58,1,44,46,44,34]):
+            fr.Cconf(c, W=1, minsize=n)
 
-        self.totl = cLbl(fr, font=(GUI,9,BD), bg="#8c9fbc", fg="black", Bd=(1,RD), Csr="hand2")
+        self.totl = cLbl(fr, font=(GUI,9,BD), bg="#8c9fbc", fg="black", Bd=(1,RD))
         self.totl._grid(R=0, C=0)
-        self.totl.bind("<Button-1>", lambda e:self._change_disp())
+        self.totl._cBind("<Button-1>", lambda e:self._change_disp())
 
         for rnk in range(1, 4):
-            rbtn = cLbl(fr, text=f"{rnk} 着", font=(GUI,8), **HDR_OFF, Csr="hand2")
-            rbtn.bind("<Button-1>",lambda e, r=rnk:self._toggle_subject_rank(r))
+            rbtn = cLbl(fr, text=f"{rnk} 着", font=(MUI,7,BD), **HDR_OFF)
+            rbtn._cBind("<Button-1>",lambda e, r=rnk:self._toggle_subject_rank(r))
             rbtn._grid(R=0, C=rnk)
             self.dist_refs["rank_btn"][rnk] = rbtn
 
@@ -74,19 +80,17 @@ class WidgetDistribute:
             self.dist_refs["course_btn"][cou] = cbtn
 
             for rnk in range(1, 4):
-                cell = cLbl(fr, Bd=(1,RA)) ;cell._grid(R=cou, C=rnk)
-                lb   = cLbl(fr, text="%", font=(GUI,6)) ;lb.place(x=rnk*57 +22, y=cou*24 +4)
+                cell = cLbl(fr, Bd=(1,RD)) ;cell._grid(R=cou, C=rnk)
+                lb   = cLbl(fr, text="%", fg="#666666", font=(GUI,6)) ;lb.place(x=rnk*57 +21, y=cou*24 +6)
                 self.dist_refs["cells"][(cou, rnk)] = cell
                 self.dist_refs["labels"][(cou, rnk)] = lb
 
-        for col, (label, _) in enumerate(MOVE_COLS):
-            cLbl(fr, text=label, font=(GUI,8), Bd=(1,RA), **HDR_BF)._grid(R=0, C=col+4)
-
-        for row in range(1, 7):
-            for col, (label, _) in enumerate(MOVE_COLS):
-                cell = cLbl(fr, W=4, text="")
+        for col, (key,lbl) in enumerate(MOVE_COLS):
+            cLbl(fr, text=lbl, font=(MUI,7,BD), Bd=(1,RD), **HDR_BF)._grid(R=0, C=col+4)
+            for row in range(1, 7):
+                cell = cLbl(fr)
                 cell._grid(R=row, C=col+4)
-                self.dist_refs["move_cells"][(row, label)] = cell
+                self.dist_refs["wm_cells"][(row, key)] = cell
 
         self._refresh_buttons()
 
@@ -154,7 +158,7 @@ class WidgetDistribute:
                 else:
                     txt = ""
                 self.dist_refs["cells"][(c,rk)]._config(text=txt, **opt)
-                del opt["font"] ;del opt["Bd"]
+                del opt["font"] ;del opt["Bd"] ;del opt["fg"]
                 self.dist_refs["labels"][(c,rk)]._config(text="" if v in (0,"-") or self.disp == 1 else "%", **opt)
 
         if self.subj_r:
@@ -165,9 +169,9 @@ class WidgetDistribute:
 
         for row in range(1, 7):
             wmvs = win_move.get(row, {})
-            for col, (label, key) in enumerate(MOVE_COLS):
-                cnt   = wmvs.get(key, 0) or ""
-                lb_wm = self.dist_refs["move_cells"][(row, label)]
+            for col, (key, lbl) in enumerate(MOVE_COLS):
+                cnt   = wmvs.get(key,0) or ""
+                lb_wm = self.dist_refs["wm_cells"][(row, key)]
                 opt   = dict(text=cnt, bg="white", fg="black", font=(MUI,8), Bd=(1,RD), HLth=0, HLbg=None)
                 if col == 0:
                     opt = dict( bg=HL_YEL   if row == self.subj_c else BLANK_C ,
